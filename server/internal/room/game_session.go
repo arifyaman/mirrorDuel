@@ -65,43 +65,40 @@ func (s *GameSession) TickStep() {
 		skillShield skillType = 3
 		skillSlash  skillType = 4
 	)
-	type activation struct {
-		skill skillType
-	}
-	activatedIDs := make(map[int]activation)
+	activatedIDs := make(map[int]skillType)
 	firedPlayers := make(map[int]*Player)
 	for _, player := range s.Players {
 		player.ProcessInputs(0.01667)
 		if player.JustFired {
-			activatedIDs[player.ID] = activation{skill: skillFire}
+			activatedIDs[player.ID] = skillFire
 			firedPlayers[player.ID] = player
 			player.JustFired = false
 			player.healSkill(s.Config.SkillHealAmount)
 		}
 		if player.JustDashed {
-			activatedIDs[player.ID] = activation{skill: skillDash}
+			activatedIDs[player.ID] = skillDash
 			player.JustDashed = false
 			player.healSkill(s.Config.SkillHealAmount)
 		}
 		if player.JustShielded {
-			activatedIDs[player.ID] = activation{skill: skillShield}
+			activatedIDs[player.ID] = skillShield
 			player.ShieldActivatedTick = s.tick
 			player.PerfectBlockUsed = false
 			player.JustShielded = false
 			player.healSkill(s.Config.SkillHealAmount)
 		}
 		if player.JustSlashed {
-			activatedIDs[player.ID] = activation{skill: skillSlash}
+			activatedIDs[player.ID] = skillSlash
 			player.JustSlashed = false
 		}
 	}
 
 	// Mirror cooldown reduction: when a skill activates, reduce the SAME skill's
 	// cooldown on the opponent by 50%
-	for activatedID, act := range activatedIDs {
+	for activatedID, skill := range activatedIDs {
 		for _, player := range s.Players {
 			if player.ID != activatedID {
-				switch act.skill {
+				switch skill {
 				case skillFire:
 					if player.Cooldown > 0 {
 						player.Cooldown *= 0.5
@@ -246,7 +243,7 @@ func (s *GameSession) TickStep() {
 	cfg := s.Config.Slash
 	slashActivated := make(map[int]*Player)
 	for id, act := range activatedIDs {
-		if act.skill == skillSlash {
+		if act == skillSlash {
 			if p, ok := s.Players[id]; ok {
 				slashActivated[id] = p
 			}

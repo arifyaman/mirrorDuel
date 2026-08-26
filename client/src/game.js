@@ -1,13 +1,8 @@
 import {
   Application,
-  Color,
-  Entity,
   FILLMODE_FILL_WINDOW,
   RESOLUTION_AUTO,
-  StandardMaterial,
-  Vec3,
-  CameraFrame,
-  TONEMAP_ACES
+  Vec3
 } from 'playcanvas';
 import { NetworkClient } from './network/webtransport.js';
 import { Scene } from './scene.js';

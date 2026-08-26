@@ -16,7 +16,6 @@ export class Scene {
     this.createCamera();
     this.createLighting();
     this.createBoundaryWalls();
-    this.setupPostProcessing();
   }
 
   createFloor() {
@@ -159,12 +158,6 @@ updateCamera(dt) {
     wallMat.receiveShadows = true;
     wallMat.update();
 
-    const wallEdgeMat = new StandardMaterial();
-    wallEdgeMat.diffuse = new Color(1.0, 0.15, 0.15);
-    wallEdgeMat.emissive = new Color(0.8, 0.1, 0.1);
-    wallEdgeMat.emissiveIntensity = 1.0;
-    wallEdgeMat.update();
-
     // 4 boundary walls
     const halfSize = 10;
     const wallThickness = 0.1;
@@ -234,9 +227,6 @@ updateCamera(dt) {
         this.obstacleEntities.push(cube);
       }
     }
-  }
-
-  setupPostProcessing() {
   }
 
   applyPostProcessing() {

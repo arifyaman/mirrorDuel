@@ -1,9 +1,7 @@
 import { applyPlayersLogic, destroyPlayerEntity, cleanupPlayerEntities } from './players.js';
-import { applyProjectilesLogic, updateProjectiles, destroyProjectile, cleanupProjectiles } from './projectiles.js';
-import { updateAllShields, shieldHit, destroyShield } from './shields.js';
-import { createExplosion, createDashGhost, spawnCrescentSlash, updateExplosions, updateDashTrails, updateSlashes, updateHurtBounces, updateFireTrail, updateFireSparks, updateFireImpacts } from './effects.js';
-
-const DT = 0.01667;
+import { applyProjectilesLogic, updateProjectiles, cleanupProjectiles } from './projectiles.js';
+import { updateAllShields, destroyShield } from './shields.js';
+import { createExplosion, spawnCrescentSlash, updateExplosions, updateDashTrails, updateSlashes, updateHurtBounces, updateFireTrail, updateFireSparks, updateFireImpacts } from './effects.js';
 
 export class Physics {
   constructor(app) {
@@ -33,10 +31,6 @@ export class Physics {
 
   destroyPlayerEntity(id) {
     destroyPlayerEntity(this, id);
-  }
-
-  destroyProjectile(id) {
-    destroyProjectile(this, id);
   }
 
   cleanupPlayerEntities() {
@@ -91,16 +85,8 @@ export class Physics {
     this._hurtBounces.set(id, { offset: 0, velocity: 4.0 });
   }
 
-  shieldHit(playerId) {
-    shieldHit(this, playerId);
-  }
-
   createExplosion(x, y, z, hexColor) {
     createExplosion(this, x, y, z, hexColor);
-  }
-
-  createDashGhost(playerId, x, y, z, angle) {
-    createDashGhost(this, playerId, x, y, z, angle);
   }
 
   spawnCrescentSlash(options) {
