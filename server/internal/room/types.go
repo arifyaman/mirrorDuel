@@ -99,22 +99,20 @@ type Player struct {
 	Session        SessionIface
 	Config         *config.Config
 
-	IsDashing    bool
-	DashElapsed  float32
-	DashStartX   float32
-	DashStartZ   float32
-	DashTargetX  float32
-	DashTargetZ  float32
+	IsDashing   bool
+	DashElapsed float32
+	DashStartX  float32
+	DashStartZ  float32
+	DashTargetX float32
+	DashTargetZ float32
 
-	ShieldCooldown     float32
-	ShieldActive       bool
+	ShieldCooldown      float32
+	ShieldActive        bool
 	ShieldActivatedTick int
-	PerfectBlockUsed   bool
+	PerfectBlockUsed    bool
 
-	SlashCooldown    float32
-	SlashActive      bool
-	SlashActiveTime  float32
-	JustSlashed      bool
+	SlashCooldown float32
+	JustSlashed   bool
 
 	// Ping is this player's last self-reported RTT in ms (from their own
 	// PING payload), -1 if unknown. Relayed to the opponent for display,
@@ -125,16 +123,16 @@ type Player struct {
 // NewPlayer creates a new Player.
 func NewPlayer(id int, name string, x, y, z float32, cfg *config.Config) *Player {
 	return &Player{
-		ID:        id,
-		Name:      name,
-		X:         x,
-		Y:         y,
-		Z:         z,
-		Health:    cfg.MaxHealth,
-		TargetX:   x,
-		TargetZ:   z,
-		Config:    cfg,
-		Ping:      -1,
+		ID:      id,
+		Name:    name,
+		X:       x,
+		Y:       y,
+		Z:       z,
+		Health:  cfg.MaxHealth,
+		TargetX: x,
+		TargetZ: z,
+		Config:  cfg,
+		Ping:    -1,
 	}
 }
 
@@ -188,7 +186,6 @@ func (p *Player) ProcessInputs(dt float32) {
 			p.SlashCooldown = 0
 		}
 	}
-	p.processSlash()
 
 	// Check for projectile activation (flags & 0x01)
 	if last.Flags&0x01 != 0 && p.Cooldown <= 0 && !p.IsDashing {
@@ -393,7 +390,7 @@ func (p *Player) processDash(dt float32) {
 	if t >= 1 {
 		p.IsDashing = false
 		p.TargetX = p.X
-		p.TargetZ = p.Z	
+		p.TargetZ = p.Z
 	}
 }
 
@@ -410,21 +407,5 @@ func (p *Player) processShield() {
 	elapsed := p.Config.Shield.Cooldown - p.ShieldCooldown
 	if elapsed >= p.Config.Shield.ActiveDuration {
 		p.ShieldActive = false
-	}
-}
-
-func (p *Player) startSlash() {
-	p.SlashActive = true
-	p.SlashActiveTime = 0
-	p.JustSlashed = true
-}
-
-func (p *Player) processSlash() {
-	if !p.SlashActive {
-		return
-	}
-	p.SlashActiveTime += 1.0 / 60.0 // ~16ms per tick
-	if p.SlashActiveTime >= 0.15 {
-		p.SlashActive = false
 	}
 }

@@ -247,36 +247,4 @@ updateCamera(dt) {
     this.cameraFrame.taa.jitter = 1;
     this.cameraFrame.update();
   }
-
-  createGlowingPlayer(color, emissiveColor) {
-    const entity = new Entity('glowingPlayer');
-    const render = entity.addComponent('render', { type: 'box' });
-    const material = new StandardMaterial();
-    material.diffuse = color;
-    material.emissive = emissiveColor;
-    material.emissiveIntensity = 0.8;
-    material.roughness = 0.3;
-    material.metalness = 0.7;
-    material.castShadows = true;
-    material.receiveShadows = true;
-    material.update();
-    render.material = material;
-    entity.setLocalScale(0.5, 0.5, 0.5);
-
-    // Wireframe edge overlay
-    const edges = new Entity('edges');
-    const edgeRender = edges.addComponent('render', { type: 'box' });
-    const edgeMat = new StandardMaterial();
-    edgeMat.diffuse = emissiveColor;
-    edgeMat.emissive = emissiveColor;
-    edgeMat.emissiveIntensity = 1.0;
-    edgeMat.update();
-    edgeRender.material = edgeMat;
-    edges.setLocalScale(0.52, 0.52, 0.52);
-    edges.render.material = edgeMat;
-
-    entity.addChild(edges);
-    this.app.root.addChild(entity);
-    return entity;
-  }
 }

@@ -138,34 +138,27 @@ export class NetworkClient {
     }, 2000);
   }
 
-  async sendJoin(name) {
-    if (!this.writer) return;
-    const data = encodeJoinRoom(name);
+  async wrapAndWrite(msgType, data) {
     const msg = new Uint8Array(5 + data.length);
-    // Length includes type byte + payload
     const fullLen = 1 + data.length;
     msg[0] = (fullLen >> 24) & 0xff;
     msg[1] = (fullLen >> 16) & 0xff;
     msg[2] = (fullLen >> 8) & 0xff;
     msg[3] = fullLen & 0xff;
-    msg[4] = MSG_JOIN_ROOM;
+    msg[4] = msgType;
     msg.set(data, 5);
     await this.writer.write(msg);
   }
 
+  async sendJoin(name) {
+    if (!this.writer) return;
+    await this.wrapAndWrite(MSG_JOIN_ROOM, encodeJoinRoom(name));
+  }
+
   async sendPing() {
     if (!this.writer || this.state !== 'connected') return;
-    const data = encodePing(performance.now(), this.ping === null ? -1 : this.ping);
-    const msg = new Uint8Array(5 + data.length);
-    const fullLen = 1 + data.length;
-    msg[0] = (fullLen >> 24) & 0xff;
-    msg[1] = (fullLen >> 16) & 0xff;
-    msg[2] = (fullLen >> 8) & 0xff;
-    msg[3] = fullLen & 0xff;
-    msg[4] = MSG_PING;
-    msg.set(data, 5);
     try {
-      await this.writer.write(msg);
+      await this.wrapAndWrite(MSG_PING, encodePing(performance.now(), this.ping === null ? -1 : this.ping));
     } catch (err) {
       console.error('[WT] Ping write error:', err);
     }
@@ -218,16 +211,8 @@ export class NetworkClient {
     const latest = this.inputQueue[this.inputQueue.length - 1];
     this.inputQueue = [];
     const data = encodePlayerInput(this.tick, latest.moveX, latest.moveZ, latest.mouseX, latest.mouseY, latest.flags);
-    const msg = new Uint8Array(5 + data.length);
-    const fullLen = 1 + data.length;
-    msg[0] = (fullLen >> 24) & 0xff;
-    msg[1] = (fullLen >> 16) & 0xff;
-    msg[2] = (fullLen >> 8) & 0xff;
-    msg[3] = fullLen & 0xff;
-    msg[4] = MSG_PLAYER_INPUT;
-    msg.set(data, 5);
     try {
-      await this.writer.write(msg);
+      await this.wrapAndWrite(MSG_PLAYER_INPUT, data);
     } catch (err) {
       console.error('[WT] Write error:', err);
       this.setStatus('disconnected');

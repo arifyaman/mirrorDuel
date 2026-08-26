@@ -36,6 +36,14 @@ export function encodePing(timestamp, lastPing = -1) {
   return buf;
 }
 
+function decodePositionalEvent(dv, off) {
+  const playerId = dv.getUint8(off); off += 1;
+  const x = dv.getFloat32(off, true); off += 4;
+  const z = dv.getFloat32(off, true); off += 4;
+  const angle = dv.getFloat32(off, true); off += 4;
+  return { playerId, x, z, angle, bytesRead: 13 };
+}
+
 // PONG payload: [timestamp: f64][opponentPingMs: f32 (optional)] — timestamp
 // is our own echoed PING send time (for our RTT calc); opponentPingMs (if
 // present) is our opponent's last self-reported RTT, piggybacked on this
@@ -104,23 +112,9 @@ const players = [];
     const eventCount = dv.getUint8(off); off += 1;
     for (let i = 0; i < eventCount; i++) {
       const eventType = dv.getUint8(off); off += 1;
-      if (eventType === EVENT_SLASH) {
-        const playerId = dv.getUint8(off); off += 1;
-        const x = dv.getFloat32(off, true); off += 4;
-        const z = dv.getFloat32(off, true); off += 4;
-        const angle = dv.getFloat32(off, true); off += 4;
-        events.push({ type: eventType, playerId, x, z, angle });
-      } else if (eventType === EVENT_PERFECT_BLOCK) {
-        const playerId = dv.getUint8(off); off += 1;
-        const x = dv.getFloat32(off, true); off += 4;
-        const z = dv.getFloat32(off, true); off += 4;
-        const angle = dv.getFloat32(off, true); off += 4;
-        events.push({ type: eventType, playerId, x, z, angle });
-      } else if (eventType === EVENT_SHIELD_BLOCK) {
-        const playerId = dv.getUint8(off); off += 1;
-        const x = dv.getFloat32(off, true); off += 4;
-        const z = dv.getFloat32(off, true); off += 4;
-        const angle = dv.getFloat32(off, true); off += 4;
+      if (eventType === EVENT_SLASH || eventType === EVENT_PERFECT_BLOCK || eventType === EVENT_SHIELD_BLOCK) {
+        const { playerId, x, z, angle, bytesRead } = decodePositionalEvent(dv, off);
+        off += bytesRead;
         events.push({ type: eventType, playerId, x, z, angle });
       }
     }

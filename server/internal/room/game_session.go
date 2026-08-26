@@ -18,12 +18,12 @@ type GameEvent struct {
 
 // GameSession mirrors the TypeScript GameSession (a 1v1 room).
 type GameSession struct {
-	RoomID          int
-	tick            int
-	Config          *config.Config
-	mu              sync.Mutex
-	Players         map[int]*Player
-	Projectiles     []Projectile
+	RoomID        int
+	tick          int
+	Config        *config.Config
+	mu            sync.Mutex
+	Players       map[int]*Player
+	Projectiles   []Projectile
 	pendingEvents []GameEvent
 }
 
@@ -96,17 +96,17 @@ func (s *GameSession) TickStep() {
 					if player.DashCooldown > 0 {
 						player.DashCooldown *= 0.5
 					}
-		case skillShield:
-				if player.ShieldCooldown > 0 {
-					player.ShieldCooldown *= 0.5
-				}
-			case skillSlash:
-				if player.SlashCooldown > 0 {
-					player.SlashCooldown *= 0.5
+				case skillShield:
+					if player.ShieldCooldown > 0 {
+						player.ShieldCooldown *= 0.5
+					}
+				case skillSlash:
+					if player.SlashCooldown > 0 {
+						player.SlashCooldown *= 0.5
+					}
 				}
 			}
 		}
-	}
 	}
 
 	// Fire projectiles for players that fired this tick (must be inside lock so projectiles
@@ -143,7 +143,7 @@ func (s *GameSession) TickStep() {
 	hitRadius := float32(0.5)
 	alive := make([]Projectile, 0, len(s.Projectiles))
 	for _, p := range s.Projectiles {
-		traveled := float32(s.tick-p.SpawnTick)*0.01667*p.Speed
+		traveled := float32(s.tick-p.SpawnTick) * 0.01667 * p.Speed
 		if traveled >= maxReach {
 			continue
 		}
@@ -184,7 +184,7 @@ func (s *GameSession) TickStep() {
 							p.ID, p.PlayerOwner, player.ID)
 						s.pendingEvents = append(s.pendingEvents, GameEvent{
 							Type:    network.EventShieldBlock,
-							Payload: network.EncodeShieldBlockPayload(uint8(player.ID), player.X, player.Z, player.Angle),
+							Payload: network.EncodePositionalEventPayload(uint8(player.ID), player.X, player.Z, player.Angle),
 						})
 						// Perfect block: fire free projectile if within timing window
 						cfg := s.Config.Shield
@@ -211,7 +211,7 @@ func (s *GameSession) TickStep() {
 							})
 							s.pendingEvents = append(s.pendingEvents, GameEvent{
 								Type:    network.EventPerfectBlock,
-								Payload: network.EncodePerfectBlockPayload(uint8(player.ID), player.X, player.Z, player.Angle),
+								Payload: network.EncodePositionalEventPayload(uint8(player.ID), player.X, player.Z, player.Angle),
 							})
 							log.Printf("[PERFECT BLOCK] player %d triggered perfect block, fired free projectile", player.ID)
 						}
@@ -225,17 +225,17 @@ func (s *GameSession) TickStep() {
 					hit = true
 					break
 				}
-			player.Health -= s.Config.Projectile.Damage
-			if player.Health < 0 {
-				player.Health = 0
-			}
-			if dist > 0.01 {
-				knx := (player.X - px) / dist
-				knz := (player.Z - pz) / dist
-				player.applyKnockback(knx, knz, s.Config.Projectile.Damage*s.Config.KnockbackScale)
-			}
-			log.Printf("[HIT] projectile %d (player %d) hit player %d | pos=(%.2f, %.2f) | health=%.0f",
-				p.ID, p.PlayerOwner, player.ID, player.X, player.Z, player.Health)
+				player.Health -= s.Config.Projectile.Damage
+				if player.Health < 0 {
+					player.Health = 0
+				}
+				if dist > 0.01 {
+					knx := (player.X - px) / dist
+					knz := (player.Z - pz) / dist
+					player.applyKnockback(knx, knz, s.Config.Projectile.Damage*s.Config.KnockbackScale)
+				}
+				log.Printf("[HIT] projectile %d (player %d) hit player %d | pos=(%.2f, %.2f) | health=%.0f",
+					p.ID, p.PlayerOwner, player.ID, player.X, player.Z, player.Health)
 				hit = true
 				break
 			}
@@ -323,7 +323,7 @@ func (s *GameSession) TickStep() {
 
 	// Collect slash events for client VFX (all slashes, not just hits)
 	for _, attacker := range slashActivated {
-		evtPayload := network.EncodeSlashPayload(uint8(attacker.ID), attacker.X, attacker.Z, attacker.Angle)
+		evtPayload := network.EncodePositionalEventPayload(uint8(attacker.ID), attacker.X, attacker.Z, attacker.Angle)
 		s.pendingEvents = append(s.pendingEvents, GameEvent{
 			Type:    network.EventSlash,
 			Payload: evtPayload,
