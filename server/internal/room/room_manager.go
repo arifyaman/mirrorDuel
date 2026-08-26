@@ -145,16 +145,13 @@ func (m *RoomManager) handleJoinRoom(session SessionIface, payload []byte) {
 	session.SendRoomCreated(roomCreated)
 
 	// Notify any already-connected player(s) in the room of the new
-	// opponent's name. ROOM_CREATED is otherwise only ever sent to the
-	// session that is currently joining — without this, whichever player
-	// joined first would never learn a later joiner's name (their own
-	// ROOM_CREATED was already sent before the opponent existed).
+	// opponent's name and send the initial snapshot to all players.
 	for _, room := range m.Rooms {
-		if room.RoomID == int(result.RoomID) {
-			for _, p := range room.Players {
-				if p.ID == result.PlayerID || p.Session == nil {
-					continue
-				}
+		if room.RoomID != int(result.RoomID) {
+			continue
+		}
+		for _, p := range room.Players {
+			if p.ID != result.PlayerID && p.Session != nil {
 				otherRoomCreated := network.EncodeRoomCreated(
 					uint16(room.RoomID),
 					uint8(p.ID),
@@ -165,22 +162,15 @@ func (m *RoomManager) handleJoinRoom(session SessionIface, payload []byte) {
 				)
 				p.Session.SendRoomCreated(otherRoomCreated)
 			}
-			break
 		}
-	}
-
-	// Also send current snapshot to both players in the room
-	for _, room := range m.Rooms {
-		if room.RoomID == int(result.RoomID) {
-			tick, players, projectiles := room.GetSnapshot()
-			data := network.EncodeStateSnapshot(tick, players, projectiles, nil)
-			for _, p := range room.Players {
-				if p.Session != nil {
-					p.Session.SendSnapshot(data)
-				}
+		tick, players, projectiles := room.GetSnapshot()
+		data := network.EncodeStateSnapshot(tick, players, projectiles, nil)
+		for _, p := range room.Players {
+			if p.Session != nil {
+				p.Session.SendSnapshot(data)
 			}
-			break
 		}
+		break
 	}
 }
 

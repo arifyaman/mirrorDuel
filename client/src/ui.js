@@ -8,7 +8,6 @@ export class UI {
     this.circumference = circumference;
     this.max = max;
     this.cameraComponent = cameraComponent;
-    this.maxPerSkill = [3, 7, 7];
     this.healthBarEntities = new Map();
     this.nameLabelEls = new Map();
     this.slashBarEntities = new Map();

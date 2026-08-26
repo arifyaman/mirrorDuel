@@ -164,7 +164,7 @@ function createGlowingPlayer(physics, id, color, emissiveColor, lightColor, ligh
   glowMat.emissive = emissiveColor;
   glowMat.emissiveIntensity = 3.0;
   glowMat.opacity = 0.6;
-  glowMat.blendType = 2;
+  glowMat.blendType = BLEND_ADDITIVE;
   glowMat.alphaWrite = false;
   glowMat.update();
   glowRender.material = glowMat;

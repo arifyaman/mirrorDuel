@@ -171,13 +171,6 @@ export function updateAllShields(physics, dt, cameraPos) {
   }
 }
 
-export function shieldHit(physics, playerId) {
-  const sd = physics._playerShields.get(playerId);
-  if (sd) {
-    sd.mat.setParameter('uHitTime', sd.time);
-  }
-}
-
 export function destroyShield(physics, id) {
   const shield = physics._playerShields.get(id);
   if (shield) {

@@ -11,6 +11,21 @@ import (
 // obstacle collision (player render box is 0.5 scale).
 const playerCollisionRadius = 0.3
 
+// clampToFloor constrains (x, z) to lie within the arena bounds.
+func clampToFloor(x, z, halfFloor float32) (float32, float32) {
+	if x < -halfFloor {
+		x = -halfFloor
+	} else if x > halfFloor {
+		x = halfFloor
+	}
+	if z < -halfFloor {
+		z = -halfFloor
+	} else if z > halfFloor {
+		z = halfFloor
+	}
+	return x, z
+}
+
 // resolveObstacles pushes a point (x, z) out of any obstacle AABB it
 // penetrates (inflated by radius), moving it out along the axis of
 // least penetration. Returns the corrected x, z.
@@ -241,17 +256,7 @@ func (p *Player) processMovementTarget(last *network.PlayerInput, dt float32) {
 		p.TargetZ += normMoveZ * speed * speedMult * dt
 	}
 
-	if p.TargetX < -halfFloor {
-		p.TargetX = -halfFloor
-	} else if p.TargetX > halfFloor {
-		p.TargetX = halfFloor
-	}
-	if p.TargetZ < -halfFloor {
-		p.TargetZ = -halfFloor
-	} else if p.TargetZ > halfFloor {
-		p.TargetZ = halfFloor
-	}
-
+	p.TargetX, p.TargetZ = clampToFloor(p.TargetX, p.TargetZ, halfFloor)
 	p.TargetX, p.TargetZ = resolveObstacles(p.TargetX, p.TargetZ, playerCollisionRadius, p.Config.Obstacles)
 }
 
@@ -272,26 +277,8 @@ func (p *Player) applyKnockback(dirX, dirZ float32, magnitude float32) {
 	p.Z += dirZ * magnitude * 0.5
 
 	halfFloor := p.Config.FloorSize / 2
-	if p.TargetX < -halfFloor {
-		p.TargetX = -halfFloor
-	} else if p.TargetX > halfFloor {
-		p.TargetX = halfFloor
-	}
-	if p.TargetZ < -halfFloor {
-		p.TargetZ = -halfFloor
-	} else if p.TargetZ > halfFloor {
-		p.TargetZ = halfFloor
-	}
-	if p.X < -halfFloor {
-		p.X = -halfFloor
-	} else if p.X > halfFloor {
-		p.X = halfFloor
-	}
-	if p.Z < -halfFloor {
-		p.Z = -halfFloor
-	} else if p.Z > halfFloor {
-		p.Z = halfFloor
-	}
+	p.TargetX, p.TargetZ = clampToFloor(p.TargetX, p.TargetZ, halfFloor)
+	p.X, p.Z = clampToFloor(p.X, p.Z, halfFloor)
 
 	p.TargetX, p.TargetZ = resolveObstacles(p.TargetX, p.TargetZ, playerCollisionRadius, p.Config.Obstacles)
 	p.X, p.Z = resolveObstacles(p.X, p.Z, playerCollisionRadius, p.Config.Obstacles)
@@ -339,16 +326,7 @@ func (p *Player) startDash() {
 	p.DashTargetZ = p.Z + dirZ*dist
 
 	halfFloor := p.Config.FloorSize / 2
-	if p.DashTargetX < -halfFloor {
-		p.DashTargetX = -halfFloor
-	} else if p.DashTargetX > halfFloor {
-		p.DashTargetX = halfFloor
-	}
-	if p.DashTargetZ < -halfFloor {
-		p.DashTargetZ = -halfFloor
-	} else if p.DashTargetZ > halfFloor {
-		p.DashTargetZ = halfFloor
-	}
+	p.DashTargetX, p.DashTargetZ = clampToFloor(p.DashTargetX, p.DashTargetZ, halfFloor)
 
 	p.DashTargetX, p.DashTargetZ = resolveObstacles(p.DashTargetX, p.DashTargetZ, playerCollisionRadius, p.Config.Obstacles)
 }
