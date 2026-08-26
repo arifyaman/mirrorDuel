@@ -158,8 +158,7 @@ func (s *GameSession) TickStep() {
 					facingX, facingZ := angleToDir(player.Angle)
 					ndx := dx / dist
 					ndz := dz / dist
-					dot := ndx*facingX + ndz*facingZ
-					if dot >= shieldConeCos {
+					if inCone(ndx, ndz, facingX, facingZ, shieldConeCos) {
 						log.Printf("[BLOCK] projectile %d (player %d) blocked by player %d's shield (cone)",
 							p.ID, p.PlayerOwner, player.ID)
 						s.pendingEvents = append(s.pendingEvents, network.GameEvent{
@@ -207,11 +206,7 @@ func (s *GameSession) TickStep() {
 				if player.Health < 0 {
 					player.Health = 0
 				}
-				if dist > 0.01 {
-					knx := (player.X - px) / dist
-					knz := (player.Z - pz) / dist
-					player.applyKnockback(knx, knz, s.Config.Projectile.Damage*s.Config.KnockbackScale)
-				}
+				knockbackAwayFrom(player, px, pz, dist, s.Config.Projectile.Damage, s.Config.KnockbackScale)
 				log.Printf("[HIT] projectile %d (player %d) hit player %d | pos=(%.2f, %.2f) | health=%.0f",
 					p.ID, p.PlayerOwner, player.ID, player.X, player.Z, player.Health)
 				hit = true
@@ -258,10 +253,9 @@ func (s *GameSession) TickStep() {
 			victimDirX := dx / dist
 			victimDirZ := dz / dist
 			attackerDirX, attackerDirZ := angleToDir(attacker.Angle)
-			dot := victimDirX*attackerDirX + victimDirZ*attackerDirZ
 			maxCos := float32(math.Cos(float64(cfg.ConeAngle) * math.Pi / 180))
 
-			if dot < maxCos {
+			if !inCone(victimDirX, victimDirZ, attackerDirX, attackerDirZ, maxCos) {
 				continue
 			}
 
@@ -269,8 +263,7 @@ func (s *GameSession) TickStep() {
 			if victim.ShieldActive {
 				victimFacingX, victimFacingZ := angleToDir(victim.Angle)
 				// Direction from victim to attacker (where the slash comes from)
-				blockDot := (-victimDirX)*victimFacingX + (-victimDirZ)*victimFacingZ
-				if blockDot >= float32(math.Cos(50*math.Pi/180)) {
+				if inCone(-victimDirX, -victimDirZ, victimFacingX, victimFacingZ, shieldConeCos) {
 					// Blocked by shield
 					continue
 				}
@@ -286,11 +279,7 @@ func (s *GameSession) TickStep() {
 			if victim.Health < 0 {
 				victim.Health = 0
 			}
-			if dist > 0.01 {
-				knx := (victim.X - attacker.X) / dist
-				knz := (victim.Z - attacker.Z) / dist
-				victim.applyKnockback(knx, knz, cfg.Damage*s.Config.KnockbackScale)
-			}
+			knockbackAwayFrom(victim, attacker.X, attacker.Z, dist, cfg.Damage, s.Config.KnockbackScale)
 			log.Printf("[SLASH] attacker=%d hit victim=%d damage=%.0f | health=%.0f | dist=%.2f",
 				attackerID, victim.ID, cfg.Damage, victim.Health, dist)
 			break

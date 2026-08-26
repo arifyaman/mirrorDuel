@@ -279,6 +279,26 @@ func (p *Player) applyLerp(dt float32) {
 	p.Z += (p.TargetZ - p.Z) * alpha
 }
 
+// knockbackAwayFrom applies knockback to victim, pushing it away from
+// (sourceX, sourceZ) proportional to damage. dist must be the precomputed
+// distance between victim and source; no-op if dist is too small to
+// produce a stable direction.
+func knockbackAwayFrom(victim *Player, sourceX, sourceZ, dist, damage, knockbackScale float32) {
+	if dist <= 0.01 {
+		return
+	}
+	knx := (victim.X - sourceX) / dist
+	knz := (victim.Z - sourceZ) / dist
+	victim.applyKnockback(knx, knz, damage*knockbackScale)
+}
+
+// inCone reports whether a normalized direction vector (dirX, dirZ) falls
+// within cosThreshold of a facing vector (facingX, facingZ).
+func inCone(dirX, dirZ, facingX, facingZ, cosThreshold float32) bool {
+	dot := dirX*facingX + dirZ*facingZ
+	return dot >= cosThreshold
+}
+
 func (p *Player) applyKnockback(dirX, dirZ float32, magnitude float32) {
 	p.TargetX += dirX * magnitude
 	p.TargetZ += dirZ * magnitude
