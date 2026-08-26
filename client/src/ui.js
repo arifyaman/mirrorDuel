@@ -2,6 +2,7 @@ import { Color, Entity, StandardMaterial, Vec3, BLEND_NORMAL } from 'playcanvas'
 
 const PLAYER_NAME_COLORS = { 1: '#ff4444', 2: '#4488ff' };
 const SKILL_NAMES = ['Fire', 'Dash', 'Shield'];
+const SKILL_COLORS = ['#ff4444', '#ffaa00', '#4488ff'];
 
 export class UI {
   constructor(app, circumference, max, cameraComponent) {
@@ -301,7 +302,7 @@ export class UI {
       ring.setAttribute('cx', '40'); ring.setAttribute('cy', '40');
       ring.setAttribute('r', '32');
       ring.setAttribute('fill', 'none');
-      ring.setAttribute('stroke', i === 0 ? '#ff4444' : (i === 1 ? '#ffaa00' : '#4488ff'));
+      ring.setAttribute('stroke', SKILL_COLORS[i]);
       ring.setAttribute('stroke-width', '4');
       ring.setAttribute('stroke-linecap', 'round');
       ring.setAttribute('stroke-dasharray', this.circumference);
@@ -317,7 +318,7 @@ export class UI {
       iconGroup.setAttribute('transform', 'translate(40,40)');
       iconGroup.setAttribute('opacity', '0.85');
 
-      const iconColor = i === 0 ? '#ff4444' : (i === 1 ? '#ffaa00' : '#4488ff');
+      const iconColor = SKILL_COLORS[i];
       iconGroup.setAttribute('stroke', iconColor);
       iconGroup.setAttribute('stroke-width', '2.8');
       iconGroup.setAttribute('stroke-linecap', 'round');
@@ -427,7 +428,7 @@ export class UI {
         ring.setAttribute('stroke-dashoffset', this.circumference * (1 - ratio));
         label.textContent = cd > 1
           ? Math.ceil(cd) + 's'
-          : (cd > 0.02 ? cd.toFixed(2) + 's' : (i === 0 ? 'Fire' : (i === 1 ? 'Dash' : 'Shield')));
+          : (cd > 0.02 ? cd.toFixed(2) + 's' : SKILL_NAMES[i]);
       }
     }
   }
