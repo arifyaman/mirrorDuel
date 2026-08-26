@@ -223,28 +223,11 @@ func (s *Session) readLoop() {
 			msgType := msgBuf[4]
 			payload := msgBuf[5:]
 
-			switch msgType {
-			case MSGPlayerInput:
-				if s.onMessage != nil {
-					s.onMessage(&SessionMessage{
-						Type:    MSGPlayerInput,
-						Payload: payload,
-					})
-				}
-			case MSGJoinRoom:
-				if s.onMessage != nil {
-					s.onMessage(&SessionMessage{
-						Type:    MSGJoinRoom,
-						Payload: payload,
-					})
-				}
-			default:
-				if s.onMessage != nil {
-					s.onMessage(&SessionMessage{
-						Type:    msgType,
-						Payload: payload,
-					})
-				}
+			if s.onMessage != nil {
+				s.onMessage(&SessionMessage{
+					Type:    msgType,
+					Payload: payload,
+				})
 			}
 		}
 	}

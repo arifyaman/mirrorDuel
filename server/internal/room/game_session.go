@@ -38,6 +38,26 @@ func NewGameSession(roomID int, cfg *config.Config) *GameSession {
 	}
 }
 
+// spawnProjectile creates a projectile from a player's facing angle and appends it.
+func (s *GameSession) spawnProjectile(player *Player) {
+	cfg := s.Config.Projectile
+	angle := float64(player.Angle)
+	dirX := float32(math.Sin(angle))
+	dirZ := float32(math.Cos(angle))
+	s.Projectiles = append(s.Projectiles, Projectile{
+		ID:          int(atomic.AddInt32(&projectileIDCounter, 1)),
+		StartX:      player.X + dirX*0.3,
+		Y:           player.Y,
+		StartZ:      player.Z + dirZ*0.3,
+		DirX:        dirX,
+		DirZ:        dirZ,
+		Speed:       cfg.Speed,
+		MaxReach:    cfg.MaxReach,
+		SpawnTick:   s.tick,
+		PlayerOwner: player.ID,
+	})
+}
+
 // TickStep executes one game tick (60Hz = 16.67ms).
 func (s *GameSession) TickStep() {
 	s.mu.Lock()
@@ -117,25 +137,7 @@ func (s *GameSession) TickStep() {
 		}
 		cfg := s.Config.Projectile
 		player.Cooldown = cfg.Cooldown
-
-		// Direction from player's facing angle (source of truth), not mouse aim
-		angle := float64(player.Angle)
-		dirX := float32(math.Sin(angle))
-		dirZ := float32(math.Cos(angle))
-		spawnX := player.X + dirX*0.3
-		spawnZ := player.Z + dirZ*0.3
-		s.Projectiles = append(s.Projectiles, Projectile{
-			ID:          int(atomic.AddInt32(&projectileIDCounter, 1)),
-			StartX:      spawnX,
-			Y:           player.Y,
-			StartZ:      spawnZ,
-			DirX:        dirX,
-			DirZ:        dirZ,
-			Speed:       cfg.Speed,
-			MaxReach:    cfg.MaxReach,
-			SpawnTick:   s.tick,
-			PlayerOwner: player.ID,
-		})
+		s.spawnProjectile(player)
 	}
 
 	// Update projectiles with collision detection (server-authoritative)
@@ -329,8 +331,6 @@ func (s *GameSession) TickStep() {
 			Payload: evtPayload,
 		})
 	}
-
-	s.Projectiles = alive
 
 	s.mu.Unlock()
 }
