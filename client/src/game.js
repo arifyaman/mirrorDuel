@@ -53,7 +53,6 @@ this.network = new Network(this.networkClient, this);
     this.myCooldown = 0;
     this.myDashCooldown = 0;
     this.myShieldCooldown = 0;
-    this.mySlashCooldown = 0;
     this._prevCooldowns = {};
     this._prevHealth = {};
     this._myPlayerPos = { x: 0, z: 0 };
@@ -108,7 +107,6 @@ this.network = new Network(this.networkClient, this);
       this.myCooldown = Math.max(0, myPlayer.cooldown);
       this.myDashCooldown = Math.max(0, myPlayer.dashCooldown);
       this.myShieldCooldown = Math.max(0, myPlayer.shieldCooldown);
-      this.mySlashCooldown = Math.max(0, myPlayer.slashCooldown);
       this._myPlayerPos.x = myPlayer.x;
       this._myPlayerPos.z = myPlayer.z;
       this._myPlayerAngle = myPlayer.angle;
@@ -190,9 +188,9 @@ this.network = new Network(this.networkClient, this);
         if (evt.type === 1) { // EVENT_SLASH
           this.onSlashEvent(evt.playerId, evt.x, evt.z, evt.angle);
         } else if (evt.type === 2) { // EVENT_PERFECT_BLOCK
-          this.onPerfectBlockEvent(evt.playerId, evt.x, evt.z, evt.angle);
+          this.onPerfectBlockEvent(evt.playerId, evt.x, evt.z);
         } else if (evt.type === 3) { // EVENT_SHIELD_BLOCK
-          this.onShieldBlockEvent(evt.playerId, evt.x, evt.z, evt.angle);
+          this.onShieldBlockEvent(evt.playerId);
         }
       }
     }
@@ -216,12 +214,12 @@ this.network = new Network(this.networkClient, this);
     this.audio.playSlash(PITCH_BY_PLAYER[playerId] || 1);
   }
 
-  onPerfectBlockEvent(playerId, x, z, angle) {
+  onPerfectBlockEvent(playerId, x, z) {
     this.physics.perfectBlockFlash(playerId, x, z);
     this.audio.playPerfectBlock(PITCH_BY_PLAYER[playerId] || 1);
   }
 
-  onShieldBlockEvent(playerId, x, z, angle) {
+  onShieldBlockEvent(playerId) {
     this.audio.playShieldBlock(PITCH_BY_PLAYER[playerId] || 1);
   }
 
@@ -253,9 +251,6 @@ this.network = new Network(this.networkClient, this);
     }
     if (this.myShieldCooldown > 0) {
       this.myShieldCooldown = Math.max(0, this.myShieldCooldown - dt);
-    }
-    if (this.mySlashCooldown > 0) {
-      this.mySlashCooldown = Math.max(0, this.mySlashCooldown - dt);
     }
     const myId = this.network.myPlayerId;
     const dead = this._prevHealth[myId] !== undefined && this._prevHealth[myId] <= 0;
