@@ -1,4 +1,4 @@
-import { Color, Entity, StandardMaterial, Vec3 } from 'playcanvas';
+import { Color, Entity, StandardMaterial, Vec3, BLEND_NORMAL } from 'playcanvas';
 
 const PLAYER_NAME_COLORS = { 1: '#ff4444', 2: '#4488ff' };
 const SKILL_NAMES = ['Fire', 'Dash', 'Shield'];
@@ -130,7 +130,7 @@ export class UI {
     bgMat.diffuse = new Color(0.15, 0.15, 0.15);
     bgMat.emissive = new Color(0.1, 0.1, 0.1);
     bgMat.opacity = 0.7;
-    bgMat.blendType = 2;
+    bgMat.blendType = BLEND_NORMAL;
     bgMat.alphaWrite = false;
     bgMat.update();
     bg.render.material = bgMat;
@@ -158,7 +158,7 @@ export class UI {
     mat.diffuse = new Color(0, 0, 0);
     mat.emissive = new Color(0.6, 0.6, 0.6);
     mat.opacity = 0.8;
-    mat.blendType = 2;
+    mat.blendType = BLEND_NORMAL;
     mat.alphaWrite = false;
     mat.update();
     bar.render.material = mat;
@@ -206,7 +206,7 @@ export class UI {
     mat.diffuse = new Color(0, 0, 0);
     mat.emissive = new Color(color[0], color[1], color[2]);
     mat.opacity = 0.8;
-    mat.blendType = 2;
+    mat.blendType = BLEND_NORMAL;
     mat.alphaWrite = false;
     mat.update();
     bar.render.material = mat;

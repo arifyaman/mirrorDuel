@@ -114,7 +114,7 @@ export function createExplosion(physics, x, y, z, hexColor) {
     mat.emissive = color;
     mat.emissiveIntensity = 2.0;
     mat.opacity = 1;
-    mat.blendType = 2;
+    mat.blendType = BLEND_NORMAL;
     mat.alphaWrite = false;
     mat.update();
     e.render.material = mat;
@@ -386,7 +386,7 @@ export function createDashGhost(physics, playerId, x, y, z, angle) {
   mat.emissive = col.emissive;
   mat.emissiveIntensity = 1.0;
   mat.opacity = 0.35;
-  mat.blendType = 2;
+  mat.blendType = BLEND_NORMAL;
   mat.alphaWrite = false;
   mat.update();
   ghost.render.material = mat;

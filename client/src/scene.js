@@ -1,4 +1,4 @@
-import { Color, Entity, StandardMaterial, Vec3, CameraFrame, TONEMAP_ACES } from 'playcanvas';
+import { Color, Entity, StandardMaterial, Vec3, CameraFrame, TONEMAP_ACES, BLEND_NORMAL } from 'playcanvas';
 
 export class Scene {
   constructor(app) {
@@ -153,7 +153,7 @@ updateCamera(dt) {
     wallMat.emissive = new Color(0.3, 0.0, 0.0);
     wallMat.emissiveIntensity = 0.3;
     wallMat.alphaWrite = false;
-    wallMat.blendType = 2;
+    wallMat.blendType = BLEND_NORMAL;
     wallMat.opacity = 0.25;
     wallMat.receiveShadows = true;
     wallMat.update();
