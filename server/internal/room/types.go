@@ -11,6 +11,37 @@ import (
 // obstacle collision (player render box is 0.5 scale).
 const playerCollisionRadius = 0.3
 
+// decayCooldown reduces *cd by dt, clamping to 0.
+func decayCooldown(cd *float32, dt float32) {
+	if *cd > 0 {
+		*cd -= dt
+		if *cd < 0 {
+			*cd = 0
+		}
+	}
+}
+
+// angleToDir converts an angle (radians, Y-up) to a unit direction vector.
+func angleToDir(angle float32) (dirX, dirZ float32) {
+	a := float64(angle)
+	return float32(math.Sin(a)), float32(math.Cos(a))
+}
+
+// cooldownFor returns a pointer to the player's cooldown field for the given skill.
+func (p *Player) cooldownFor(skill skillType) *float32 {
+	switch skill {
+	case skillFire:
+		return &p.Cooldown
+	case skillDash:
+		return &p.DashCooldown
+	case skillShield:
+		return &p.ShieldCooldown
+	case skillSlash:
+		return &p.SlashCooldown
+	}
+	return nil
+}
+
 // clampToFloor constrains (x, z) to lie within the arena bounds.
 func clampToFloor(x, z, halfFloor float32) (float32, float32) {
 	if x < -halfFloor {
@@ -173,32 +204,11 @@ func (p *Player) ProcessInputs(dt float32) {
 	}
 
 	// Cooldown decay
-	if p.Cooldown > 0 {
-		p.Cooldown -= dt
-		if p.Cooldown < 0 {
-			p.Cooldown = 0
-		}
-	}
-	if p.DashCooldown > 0 {
-		p.DashCooldown -= dt
-		if p.DashCooldown < 0 {
-			p.DashCooldown = 0
-		}
-	}
-	if p.ShieldCooldown > 0 {
-		p.ShieldCooldown -= dt
-		if p.ShieldCooldown < 0 {
-			p.ShieldCooldown = 0
-		}
-	}
+	decayCooldown(&p.Cooldown, dt)
+	decayCooldown(&p.DashCooldown, dt)
+	decayCooldown(&p.ShieldCooldown, dt)
 	p.processShield()
-
-	if p.SlashCooldown > 0 {
-		p.SlashCooldown -= dt
-		if p.SlashCooldown < 0 {
-			p.SlashCooldown = 0
-		}
-	}
+	decayCooldown(&p.SlashCooldown, dt)
 
 	// Check for projectile activation (flags & 0x01)
 	if last.Flags&0x01 != 0 && p.Cooldown <= 0 && !p.IsDashing {
@@ -242,8 +252,7 @@ func (p *Player) processMovementTarget(last *network.PlayerInput, dt float32) {
 		moveDirX := float32(moveX)
 		moveDirZ := float32(-moveZ)
 
-		playerForwardX := math.Sin(float64(p.Angle))
-		playerForwardZ := math.Cos(float64(p.Angle))
+		playerForwardX, playerForwardZ := angleToDir(p.Angle)
 
 		moveLen := float32(math.Sqrt(float64(moveDirX*moveDirX + moveDirZ*moveDirZ)))
 		normMoveX := moveDirX / moveLen
@@ -317,9 +326,7 @@ func (p *Player) startDash() {
 	p.DashStartX = p.X
 	p.DashStartZ = p.Z
 
-	angle := float64(p.Angle)
-	dirX := float32(math.Sin(angle))
-	dirZ := float32(math.Cos(angle))
+	dirX, dirZ := angleToDir(p.Angle)
 	dist := p.Config.Dash.Distance
 
 	p.DashTargetX = p.X + dirX*dist

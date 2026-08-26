@@ -5,7 +5,6 @@ export class Input {
     this.keys = {};
     this.mouseX = 0;
     this.mouseY = 0;
-    this.mouseDown = false;
     this.fire = false;
     this.dash = false;
     this.shield = false;
@@ -37,13 +36,11 @@ export class Input {
     this._canvas.addEventListener('mousemove', e => this.onMouseMove(e));
     this._canvas.addEventListener('mousedown', e => {
       if (e.button === 0) {
-        this.mouseDown = true;
         this.inputSlash = true;
       }
     });
     this._canvas.addEventListener('mouseup', e => {
       if (e.button === 0) {
-        this.mouseDown = false;
         this.inputSlash = false;
       }
     });

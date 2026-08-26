@@ -1,4 +1,4 @@
-import { applyPlayersLogic, destroyPlayerEntity, cleanupPlayerEntities } from './players.js';
+import { applyPlayersLogic, cleanupPlayerEntities } from './players.js';
 import { applyProjectilesLogic, updateProjectiles, cleanupProjectiles } from './projectiles.js';
 import { updateAllShields, destroyShield } from './shields.js';
 import { createExplosion, spawnCrescentSlash, updateExplosions, updateDashTrails, updateSlashes, updateHurtBounces, updateFireTrail, updateFireSparks, updateFireImpacts } from './effects.js';
@@ -27,10 +27,6 @@ export class Physics {
   applySnapshot(players, projectiles) {
     applyPlayersLogic(this, players);
     applyProjectilesLogic(this, projectiles);
-  }
-
-  destroyPlayerEntity(id) {
-    destroyPlayerEntity(this, id);
   }
 
   cleanupPlayerEntities() {

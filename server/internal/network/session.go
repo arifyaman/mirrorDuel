@@ -184,11 +184,10 @@ func (s *Session) SendDisconnect() {
 func (s *Session) readLoop() {
 	defer s.Close()
 
+	tmp := make([]byte, 4096)
 	for s.connected.Load() {
 		s.stream.SetReadDeadline(time.Now().Add(readTimeout))
 
-		// Read into a temporary buffer
-		tmp := make([]byte, 4096)
 		n, err := s.stream.Read(tmp)
 		if err != nil {
 			log.Printf("[Session] %s stream read error: %v (n=%d)", s.id, err, n)

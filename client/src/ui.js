@@ -1,6 +1,7 @@
 import { Color, Entity, StandardMaterial, Vec3 } from 'playcanvas';
 
 const PLAYER_NAME_COLORS = { 1: '#ff4444', 2: '#4488ff' };
+const SKILL_NAMES = ['Fire', 'Dash', 'Shield'];
 
 export class UI {
   constructor(app, circumference, max, cameraComponent) {
@@ -420,7 +421,7 @@ export class UI {
       const max = (maxPerSkill && maxPerSkill[i]) || this.max;
       if (cd <= 0) {
         ring.setAttribute('stroke-dashoffset', 0);
-        label.textContent = i === 0 ? 'Fire' : (i === 1 ? 'Dash' : 'Shield');
+        label.textContent = SKILL_NAMES[i];
       } else {
         const ratio = 1 - (cd / max);
         ring.setAttribute('stroke-dashoffset', this.circumference * (1 - ratio));

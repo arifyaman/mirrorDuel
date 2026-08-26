@@ -77,9 +77,9 @@ export function updateProjectiles(physics, cameraPos) {
     if (elapsed < 0) continue;
     const traveled = elapsed * data.speed;
     if (traveled >= data.maxReach) continue;
-    const px = data.startX + data.dirX * elapsed * data.speed;
+    const px = data.startX + data.dirX * traveled;
     const py = data.startY;
-    const pz = data.startZ + data.dirZ * elapsed * data.speed;
+    const pz = data.startZ + data.dirZ * traveled;
     data.entity.setPosition(px, py, pz);
     data.lightEntity.setPosition(px, py + 0.15, pz);
 

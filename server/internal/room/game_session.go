@@ -10,6 +10,19 @@ import (
 	"mirror-duel-server-go/internal/network"
 )
 
+type skillType int
+
+const (
+	skillFire   skillType = 1
+	skillDash   skillType = 2
+	skillShield skillType = 3
+	skillSlash  skillType = 4
+)
+
+// shieldConeCos is cos(50deg), the dot-product threshold for the shield's
+// front-facing cone. Used both for projectile blocking and slash blocking.
+var shieldConeCos = float32(math.Cos(50 * math.Pi / 180))
+
 // GameSession mirrors the TypeScript GameSession (a 1v1 room).
 type GameSession struct {
 	RoomID        int
@@ -35,9 +48,7 @@ func NewGameSession(roomID int, cfg *config.Config) *GameSession {
 // spawnProjectile creates a projectile from a player's facing angle and appends it.
 func (s *GameSession) spawnProjectile(player *Player) {
 	cfg := s.Config.Projectile
-	angle := float64(player.Angle)
-	dirX := float32(math.Sin(angle))
-	dirZ := float32(math.Cos(angle))
+	dirX, dirZ := angleToDir(player.Angle)
 	s.Projectiles = append(s.Projectiles, Projectile{
 		ID:          int(atomic.AddInt32(&projectileIDCounter, 1)),
 		StartX:      player.X + dirX*0.3,
@@ -58,13 +69,6 @@ func (s *GameSession) TickStep() {
 	s.tick++
 
 	// Process buffered inputs for all players
-	type skillType int
-	const (
-		skillFire   skillType = 1
-		skillDash   skillType = 2
-		skillShield skillType = 3
-		skillSlash  skillType = 4
-	)
 	activatedIDs := make(map[int]skillType)
 	firedPlayers := make(map[int]*Player)
 	for _, player := range s.Players {
@@ -98,23 +102,8 @@ func (s *GameSession) TickStep() {
 	for activatedID, skill := range activatedIDs {
 		for _, player := range s.Players {
 			if player.ID != activatedID {
-				switch skill {
-				case skillFire:
-					if player.Cooldown > 0 {
-						player.Cooldown *= 0.5
-					}
-				case skillDash:
-					if player.DashCooldown > 0 {
-						player.DashCooldown *= 0.5
-					}
-				case skillShield:
-					if player.ShieldCooldown > 0 {
-						player.ShieldCooldown *= 0.5
-					}
-				case skillSlash:
-					if player.SlashCooldown > 0 {
-						player.SlashCooldown *= 0.5
-					}
+				if cd := player.cooldownFor(skill); cd != nil && *cd > 0 {
+					*cd *= 0.5
 				}
 			}
 		}
@@ -166,13 +155,11 @@ func (s *GameSession) TickStep() {
 			dist := float32(math.Sqrt(float64(dx*dx + dz*dz)))
 			if dist < hitRadius {
 				if player.ShieldActive {
-					angle := float64(player.Angle)
-					facingX := float32(math.Sin(angle))
-					facingZ := float32(math.Cos(angle))
+					facingX, facingZ := angleToDir(player.Angle)
 					ndx := dx / dist
 					ndz := dz / dist
 					dot := ndx*facingX + ndz*facingZ
-					if dot >= float32(math.Cos(50*math.Pi/180)) {
+					if dot >= shieldConeCos {
 						log.Printf("[BLOCK] projectile %d (player %d) blocked by player %d's shield (cone)",
 							p.ID, p.PlayerOwner, player.ID)
 						s.pendingEvents = append(s.pendingEvents, network.GameEvent{
@@ -184,9 +171,7 @@ func (s *GameSession) TickStep() {
 						elapsed := float32(s.tick-player.ShieldActivatedTick) * 0.01667
 						if !player.PerfectBlockUsed && elapsed <= cfg.PerfectBlockWindow {
 							player.PerfectBlockUsed = true
-							pAngle := float64(player.Angle)
-							pDirX := float32(math.Sin(pAngle))
-							pDirZ := float32(math.Cos(pAngle))
+							pDirX, pDirZ := angleToDir(player.Angle)
 							pSpawnX := player.X + pDirX*0.3
 							pSpawnZ := player.Z + pDirZ*0.3
 							pCfg := s.Config.Projectile
@@ -272,8 +257,7 @@ func (s *GameSession) TickStep() {
 			// Check if victim is in the attack cone
 			victimDirX := dx / dist
 			victimDirZ := dz / dist
-			attackerDirX := float32(math.Sin(float64(attacker.Angle)))
-			attackerDirZ := float32(math.Cos(float64(attacker.Angle)))
+			attackerDirX, attackerDirZ := angleToDir(attacker.Angle)
 			dot := victimDirX*attackerDirX + victimDirZ*attackerDirZ
 			maxCos := float32(math.Cos(float64(cfg.ConeAngle) * math.Pi / 180))
 
@@ -283,8 +267,7 @@ func (s *GameSession) TickStep() {
 
 			// Check shield block
 			if victim.ShieldActive {
-				victimFacingX := float32(math.Sin(float64(victim.Angle)))
-				victimFacingZ := float32(math.Cos(float64(victim.Angle)))
+				victimFacingX, victimFacingZ := angleToDir(victim.Angle)
 				// Direction from victim to attacker (where the slash comes from)
 				blockDot := (-victimDirX)*victimFacingX + (-victimDirZ)*victimFacingZ
 				if blockDot >= float32(math.Cos(50*math.Pi/180)) {
@@ -380,17 +363,16 @@ func (s *GameSession) AddPlayer(id int, name string, session SessionIface) *Play
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	var x, z float32
+	var x float32
 	if id == 1 {
 		x = -2
 	} else {
 		x = 2
 	}
 	y := float32(-0.2)
-	z = y // Override z to -0.2 as per TypeScript
+	z := float32(-0.2)
 
 	player := NewPlayer(id, name, x, y, z, s.Config)
-	player.Z = z // Ensure Z is -0.2
 	player.GameSession = s
 	player.Session = session
 	s.Players[id] = player
