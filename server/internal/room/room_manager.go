@@ -71,31 +71,31 @@ func (m *RoomManager) handlePing(session SessionIface, payload []byte) {
 	}
 
 	opponentPing := float32(-1)
-	for _, room := range m.Rooms {
-		var self, opponent *Player
-		for _, player := range room.Players {
-			if player.Session == session {
-				self = player
-			}
-		}
-		if self == nil {
-			continue
-		}
+	if room, self := m.findPlayerBySession(session); self != nil {
 		if pingData.LastPing >= 0 {
 			self.Ping = pingData.LastPing
 		}
 		for _, player := range room.Players {
 			if player.ID != self.ID {
-				opponent = player
+				opponentPing = player.Ping
 			}
 		}
-		if opponent != nil {
-			opponentPing = opponent.Ping
-		}
-		break
 	}
 
 	session.SendPong(network.EncodeOpponentPingPong(pingData.Timestamp, opponentPing))
+}
+
+// findPlayerBySession locates the room and Player entry owned by the given
+// session, or (nil, nil) if the session isn't in any room.
+func (m *RoomManager) findPlayerBySession(session SessionIface) (*GameSession, *Player) {
+	for _, room := range m.Rooms {
+		for _, player := range room.Players {
+			if player.Session == session {
+				return room, player
+			}
+		}
+	}
+	return nil, nil
 }
 
 // sanitizeNickname trims whitespace, strips control characters, and clamps
@@ -249,13 +249,8 @@ func (m *RoomManager) handlePlayerInput(session SessionIface, payload []byte) {
 	}
 
 	// Find the player for this session
-	for _, room := range m.Rooms {
-		for _, player := range room.Players {
-			if player.Session == session {
-				player.QueueInput(*input)
-				return
-			}
-		}
+	if _, player := m.findPlayerBySession(session); player != nil {
+		player.QueueInput(*input)
 	}
 }
 
