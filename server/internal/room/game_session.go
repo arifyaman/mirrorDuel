@@ -10,12 +10,6 @@ import (
 	"mirror-duel-server-go/internal/network"
 )
 
-// GameEvent records a game event for broadcast to clients (embedded in STATE_SNAPSHOT).
-type GameEvent struct {
-	Type    uint8
-	Payload []byte
-}
-
 // GameSession mirrors the TypeScript GameSession (a 1v1 room).
 type GameSession struct {
 	RoomID        int
@@ -24,7 +18,7 @@ type GameSession struct {
 	mu            sync.Mutex
 	Players       map[int]*Player
 	Projectiles   []Projectile
-	pendingEvents []GameEvent
+	pendingEvents []network.GameEvent
 }
 
 var projectileIDCounter int32
@@ -184,7 +178,7 @@ func (s *GameSession) TickStep() {
 					if dot >= float32(math.Cos(50*math.Pi/180)) {
 						log.Printf("[BLOCK] projectile %d (player %d) blocked by player %d's shield (cone)",
 							p.ID, p.PlayerOwner, player.ID)
-						s.pendingEvents = append(s.pendingEvents, GameEvent{
+						s.pendingEvents = append(s.pendingEvents, network.GameEvent{
 							Type:    network.EventShieldBlock,
 							Payload: network.EncodePositionalEventPayload(uint8(player.ID), player.X, player.Z, player.Angle),
 						})
@@ -211,7 +205,7 @@ func (s *GameSession) TickStep() {
 								SpawnTick:   s.tick,
 								PlayerOwner: player.ID,
 							})
-							s.pendingEvents = append(s.pendingEvents, GameEvent{
+							s.pendingEvents = append(s.pendingEvents, network.GameEvent{
 								Type:    network.EventPerfectBlock,
 								Payload: network.EncodePositionalEventPayload(uint8(player.ID), player.X, player.Z, player.Angle),
 							})
@@ -326,7 +320,7 @@ func (s *GameSession) TickStep() {
 	// Collect slash events for client VFX (all slashes, not just hits)
 	for _, attacker := range slashActivated {
 		evtPayload := network.EncodePositionalEventPayload(uint8(attacker.ID), attacker.X, attacker.Z, attacker.Angle)
-		s.pendingEvents = append(s.pendingEvents, GameEvent{
+		s.pendingEvents = append(s.pendingEvents, network.GameEvent{
 			Type:    network.EventSlash,
 			Payload: evtPayload,
 		})
@@ -378,7 +372,7 @@ func (s *GameSession) GetSnapshot() (tick uint16, players []network.PlayerSnapsh
 }
 
 // GetPendingEvents returns and clears pending events for this tick.
-func (s *GameSession) GetPendingEvents() []GameEvent {
+func (s *GameSession) GetPendingEvents() []network.GameEvent {
 	events := s.pendingEvents
 	s.pendingEvents = nil
 	return events

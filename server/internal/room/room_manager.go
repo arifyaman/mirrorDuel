@@ -23,31 +23,23 @@ type SessionIface interface {
 	SendDisconnect()
 }
 
-// RoomCallbacks provides hooks for session lifecycle events.
-type RoomCallbacks struct {
-	OnSessionCreated  func(session SessionIface)
-	OnSessionDisconnect func(session SessionIface)
-}
-
 // RoomManager handles matchmaking, input routing, tick loop, and state broadcast.
 type RoomManager struct {
-	Config                 *config.Config
-	Rooms                  []*GameSession
-	NextRoomID             int
-	TickAccumulator        float32
-	TickCounter            int
-	OrphanedCleanupCounter int
-	Callbacks              RoomCallbacks
+	Config          *config.Config
+	Rooms           []*GameSession
+	NextRoomID      int
+	TickAccumulator float32
+	TickCounter     int
 }
 
 // NewRoomManager creates a new RoomManager.
 func NewRoomManager(cfg *config.Config) *RoomManager {
 	return &RoomManager{
-		Config:      cfg,
-		Rooms:       make([]*GameSession, 0),
-		NextRoomID:  1,
+		Config:          cfg,
+		Rooms:           make([]*GameSession, 0),
+		NextRoomID:      1,
 		TickAccumulator: 0,
-		TickCounter: 0,
+		TickCounter:     0,
 	}
 }
 
@@ -253,10 +245,6 @@ func (m *RoomManager) join(session SessionIface, playerName string) *JoinResult 
 
 	log.Printf("[Room] Player %d (%s) joined room %d", playerID, playerName, room.RoomID)
 
-	if m.Callbacks.OnSessionCreated != nil {
-		m.Callbacks.OnSessionCreated(session)
-	}
-
 	return &JoinResult{
 		RoomID:       uint16(room.RoomID),
 		PlayerID:     playerID,
@@ -308,11 +296,7 @@ func (m *RoomManager) broadcast() {
 			continue
 		}
 		tick, players, projectiles := room.GetSnapshot()
-		roomEvents := room.GetPendingEvents()
-		events := make([]network.GameEvent, len(roomEvents))
-		for i, e := range roomEvents {
-			events[i] = network.GameEvent{Type: e.Type, Payload: e.Payload}
-		}
+		events := room.GetPendingEvents()
 		data := network.EncodeStateSnapshot(tick, players, projectiles, events)
 		for _, player := range room.Players {
 			if player.Session != nil {
@@ -343,10 +327,6 @@ func (m *RoomManager) HandleDisconnect(session SessionIface) {
 			log.Printf("[Room] Empty room %d removed", room.RoomID)
 			m.Rooms = append(m.Rooms[:i], m.Rooms[i+1:]...)
 			room.mu.Unlock()
-
-			if m.Callbacks.OnSessionDisconnect != nil {
-				m.Callbacks.OnSessionDisconnect(session)
-			}
 
 			log.Printf("[Room] Player %d disconnected", playerID)
 			return

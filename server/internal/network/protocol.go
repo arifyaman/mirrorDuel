@@ -41,28 +41,6 @@ type SessionMessage struct {
 
 // ---- ENCODING ----
 
-// EncodeJoinRoom produces: [nameLen: u8][name: bytes]
-func EncodeJoinRoom(name string) []byte {
-	buf := make([]byte, 1+len(name))
-	buf[0] = uint8(len(name))
-	copy(buf[1:], name)
-	return buf
-}
-
-// EncodePlayerInput produces a 13-byte payload:
-// [tick: u16][moveX: i8][moveZ: i8][mouseX: f32][mouseY: f32][flags: u8]
-// All multi-byte fields are little-endian.
-func EncodePlayerInput(tick uint16, moveX int8, moveZ int8, mouseX, mouseY float32, flags uint8) []byte {
-	buf := make([]byte, InputSize)
-	binary.LittleEndian.PutUint16(buf[0:2], tick)
-	buf[2] = byte(moveX)
-	buf[3] = byte(moveZ)
-	binary.LittleEndian.PutUint32(buf[4:8], math.Float32bits(mouseX))
-	binary.LittleEndian.PutUint32(buf[8:12], math.Float32bits(mouseY))
-	buf[12] = flags
-	return buf
-}
-
 const (
 	// Snapshot record sizes must match the TypeScript encoder.
 	SnapshotPlayerSize     = 37 // u8 + 9*f32
@@ -278,16 +256,4 @@ func DecodeJoinRoom(data []byte) string {
 		return ""
 	}
 	return string(data[1 : 1+nameLen])
-}
-
-// ParseMessage strips the 1-byte message type prefix and returns {type, payload}.
-// Returns nil if data is too short.
-func ParseMessage(data []byte) *SessionMessage {
-	if len(data) < 2 {
-		return nil
-	}
-	return &SessionMessage{
-		Type:    data[0],
-		Payload: data[1:],
-	}
 }

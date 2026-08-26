@@ -117,9 +117,6 @@ func (h *wtHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		h.rm.HandleDisconnect(sess)
 		sess.Close()
 
-		if h.rm.Callbacks.OnSessionDisconnect != nil {
-			h.rm.Callbacks.OnSessionDisconnect(sess)
-		}
 		log.Printf("[WT] %s disconnected", id)
 		return
 	}

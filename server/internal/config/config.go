@@ -4,20 +4,19 @@ import "math"
 
 // Config holds all game configuration, mirroring config/index.ts.
 type Config struct {
-	QUICPort      int
-	HTTPPort      int
-	FloorSize     float32
-	PlayerSpeed   float32
-	LerpFactor    float32
-	SpeedStrafe   float32
-	TurnSpeed     float32
-	KnockbackScale float32
-	MaxHealth       float32
-	SkillHealAmount float32
-	Projectile      ProjectileConfig
-	Dash          DashConfig
-	Shield        ShieldConfig
-	Slash         SlashConfig
+	QUICPort           int
+	HTTPPort           int
+	FloorSize          float32
+	PlayerSpeed        float32
+	LerpFactor         float32
+	TurnSpeed          float32
+	KnockbackScale     float32
+	MaxHealth          float32
+	SkillHealAmount    float32
+	Projectile         ProjectileConfig
+	Dash               DashConfig
+	Shield             ShieldConfig
+	Slash              SlashConfig
 	Obstacles          []Obstacle
 	ObstacleGridWidth  int
 	ObstacleGridHeight int
@@ -50,21 +49,18 @@ type ShieldConfig struct {
 
 // ProjectileConfig mirrors the skills.projectile config.
 type ProjectileConfig struct {
-	Cooldown      float32
-	Speed         float32
-	MaxReach      float32
-	Damage        float32
-	MaxParticles  int
-	BurstSpeed    float32
-	BurstDuration float32
+	Cooldown float32
+	Speed    float32
+	MaxReach float32
+	Damage   float32
 }
 
 // SlashConfig holds the crescent slash skill settings.
 type SlashConfig struct {
-	Cooldown   float32
-	Damage     float32
-	HitRadius  float32
-	ConeAngle  float32 // degrees
+	Cooldown  float32
+	Damage    float32
+	HitRadius float32
+	ConeAngle float32 // degrees
 }
 
 // Default returns the default game configuration. The obstacle map starts
@@ -75,24 +71,20 @@ type SlashConfig struct {
 func Default() *Config {
 	emptyGrid := EmptyObstacleGrid(DefaultMapWidth, DefaultMapHeight)
 	return &Config{
-		QUICPort:    4433,
-		HTTPPort:    8081,
-  FloorSize:   20,
-		PlayerSpeed: 5,
-		LerpFactor:  8,
-		SpeedStrafe: 0.75,
-		TurnSpeed:     math.Pi*5.5,
-		KnockbackScale: 0.08,
-		MaxHealth:      100,
+		QUICPort:        4433,
+		HTTPPort:        8081,
+		FloorSize:       20,
+		PlayerSpeed:     5,
+		LerpFactor:      8,
+		TurnSpeed:       math.Pi * 5.5,
+		KnockbackScale:  0.08,
+		MaxHealth:       100,
 		SkillHealAmount: 2,
 		Projectile: ProjectileConfig{
-			Cooldown:      3,
-			Speed:         13.5,
-			MaxReach:      13,
-			Damage:        20,
-			MaxParticles:  18,
-			BurstSpeed:    8,
-			BurstDuration: 1.5,
+			Cooldown: 3,
+			Speed:    13.5,
+			MaxReach: 13,
+			Damage:   20,
 		},
 		Dash: DashConfig{
 			Cooldown:     7,
@@ -106,10 +98,10 @@ func Default() *Config {
 			PerfectBlockWindow: 0.35,
 		},
 		Slash: SlashConfig{
-			Cooldown:   0.5,
-			Damage:     4.2,
-			HitRadius:  0.95,
-			ConeAngle:  85,
+			Cooldown:  0.5,
+			Damage:    4.2,
+			HitRadius: 0.95,
+			ConeAngle: 85,
 		},
 		Obstacles:          BuildObstaclesFromGrid(emptyGrid, DefaultMapWidth, DefaultMapHeight),
 		ObstacleGridWidth:  DefaultMapWidth,

@@ -92,8 +92,6 @@ type Player struct {
 	JustFired      bool
 	JustDashed     bool
 	JustShielded   bool
-	AimX           float32
-	AimZ           float32
 	BufferedInputs []network.PlayerInput
 	GameSession    *GameSession
 	Session        SessionIface
@@ -322,8 +320,6 @@ func (p *Player) processAngleAndAim(last *network.PlayerInput) {
 		p.Angle += float32(angleDiff)
 	}
 
-	p.AimX = last.MouseX
-	p.AimZ = last.MouseY
 }
 
 func (p *Player) startDash() {
