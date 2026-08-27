@@ -41,12 +41,15 @@ export class NetworkClient {
   onStatus(cb) { this.statusHandler = cb; }
 
   // Pins the server cert via serverCertificateHashes so the connection works
-  // even when the browser doesn't trust the local CA. The hash is computed
-  // from the cert the server serves over plain HTTP on the health-check port.
+  // even when the browser doesn't trust the local CA. Only enabled when
+  // VITE_HTTP_PORT is configured (local dev); left unset in production where
+  // the cert is trusted and an HTTP fetch would be blocked as mixed content.
   // Falls back to normal trust-store validation if the fetch fails.
   async buildWtOptions(host) {
+    const httpPort = import.meta.env.VITE_HTTP_PORT;
+    if (!httpPort) return {};
     try {
-      const hash = await this.fetchCertHash(host);
+      const hash = await this.fetchCertHash(host, httpPort);
       return { serverCertificateHashes: [hash] };
     } catch (err) {
       console.warn('[WT] cert hash fetch failed, falling back to trust store:', err.message);
@@ -55,10 +58,9 @@ export class NetworkClient {
   }
 
   // Returns a WebTransportHash for the leaf cert, computed from the cert the
-  // server serves at http://<host>:<VITE_HTTP_PORT>/cert-pem.
-  async fetchCertHash(host) {
+  // server serves at http://<host>:<httpPort>/cert-pem.
+  async fetchCertHash(host, httpPort) {
     const hostname = host.split(':')[0];
-    const httpPort = import.meta.env.VITE_HTTP_PORT || '8081';
     const res = await fetch(`http://${hostname}:${httpPort}/cert-pem`);
     if (!res.ok) throw new Error(`cert-pem HTTP ${res.status}`);
     const pem = await res.text();

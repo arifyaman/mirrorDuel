@@ -335,7 +335,7 @@ Both client and server use `.env` files for configurable endpoints and ports.
 | `.env.production` | `npm run build` | Production server URL |
 
 - **VITE_SERVER_URL**: WebTransport server address (`host:port`), default `localhost:4433`
-- **VITE_HTTP_PORT**: Plain-HTTP server port used to fetch the cert for pinning (see TLS & Certificate Pinning), default `8081`
+- **VITE_HTTP_PORT**: Plain-HTTP server port used to fetch the cert for pinning (see TLS & Certificate Pinning). Set to `8081` in `.env.development` only; leave it unset in production so no insecure cert-pem request is made from the HTTPS page
 
 ### Server `.env` (env vars)
 Set these via environment variables or copy to `.env`:
@@ -383,15 +383,15 @@ export $(grep -v '^#' .env.development | xargs) && ./main
 
 ### TLS & Certificate Pinning
 - **Problem**: The dev server uses a locally-signed cert (`tls/localhost.pem`, signed by the local mkcert CA) that browsers do not trust by default, so WebTransport connections fail with `CERTIFICATE_VERIFY_FAILED`.
-- **Solution**: The client pins the cert with the WebTransport `serverCertificateHashes` option instead of relying on the trust store.
+- **Solution**: The client pins the cert with the WebTransport `serverCertificateHashes` option instead of relying on the trust store. Pinning is opt-in: it only happens when `VITE_HTTP_PORT` is set (local dev).
   - `NetworkClient.buildWtOptions()` (in `client/src/network/webtransport.js`) fetches the live cert from `http://<host>:<VITE_HTTP_PORT>/cert-pem` (plain HTTP, CORS-enabled, served by the 8081 TCP endpoint), computes its SHA-256 hash with `crypto.subtle`, and passes `{ algorithm: 'sha-256', value: <32-byte Uint8Array> }` to the `WebTransport` constructor.
-  - The browser then verifies the presented leaf cert against that hash and skips PKI validation entirely. If the fetch fails (e.g. production behind a trusted CA), it falls back to normal trust-store validation.
+  - The browser then verifies the presented leaf cert against that hash and skips PKI validation entirely. If the fetch fails, it falls back to normal trust-store validation.
 - **13-day cert requirement**: Chrome's fingerprint verifier (quiche `WebTransportFingerprintProofVerifier`) only accepts pinned certs whose validity period is under 14 days. The dev cert is therefore generated with `-days 13`. A longer-lived cert (e.g. the default 2-year mkcert cert) will fail the handshake with an expiry-limit error even when the hash matches.
 - **Signing CA**: The dev cert is signed by the local mkcert root CA in `~/.local/share/mkcert/rootCA.pem` (valid ~2 years).
   - One-time setup on a machine: `mkcert -install` (creates the CA and adds it to the browser/system trust stores), then `server/tls/renew.sh`.
   - The CA is also installed into the browser's NSS trust store (`certutil -d sql:$HOME/.pki/nssdb -A -t "C,," -i <rootCA.pem>`) so the trust-store fallback path works too - pinning remains the primary mechanism.
 - **Regenerating the cert**: `server/tls/renew.sh` creates a fresh 13-day P-256 cert signed by that CA (SANs `localhost` + `127.0.0.1`). Run it before the current cert expires, then restart the server. The client picks up the new cert automatically on its next connect (it re-fetches the hash each connection), so no client changes are needed on renewal.
-- **Production**: The VPS runs Let's Encrypt certs (`CERT_FILE`/`KEY_FILE` point at `/etc/letsencrypt/...`), which browsers trust normally. The pinning fetch is best-effort there and the client falls back to standard PKI validation if it fails.
+- **Production**: The VPS runs Let's Encrypt certs (`CERT_FILE`/`KEY_FILE` point at `/etc/letsencrypt/...`), which browsers trust normally. `VITE_HTTP_PORT` is left unset in the production build, so the client makes no cert-pem request at all (a plain-HTTP fetch from the HTTPS page would be blocked as mixed content) and relies on standard PKI validation.
 - **Quirks**:
   - `algorithm` must be lowercase `'sha-256'`. Chrome's quiche verifier compares it case-sensitively against `"sha-256"` in `HasKnownFingerprint`; `'SHA-256'` is accepted by `AddFingerprint` but never matches.
   - `value` must be the raw 32 digest bytes (Uint8Array), not a base64 string.
