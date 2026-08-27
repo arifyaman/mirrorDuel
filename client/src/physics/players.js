@@ -1,4 +1,4 @@
-import { Color, Entity, StandardMaterial, BLEND_ADDITIVE } from 'playcanvas';
+import { Color, Entity, StandardMaterial, BLEND_NORMAL } from 'playcanvas';
 import { createShieldEntity, destroyShield } from './shields.js';
 import { createDashGhost } from './effects.js';
 import { cleanupProjectiles } from './projectiles.js';
@@ -164,7 +164,7 @@ function createGlowingPlayer(physics, id, color, emissiveColor, lightColor, ligh
   glowMat.emissive = emissiveColor;
   glowMat.emissiveIntensity = 3.0;
   glowMat.opacity = 0.6;
-  glowMat.blendType = BLEND_ADDITIVE;
+  glowMat.blendType = BLEND_NORMAL;
   glowMat.alphaWrite = false;
   glowMat.update();
   glowRender.material = glowMat;
