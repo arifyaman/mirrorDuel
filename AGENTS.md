@@ -143,7 +143,7 @@ mirrorDuel/
     │   ├── network/            # Session, length-prefixed binary protocol encode/decode
     │   └── config/             # Server configuration (FloorSize:20, Speed:13.5, MaxReach:8)
     ├── assets/                 # map.png — 20x20 obstacle map (source of truth for the arena layout)
-    └── tls/                    # Self-signed TLS certificates for WebTransport
+    └── tls/                    # 13-day localhost cert (mkcert-CA-signed) + renew.sh — see TLS & Certificate Pinning
 ```
 
 ## Client Architecture
@@ -192,7 +192,8 @@ mirrorDuel/
 - **WebTransport Server**: Port 4433 (QUIC), path `/wt`
 - **HTTP Server**: Port 8081, health check `{"status":"ok","players":N}`
 - **Game Loop**: 60Hz (16.67ms), processes inputs + updates rooms
-- **TLS**: Self-signed certificate from `tls/localhost.pem`
+- **TLS**: 13-day localhost cert signed by the local mkcert CA, loaded from `tls/localhost.pem` + `tls/localhost-key.pem` (see TLS & Certificate Pinning)
+- **Cert endpoints**: `/cert-pem` (full cert PEM, CORS-enabled) on the 8081 HTTP endpoint - used by the client to pin the live cert at runtime; `/cert-hash` (hex SHA-256) on the QUIC endpoint
 
 ### `internal/room/game_session.go`
 - **GameSession**: Manages 1v1 room, tick loop, projectile state
@@ -334,6 +335,7 @@ Both client and server use `.env` files for configurable endpoints and ports.
 | `.env.production` | `npm run build` | Production server URL |
 
 - **VITE_SERVER_URL**: WebTransport server address (`host:port`), default `localhost:4433`
+- **VITE_HTTP_PORT**: Plain-HTTP server port used to fetch the cert for pinning (see TLS & Certificate Pinning), default `8081`
 
 ### Server `.env` (env vars)
 Set these via environment variables or copy to `.env`:
@@ -378,3 +380,19 @@ export $(grep -v '^#' .env.development | xargs) && ./main
 - Server-authoritative: client sends inputs, not positions
 - Latest input used (intermediate inputs discarded)
 - State broadcast every tick (60Hz) to all players in room
+
+### TLS & Certificate Pinning
+- **Problem**: The dev server uses a locally-signed cert (`tls/localhost.pem`, signed by the local mkcert CA) that browsers do not trust by default, so WebTransport connections fail with `CERTIFICATE_VERIFY_FAILED`.
+- **Solution**: The client pins the cert with the WebTransport `serverCertificateHashes` option instead of relying on the trust store.
+  - `NetworkClient.buildWtOptions()` (in `client/src/network/webtransport.js`) fetches the live cert from `http://<host>:<VITE_HTTP_PORT>/cert-pem` (plain HTTP, CORS-enabled, served by the 8081 TCP endpoint), computes its SHA-256 hash with `crypto.subtle`, and passes `{ algorithm: 'sha-256', value: <32-byte Uint8Array> }` to the `WebTransport` constructor.
+  - The browser then verifies the presented leaf cert against that hash and skips PKI validation entirely. If the fetch fails (e.g. production behind a trusted CA), it falls back to normal trust-store validation.
+- **13-day cert requirement**: Chrome's fingerprint verifier (quiche `WebTransportFingerprintProofVerifier`) only accepts pinned certs whose validity period is under 14 days. The dev cert is therefore generated with `-days 13`. A longer-lived cert (e.g. the default 2-year mkcert cert) will fail the handshake with an expiry-limit error even when the hash matches.
+- **Signing CA**: The dev cert is signed by the local mkcert root CA in `~/.local/share/mkcert/rootCA.pem` (valid ~2 years).
+  - One-time setup on a machine: `mkcert -install` (creates the CA and adds it to the browser/system trust stores), then `server/tls/renew.sh`.
+  - The CA is also installed into the browser's NSS trust store (`certutil -d sql:$HOME/.pki/nssdb -A -t "C,," -i <rootCA.pem>`) so the trust-store fallback path works too - pinning remains the primary mechanism.
+- **Regenerating the cert**: `server/tls/renew.sh` creates a fresh 13-day P-256 cert signed by that CA (SANs `localhost` + `127.0.0.1`). Run it before the current cert expires, then restart the server. The client picks up the new cert automatically on its next connect (it re-fetches the hash each connection), so no client changes are needed on renewal.
+- **Production**: The VPS runs Let's Encrypt certs (`CERT_FILE`/`KEY_FILE` point at `/etc/letsencrypt/...`), which browsers trust normally. The pinning fetch is best-effort there and the client falls back to standard PKI validation if it fails.
+- **Quirks**:
+  - `algorithm` must be lowercase `'sha-256'`. Chrome's quiche verifier compares it case-sensitively against `"sha-256"` in `HasKnownFingerprint`; `'SHA-256'` is accepted by `AddFingerprint` but never matches.
+  - `value` must be the raw 32 digest bytes (Uint8Array), not a base64 string.
+  - Only the leaf cert is checked; the presented chain must start with the pinned cert.

@@ -40,6 +40,35 @@ export class NetworkClient {
   onDisconnect(cb) { this.disconnectHandler = cb; }
   onStatus(cb) { this.statusHandler = cb; }
 
+  // Pins the server cert via serverCertificateHashes so the connection works
+  // even when the browser doesn't trust the local CA. The hash is computed
+  // from the cert the server serves over plain HTTP on the health-check port.
+  // Falls back to normal trust-store validation if the fetch fails.
+  async buildWtOptions(host) {
+    try {
+      const hash = await this.fetchCertHash(host);
+      return { serverCertificateHashes: [hash] };
+    } catch (err) {
+      console.warn('[WT] cert hash fetch failed, falling back to trust store:', err.message);
+      return {};
+    }
+  }
+
+  // Returns a WebTransportHash for the leaf cert, computed from the cert the
+  // server serves at http://<host>:<VITE_HTTP_PORT>/cert-pem.
+  async fetchCertHash(host) {
+    const hostname = host.split(':')[0];
+    const httpPort = import.meta.env.VITE_HTTP_PORT || '8081';
+    const res = await fetch(`http://${hostname}:${httpPort}/cert-pem`);
+    if (!res.ok) throw new Error(`cert-pem HTTP ${res.status}`);
+    const pem = await res.text();
+    const match = pem.match(/-----BEGIN CERTIFICATE-----([\s\S]+?)-----END CERTIFICATE-----/);
+    if (!match) throw new Error('no certificate in cert-pem response');
+    const der = Uint8Array.from(atob(match[1].replace(/\s/g, '')), c => c.charCodeAt(0));
+    const digest = await crypto.subtle.digest('SHA-256', der);
+    return { algorithm: 'sha-256', value: new Uint8Array(digest) };
+  }
+
   async connect(nickname = null) {
     if (this.state === 'connected') return;
     this.setStatus('connecting');
@@ -47,7 +76,8 @@ export class NetworkClient {
     const host = this.serverUrl.includes(':') ? this.serverUrl : `${this.serverUrl}:4433`;
 
     try {
-      this.wt = new WebTransport(`https://${host}/wt`);
+      const options = await this.buildWtOptions(host);
+      this.wt = new WebTransport(`https://${host}/wt`, options);
       await this.wt.ready;
 
       this.stream = await this.wt.createBidirectionalStream();
