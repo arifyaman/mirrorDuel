@@ -11,6 +11,9 @@
 //   shadowDistance    world distance from the camera that gets sun shadows
 //   shadowType        'pcf1' | 'pcf3' | 'pcf5' shadow filtering
 //   projectileLights  whether each fireball carries an omni light
+//
+// The presets below the default also have a ceiling on the pixels they render
+// in a large window; that lives in pixel-budget.js.
 
 export const DEFAULT_QUALITY = 'high';
 

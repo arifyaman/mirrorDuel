@@ -37,6 +37,9 @@ export class Scene {
   constructor(app, quality = QUALITY_PRESETS[DEFAULT_QUALITY]) {
     this.app = app;
     this.quality = quality;
+    // The pixel ratio cap the canvas is really sized with. game.js lowers it
+    // below the preset's in a window that is over the preset's pixel budget.
+    this.pixelRatioCap = quality.maxPixelRatio;
     this.cameraNode = null;
     this.cameraComponent = null;
     this.cameraOffset = { x: 0, y: 10, z: 16 };
@@ -337,11 +340,17 @@ export class Scene {
   _bloomlessBrightness() {
     const device = this.app.graphicsDevice;
     const scale = referenceSizeScale(
-      this.quality.maxPixelRatio,
+      this.pixelRatioCap,
       QUALITY_PRESETS[DEFAULT_QUALITY].maxPixelRatio,
       globalThis.devicePixelRatio
     );
     return bloomGain(BLOOM_INTENSITY, device.width * scale, device.height * scale);
+  }
+
+  // For a change of the pixel ratio cap that left the canvas size as it was
+  // (no 'resizecanvas' event). Does nothing on a preset with bloom.
+  refreshBloomlessBrightness() {
+    if (this.cameraFrame && !this.quality.bloom) this._onResizeBloomless();
   }
 
   _onResizeBloomless() {

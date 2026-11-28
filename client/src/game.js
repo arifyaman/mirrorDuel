@@ -33,6 +33,7 @@ import { forgetAbsentPlayers, deadPlayerLeft } from './snapshot-memory.js';
 import { OPPONENT_UNKNOWN, hasOpponent, nextOpponentState, opponentJustLeft, opponentPingVisible, statusLine } from './room-status.js';
 import { perfEnabled } from './perf-stats.js';
 import { qualitySettings } from './quality.js';
+import { PIXEL_BUDGET, budgetPixelRatio } from './pixel-budget.js';
 import { GRAPHICS_DEVICE_OPTIONS } from './device-options.js';
 import { trackCssSize } from './css-size.js';
 
@@ -60,13 +61,22 @@ export class Game {
     this.quality = qualitySettings(window.location.search);
     // Before the canvas is sized: the cap only takes effect on the next resize.
     this.app.graphicsDevice.maxPixelRatio = this.quality.maxPixelRatio;
+    // The presets below the default also cap the pixels they render, which
+    // lowers the ratio further in a large window (pixel-budget.js).
+    this._applyPixelBudget();
     this.app.setCanvasFillMode(FILLMODE_FILL_WINDOW);
     this.app.setCanvasResolution(RESOLUTION_AUTO);
-    window.addEventListener('resize', () => this.app.resizeCanvas());
+    window.addEventListener('resize', () => {
+      // First, so the canvas is resized with the ratio of the new window size.
+      this._applyPixelBudget();
+      this.app.resizeCanvas();
+      if (this.scene) this.scene.refreshBloomlessBrightness();
+    });
     this.app.automaticallyManageScenes = false;
 
     this.audio = new AudioEngine(this.app);
     this.scene = new Scene(this.app, this.quality);
+    this.scene.pixelRatioCap = this.app.graphicsDevice.maxPixelRatio;
     const serverUrl = import.meta.env.VITE_SERVER_URL || 'localhost:4433';
     this.networkClient = new NetworkClient(serverUrl);
     this.network = new Network(this.networkClient, this);
@@ -96,6 +106,20 @@ export class Game {
     this.myNickname = null;
     this.audioButton = new AudioButton(this.audio);
     this.ui = this._createUI();
+  }
+
+  // Sets the render pixel ratio cap for the current window size: the preset's
+  // own, lowered where the window would otherwise go over the preset's pixel
+  // budget. The canvas fills the window, so the window size is its CSS size.
+  // On the default preset this is always the preset's ratio.
+  _applyPixelBudget() {
+    const ratio = budgetPixelRatio(
+      this.quality.maxPixelRatio, PIXEL_BUDGET[this.quality.name],
+      window.innerWidth, window.innerHeight
+    );
+    this.app.graphicsDevice.maxPixelRatio = ratio;
+    // The scene works out the bloom stand-in brightness from the render size.
+    if (this.scene) this.scene.pixelRatioCap = ratio;
   }
 
   start() {
