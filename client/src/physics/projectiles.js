@@ -1,7 +1,6 @@
 import { Color, Entity, ShaderMaterial, StandardMaterial, BLEND_ADDITIVE, BLEND_NORMAL, CULLFACE_BACK, SEMANTIC_POSITION, SEMANTIC_NORMAL } from 'playcanvas';
 import { spawnFireTrailSegment, spawnFireSpark, spawnFireImpactBurst, clearFireParticles } from './effects.js';
 
-const DT = 0.01667;
 const TRAIL_INTERVAL = 0.028; // seconds of flight time between trail segment spawns
 const SPARK_INTERVAL = 0.07; // seconds of flight time between spark spawns
 
@@ -39,7 +38,7 @@ export function applyProjectilesLogic(physics, projectiles) {
         auraMat,
         seed,
         ownerId,
-        spawnTime: proj.spawnTick * DT,
+        spawnTime: physics.clock.timeOfTick(proj.spawnTick),
         startX: proj.startX,
         startY: proj.y,
         startZ: proj.startZ,
@@ -74,7 +73,7 @@ export function applyProjectilesLogic(physics, projectiles) {
 
 export function updateProjectiles(physics) {
   for (const data of physics.projectileEntities.values()) {
-    const elapsed = physics.simTime - data.spawnTime;
+    const elapsed = physics.clock.time - data.spawnTime;
     if (elapsed < 0) continue;
     const traveled = elapsed * data.speed;
     if (traveled >= data.maxReach) continue;

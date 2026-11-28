@@ -3,9 +3,11 @@ import { applyProjectilesLogic, updateProjectiles } from './projectiles.js';
 import { updateAllShields, destroyShield } from './shields.js';
 import { createExplosion, spawnCrescentSlash, clearAllEffects, updateExplosions, updateDashTrails, updateSlashes, updateHurtBounces, updateFireTrail, updateFireSparks, updateFireImpacts } from './effects.js';
 
+import { SimClock } from '../sim-clock.js';
+
 export class Physics {
   constructor(app) {
-    this.simTime = 0;
+    this.clock = new SimClock();
     this.playerEntities = new Map();
     this.indicatorEntities = new Map();
     this.playerLights = new Map();
@@ -32,6 +34,8 @@ export class Physics {
   cleanupPlayerEntities() {
     cleanupPlayerEntities(this);
     clearAllEffects(this);
+    // Nothing stamped in the old room's ticks is left, so the next room starts clean.
+    this.clock.reset();
   }
 
   updateProjectiles() {

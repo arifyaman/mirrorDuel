@@ -25,7 +25,6 @@ import { NicknameModal } from './nickname-modal.js';
 import { AudioEngine } from './audio.js';
 import { AudioButton } from './audio-button.js';
 
-const DT = 0.01667;
 const COOLDOWN_CIRCUMFERENCE = 2 * Math.PI * 32;
 const COOLDOWN_MAX = 3;
 const PITCH_BY_PLAYER = { 1: 1.0, 2: 0.92 };
@@ -120,8 +119,7 @@ export class Game {
   }
 
   onSnap(tick, players, projectiles, events) {
-    const serverTime = tick * DT;
-    this.physics.simTime += (serverTime - this.physics.simTime) * 0.1;
+    this.physics.clock.sync(tick);
 
     const myPlayer = players.find(p => p.id === this.network.myPlayerId);
     if (myPlayer) {
@@ -266,7 +264,7 @@ export class Game {
   }
 
   update(dt) {
-    this.physics.simTime += dt;
+    this.physics.clock.advance(dt);
     this.physics.updateExplosions(dt);
     this.physics.updateDashTrails(dt);
     this.physics.updateSlashes(dt);
