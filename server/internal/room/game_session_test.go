@@ -1,6 +1,7 @@
 package room
 
 import (
+	"encoding/binary"
 	"math"
 	"testing"
 
@@ -677,5 +678,113 @@ func TestMirrorShieldEndsOpponentsActiveShield(t *testing.T) {
 	}
 	if !p1.ShieldActive {
 		t.Errorf("P1 shield should stay active")
+	}
+}
+
+func finite32(v float32) bool {
+	return !math.IsNaN(float64(v)) && !math.IsInf(float64(v), 0)
+}
+
+// assertSnapshotFinite fails if any float the server would put into a
+// STATE_SNAPSHOT (players, projectiles, events) is NaN or infinite. The
+// client drops such a snapshot, so one bad float would freeze the duel.
+func assertSnapshotFinite(t *testing.T, s *GameSession, label string, tick int) {
+	t.Helper()
+	_, players, projectiles := s.GetSnapshot()
+	for _, p := range players {
+		for _, v := range []float32{p.X, p.Y, p.Z, p.Angle, p.Cooldown, p.Health, p.DashCooldown, p.ShieldCooldown, p.SlashCooldown} {
+			if !finite32(v) {
+				t.Fatalf("%s: tick %d: player %d has a non-finite float: %+v", label, tick, p.ID, p)
+			}
+		}
+	}
+	for _, p := range projectiles {
+		for _, v := range []float32{p.StartX, p.Y, p.StartZ, p.DirX, p.DirZ, p.Speed, p.MaxReach} {
+			if !finite32(v) {
+				t.Fatalf("%s: tick %d: projectile %d has a non-finite float: %+v", label, tick, p.ID, p)
+			}
+		}
+	}
+	for _, e := range s.GetPendingEvents() {
+		// Both event types carry [playerId: u8][x: f32][z: f32][angle: f32].
+		for off := 1; off+4 <= len(e.Payload); off += 4 {
+			v := math.Float32frombits(binary.LittleEndian.Uint32(e.Payload[off : off+4]))
+			if !finite32(v) {
+				t.Fatalf("%s: tick %d: event type %d has a non-finite float at byte %d", label, tick, e.Type, off)
+			}
+		}
+	}
+}
+
+// The mouse position is the only float a client sends, and the server does
+// not range-check it. Whatever it holds (NaN, infinity, a value whose square
+// overflows float32), every float in the snapshots must stay finite for
+// both players, while the hostile player moves and uses every skill.
+func TestHostileMouseInputNeverProducesNonFiniteSnapshot(t *testing.T) {
+	nan := float32(math.NaN())
+	posInf := float32(math.Inf(1))
+	negInf := float32(math.Inf(-1))
+	const huge = math.MaxFloat32
+
+	cases := []struct {
+		name           string
+		mouseX, mouseY float32
+	}{
+		{"nan-nan", nan, nan},
+		{"nan-finite", nan, 3},
+		{"finite-nan", 3, nan},
+		{"inf-inf", posInf, posInf},
+		{"inf-neginf", posInf, negInf},
+		{"neginf-finite", negInf, 0},
+		{"huge-huge", huge, huge},
+		{"neghuge-huge", -huge, huge},
+	}
+	allSkills := uint8(flagFire | flagDash | flagShield | flagSlash)
+	// Movement bytes are an int8 on the wire; -128 is the one value whose
+	// negation overflows.
+	moves := [][2]int8{{1, 0}, {0, 1}, {-1, -1}, {-128, -128}, {127, -128}, {0, 0}}
+
+	for _, tc := range cases {
+		s, p1, p2 := newDuel(t)
+		// Ten seconds: long enough for every cooldown to cycle.
+		for tick := 0; tick < 600; tick++ {
+			move := moves[(tick/20)%len(moves)]
+			p1.QueueInput(network.PlayerInput{
+				MoveX:  move[0],
+				MoveZ:  move[1],
+				MouseX: tc.mouseX,
+				MouseY: tc.mouseY,
+				Flags:  allSkills,
+			})
+			// The opponent walks toward the hostile player and fights
+			// back, so hits, blocks and knockback all run.
+			p2.QueueInput(network.PlayerInput{
+				MoveX:  -1,
+				MouseX: p1.X,
+				MouseY: p1.Z,
+				Flags:  allSkills,
+			})
+			s.TickStep()
+			assertSnapshotFinite(t, s, tc.name, tick)
+		}
+	}
+}
+
+// Two players on exactly the same spot make every "direction to the other
+// player" a 0/0. Slash, projectile hit, shield cone and knockback must all
+// survive that without writing a NaN into a player.
+func TestOverlappingPlayersNeverProduceNonFiniteSnapshot(t *testing.T) {
+	s, p1, p2 := newDuel(t)
+	allSkills := uint8(flagFire | flagDash | flagShield | flagSlash)
+
+	for tick := 0; tick < 600; tick++ {
+		if tick%30 == 0 {
+			p2.X, p2.Z = p1.X, p1.Z
+			p2.TargetX, p2.TargetZ = p1.TargetX, p1.TargetZ
+		}
+		press(p1, allSkills)
+		press(p2, allSkills)
+		s.TickStep()
+		assertSnapshotFinite(t, s, "overlap", tick)
 	}
 }
