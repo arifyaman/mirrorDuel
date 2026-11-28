@@ -397,6 +397,30 @@ export function clearFireParticles(physics) {
   physics._fireImpacts.length = 0;
 }
 
+// Disconnect cleanup: drop every effect still in flight, so nothing from the
+// previous room lingers over an empty arena.
+export function clearAllEffects(physics) {
+  clearFireParticles(physics);
+
+  for (const exp of physics._explosions) {
+    for (const p of exp.particles) {
+      destroyParticle(p.entity);
+    }
+  }
+  physics._explosions.length = 0;
+
+  for (const t of physics._dashTrails) {
+    destroyParticle(t.entity);
+  }
+  physics._dashTrails.length = 0;
+
+  // The crescent mesh and material are shared and cached, so only the entities go.
+  for (const s of physics._slashes) {
+    s.entity.destroy();
+  }
+  physics._slashes.length = 0;
+}
+
 export function createDashGhost(physics, playerId, x, y, z, angle) {
   const col = {
     1: { diffuse: new Color(1, 0.2, 0.2), emissive: new Color(1, 0.1, 0.05) },

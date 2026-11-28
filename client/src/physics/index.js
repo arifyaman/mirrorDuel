@@ -1,7 +1,7 @@
 import { applyPlayersLogic, cleanupPlayerEntities } from './players.js';
-import { applyProjectilesLogic, updateProjectiles, cleanupProjectiles } from './projectiles.js';
+import { applyProjectilesLogic, updateProjectiles } from './projectiles.js';
 import { updateAllShields, destroyShield } from './shields.js';
-import { createExplosion, spawnCrescentSlash, updateExplosions, updateDashTrails, updateSlashes, updateHurtBounces, updateFireTrail, updateFireSparks, updateFireImpacts } from './effects.js';
+import { createExplosion, spawnCrescentSlash, clearAllEffects, updateExplosions, updateDashTrails, updateSlashes, updateHurtBounces, updateFireTrail, updateFireSparks, updateFireImpacts } from './effects.js';
 
 export class Physics {
   constructor(app) {
@@ -31,6 +31,7 @@ export class Physics {
 
   cleanupPlayerEntities() {
     cleanupPlayerEntities(this);
+    clearAllEffects(this);
   }
 
   updateProjectiles() {
