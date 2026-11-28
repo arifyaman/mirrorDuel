@@ -93,7 +93,9 @@ export function applyPlayersLogic(physics, players) {
       sd.active = true;
       sd.shieldCooldown = p.shieldCooldown || 0;
       sd.playerAngle = p.angle || 0;
-      sd.playerPos = { x: p.x, y: p.y, z: p.z };
+      sd.playerPos.x = p.x;
+      sd.playerPos.y = p.y;
+      sd.playerPos.z = p.z;
     } else if (sd) {
       sd.active = false;
     }

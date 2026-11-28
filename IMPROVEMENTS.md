@@ -14,6 +14,7 @@ One item is implemented per iteration, and new ideas are appended as they come u
 - [x] Server: `network/protocol_test.go` pins the wire layout byte-for-byte (message/event type values, 37-byte player and 32-byte projectile records and their field order, embedded events, `ROOM_CREATED` with multi-byte names and the obstacle bitmask, PING/PONG incl. the optional ping extension, `PLAYER_INPUT` and `JOIN_ROOM` decoding with short/overrunning payloads).
 - [x] HUD: each skill icon pops and glows once in its skill colour the moment its cooldown reaches zero (Web Animations API, no scale under `prefers-reduced-motion`), and a ready icon is no longer rewritten to the DOM on every snapshot.
 - [x] Camera shake on hits: a short (0.24s) quadratically decaying wobble, full strength when the local player is hit, 40% when the opponent is hit, double on a death; skipped under `prefers-reduced-motion`. The offset is added only for the rendered frame and removed at `frameend`, so the follow lerp and the mouse aim raycast never see it.
+- [x] Shield and fireball shaders: dropped the custom `uCameraPos` uniform in favour of the engine's built-in per-camera `view_position`, removing one uniform, the camera-position plumbing through `game.js`/`physics/index.js`, and a fresh array per shield and per projectile every frame; `uPlayerPos` now reuses one array per shield, the per-snapshot `playerPos` object is mutated in place, and a destroyed shield frees its material.
 
 ## Shaders / VFX
 
@@ -23,11 +24,15 @@ One item is implemented per iteration, and new ideas are appended as they come u
 - [ ] Improve red/blue contrast for colour-blind readability (shift blue toward cyan, red toward orange in emissive only).
 - [ ] Replace the 36 grid-line box entities with a single floor material that draws the grid procedurally.
 - [ ] Give the boundary walls an animated energy shimmer.
+- [ ] Shield shader: `uHexScale`, `uLineWidth`, `uFresnelPower`, `uPulseSpeed` are set once and never change; turn them into GLSL constants, and check whether `uHitTime` is ever driven (if not, remove the hit-ripple branch or wire it to `EVENT_SHIELD_BLOCK`).
+- [ ] Shield shader: `uPlayerPos` equals the shield entity's world position; derive it from `matrix_model[3].xyz` in the vertex shader and drop the uniform.
+- [ ] Shield: the two players' shield materials differ only in `uColor` but use different `uniqueName`s, so the same program is compiled twice; share one name.
+- [ ] Shield open/close timing in `updateAllShields` hard-codes the 7s cooldown and 1s duration; name them in one client constants table next to the HUD maxima.
+- [ ] Verify in a browser that the shield fresnel and fireball hotspot look identical with `view_position` (also during camera shake).
 
 ## Performance / Smoothness
 
 - [ ] `game.js` `onSnap()`: stop allocating the `names` object and the two cooldown arrays passed to `ui.update()` per snapshot.
-- [ ] `shields.js` / `projectiles.js`: `setParameter('uCameraPos', [x, y, z])` allocates a new array per shield/projectile per frame; reuse one scratch array (or a Float32Array) per module.
 - [ ] `game.js` `onSnap()`: `players.find(...)` closure per snapshot; fold the local-player lookup into the existing player loop.
 - [ ] `game.js` `updatePingDisplay()`: cache the DOM elements and only write text/colour when the value changes.
 - [ ] Audit `effects.js` for per-spawn material/mesh creation that is never destroyed (explosions, dash trails, slashes, sparks).

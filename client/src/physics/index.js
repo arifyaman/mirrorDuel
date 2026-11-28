@@ -33,8 +33,8 @@ export class Physics {
     cleanupPlayerEntities(this);
   }
 
-  updateProjectiles(cameraPos) {
-    updateProjectiles(this, cameraPos);
+  updateProjectiles() {
+    updateProjectiles(this);
   }
 
   updateFireTrail() {
@@ -65,8 +65,8 @@ export class Physics {
     updateHurtBounces(this, dt);
   }
 
-  updateAllShields(dt, cameraPos) {
-    updateAllShields(this, dt, cameraPos);
+  updateAllShields(dt) {
+    updateAllShields(this, dt);
   }
 
   flashPlayer(id) {

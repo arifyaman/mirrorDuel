@@ -30,7 +30,7 @@ export function createShieldEntity(physics, id, color) {
     varying vec3 vNormalObj;
 
     uniform vec3 uColor;
-    uniform vec3 uCameraPos;
+    uniform vec3 view_position; // set per camera by the engine
     uniform float uTime;
     uniform float uHexScale;
     uniform float uLineWidth;
@@ -57,7 +57,7 @@ export function createShieldEntity(physics, id, color) {
 
     void main(void) {
         vec3 N = normalize(vNormalW);
-        vec3 V = normalize(uCameraPos - vPositionW);
+        vec3 V = normalize(view_position - vPositionW);
         float ndv = abs(dot(N, V));
         float fresnel = pow(1.0 - ndv, uFresnelPower);
 
@@ -130,10 +130,10 @@ export function createShieldEntity(physics, id, color) {
   mat.setParameter('uConeFrac', 0);
   mat.setParameter('uPlayerAngle', 0);
 
-  return { entity, mat, time: 0, shieldCooldown: 0, playerAngle: 0, playerPos: { x: 0, y: 0, z: 0 } };
+  return { entity, mat, time: 0, shieldCooldown: 0, playerAngle: 0, playerPos: { x: 0, y: 0, z: 0 }, posUniform: [0, 0, 0] };
 }
 
-export function updateAllShields(physics, dt, cameraPos) {
+export function updateAllShields(physics, dt) {
   const maxConeAngle = 50 * Math.PI / 180;
   const activeDuration = 1.0;
   const openDuration = 0.3;
@@ -151,8 +151,12 @@ export function updateAllShields(physics, dt, cameraPos) {
 
     const mat = sd.mat;
     mat.setParameter('uTime', sd.time);
-    mat.setParameter('uCameraPos', [cameraPos.x, cameraPos.y, cameraPos.z]);
-    mat.setParameter('uPlayerPos', [sd.playerPos.x, sd.playerPos.y, sd.playerPos.z]);
+    // Reused per-shield array: the engine compares uniform values component-wise on upload
+    const pos = sd.posUniform;
+    pos[0] = sd.playerPos.x;
+    pos[1] = sd.playerPos.y;
+    pos[2] = sd.playerPos.z;
+    mat.setParameter('uPlayerPos', pos);
     mat.setParameter('uPlayerAngle', sd.playerAngle || 0);
 
     const t = (7 - sd.shieldCooldown) / activeDuration;
@@ -176,6 +180,7 @@ export function destroyShield(physics, id) {
   if (shield) {
     if (shield.entity.parent) shield.entity.parent.removeChild(shield.entity);
     shield.entity.destroy();
+    shield.mat.destroy();
     physics._playerShields.delete(id);
   }
 }

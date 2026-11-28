@@ -71,7 +71,7 @@ export function applyProjectilesLogic(physics, projectiles) {
   }
 }
 
-export function updateProjectiles(physics, cameraPos) {
+export function updateProjectiles(physics) {
   for (const data of physics.projectileEntities.values()) {
     const elapsed = physics.simTime - data.spawnTime;
     if (elapsed < 0) continue;
@@ -86,9 +86,6 @@ export function updateProjectiles(physics, cameraPos) {
     // Flicker / pulse on the shader core
     if (data.mat) {
       data.mat.setParameter('uTime', elapsed);
-      if (cameraPos) {
-        data.mat.setParameter('uCameraPos', [cameraPos.x, cameraPos.y, cameraPos.z]);
-      }
     }
 
     // Spawn trail segments behind the fireball at fixed flight-time intervals
@@ -192,7 +189,7 @@ function createFireballShaderMaterial(coreColor, edgeColor, seed) {
     varying vec3 vNormalW;
     varying vec3 vPositionW;
 
-    uniform vec3 uCameraPos;
+    uniform vec3 view_position; // set per camera by the engine
     uniform float uTime;
     uniform float uSeed;
     uniform vec3 uColorCore;
@@ -200,7 +197,7 @@ function createFireballShaderMaterial(coreColor, edgeColor, seed) {
 
     void main(void) {
       vec3 N = normalize(vNormalW);
-      vec3 V = normalize(uCameraPos - vPositionW);
+      vec3 V = normalize(view_position - vPositionW);
       float ndv = clamp(dot(N, V), 0.0, 1.0);
       float fresnel = pow(1.0 - ndv, 2.2);
       float hotspot = pow(ndv, 5.0);
@@ -231,7 +228,6 @@ function createFireballShaderMaterial(coreColor, edgeColor, seed) {
 
   mat.setParameter('uTime', 0);
   mat.setParameter('uSeed', seed);
-  mat.setParameter('uCameraPos', [0, 0, 0]);
   mat.setParameter('uColorCore', coreColor);
   mat.setParameter('uColorEdge', edgeColor);
 

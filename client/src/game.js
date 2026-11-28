@@ -261,13 +261,9 @@ export class Game {
       this.scene.cameraTargetMid.x = this._cameraTarget.x;
       this.scene.cameraTargetMid.z = this._cameraTarget.z;
       this.scene.updateCamera(dt);
-      const camPos = this.scene.cameraComponent.entity.getPosition();
-      // Consumers only read x/y/z within this call, so the Vec3 is passed directly
-      this.physics.updateAllShields(dt, camPos);
-      this.physics.updateProjectiles(camPos);
-    } else {
-      this.physics.updateProjectiles();
     }
+    this.physics.updateAllShields(dt);
+    this.physics.updateProjectiles();
     if (this.myCooldown > 0) {
       this.myCooldown = Math.max(0, this.myCooldown - dt);
     }
