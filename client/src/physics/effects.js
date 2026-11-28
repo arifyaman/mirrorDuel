@@ -87,7 +87,7 @@ function updateDashTrails(physics, { ageStep, step }) {
     t.elapsed += ageStep;
     const elapsed = t.elapsed;
     if (effectDone(elapsed, t.duration)) {
-      destroyParticle(t.entity);
+      retireDashGhost(physics, t.entity);
       swapRemove(physics._dashTrails, i);
       continue;
     }
@@ -518,6 +518,9 @@ function clearDashTrails(physics) {
     destroyParticle(t.entity);
   }
   physics._dashTrails.length = 0;
+  // Idle ghosts go too: this runs when the room is left, so nothing is kept
+  // alive for a match that may never come.
+  if (physics._dashGhostPool) physics._dashGhostPool.drain(destroyParticle);
 }
 
 // The crescent mesh and material are shared and cached, so only the entities go.
@@ -560,25 +563,51 @@ function dashGhostColorsFor(playerId) {
   return colors;
 }
 
+// A dash drops a ghost every snapshot (about 20 over the third of a second it
+// lasts) and each lives 600ms, so finished ghosts (entity + material) are
+// parked and reused instead of being rebuilt. Sized for both players dashing
+// at once.
+const DASH_GHOST_POOL_MAX = 40;
+
+function dashGhostPool(physics) {
+  if (!physics._dashGhostPool) {
+    physics._dashGhostPool = createPool(() => {
+      const entity = new Entity('dashGhost');
+      const mat = new StandardMaterial();
+      mat.blendType = BLEND_NORMAL;
+      mat.alphaWrite = false;
+      // The material goes in with the component, so the box is built with it
+      // instead of with the default material that is then swapped out.
+      entity.addComponent('render', { type: 'box', material: mat, ...NO_SHADOW });
+      physics.app.root.addChild(entity);
+      return entity;
+    }, DASH_GHOST_POOL_MAX);
+  }
+  return physics._dashGhostPool;
+}
+
+// Parks a finished ghost for reuse, or frees it when the pool is full.
+function retireDashGhost(physics, entity) {
+  entity.enabled = false;
+  if (!dashGhostPool(physics).release(entity)) destroyParticle(entity);
+}
+
 export function createDashGhost(physics, playerId, x, y, z, angle) {
   const col = dashGhostColorsFor(playerId);
 
-  const ghost = new Entity('dashGhost');
-  const mat = new StandardMaterial();
+  // A reused ghost still carries its faded look and may have been the other
+  // player's, so every field the fade or the owner decides is set again here.
+  const ghost = dashGhostPool(physics).acquire();
+  const mat = ghost.render.material;
   mat.diffuse = col.diffuse;
   mat.emissive = col.emissive;
   mat.emissiveIntensity = DASH_GHOST_EMISSIVE_INTENSITY;
   mat.opacity = DASH_GHOST_OPACITY;
-  mat.blendType = BLEND_NORMAL;
-  mat.alphaWrite = false;
   mat.update();
-  // The material goes in with the component, so the box is built with it
-  // instead of with the default material that is then swapped out.
-  ghost.addComponent('render', { type: 'box', material: mat, ...NO_SHADOW });
   ghost.setLocalScale(DASH_GHOST_SCALE, DASH_GHOST_SCALE, DASH_GHOST_SCALE);
   ghost.setPosition(x, y, z);
   ghost.setEulerAngles(0, facingYawDeg(angle), 0);
-  physics.app.root.addChild(ghost);
+  ghost.enabled = true;
   physics._dashTrails.push({
     entity: ghost,
     elapsed: 0,
