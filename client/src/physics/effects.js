@@ -1,4 +1,4 @@
-import { Entity, ShaderMaterial, StandardMaterial, BLEND_ADDITIVE, BLEND_NORMAL, CULLFACE_BACK, SEMANTIC_POSITION, SEMANTIC_TEXCOORD0, createMesh } from 'playcanvas';
+import { Entity, MeshInstance, ShaderMaterial, StandardMaterial, BLEND_ADDITIVE, BLEND_NORMAL, CULLFACE_BACK, SEMANTIC_POSITION, SEMANTIC_TEXCOORD0, createMesh } from 'playcanvas';
 import { swapRemove } from '../swap-remove.js';
 import { createPool } from '../pool.js';
 import { PLAYER_PALETTE, playerPalette } from '../palette.js';
@@ -445,6 +445,8 @@ export function updateFireImpacts(physics, dt) {
   const frames = frameStep(dt);
   const ageStep = ageStepMs(frames);
   const step = REFERENCE_STEP * frames;
+  // Depends only on the frame, so it is worked out once for every burst.
+  const drag = dragFactor(FIRE_IMPACT_DRAG, frames);
   for (let i = physics._fireImpacts.length - 1; i >= 0; i--) {
     const imp = physics._fireImpacts[i];
     imp.elapsed += ageStep;
@@ -457,7 +459,6 @@ export function updateFireImpacts(physics, dt) {
       continue;
     }
     const decay = lifeLeft(elapsed, imp.duration);
-    const drag = dragFactor(FIRE_IMPACT_DRAG, frames);
     for (const p of imp.particles) {
       p.vx *= drag;
       p.vy *= drag;
@@ -578,10 +579,10 @@ export function spawnCrescentSlash(physics, playerId, x, z, angle) {
   const palette = playerPalette(playerId);
 
   const entity = new Entity('slash');
-  entity.addComponent('render', { type: 'box' });
-  const meshInstance = entity.render.meshInstances[0];
-  meshInstance.mesh = getCrescentMesh(physics);
-  meshInstance.material = getCrescentMaterial(physics);
+  // Built straight from the shared mesh and material: a primitive render type
+  // would first create a box mesh instance only to have both swapped out.
+  const meshInstance = new MeshInstance(getCrescentMesh(physics), getCrescentMaterial(physics), entity);
+  entity.addComponent('render', { meshInstances: [meshInstance] });
   // Per-slash state lives on the mesh instance, so one material serves every slash.
   meshInstance.setParameter('uTime', 0);
   meshInstance.setParameter('uAlpha', 1);
