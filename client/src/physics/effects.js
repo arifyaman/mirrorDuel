@@ -5,6 +5,7 @@ import { toColor } from './to-color.js';
 import { gradientRgb } from '../color.js';
 import { REFERENCE_STEP, clampEffectDt, frameStep, ageStepMs } from '../effect-clock.js';
 import { stepHurtBounce } from '../hurt-bounce.js';
+import { slashExpired, slashSweep, slashAlpha } from '../slash-timing.js';
 
 // Each particle owns its material, and entity.destroy() does not free
 // materials, so both go together or the materials pile up over a session.
@@ -96,7 +97,7 @@ export function updateSlashes(physics, dt) {
     const s = physics._slashes[i];
     s.elapsed += step;
 
-    if (s.elapsed >= s.duration) {
+    if (slashExpired(s.elapsed)) {
       // The mesh and material are shared by every slash, so only the entity goes.
       if (s.entity.parent) s.entity.parent.removeChild(s.entity);
       s.entity.destroy();
@@ -104,15 +105,9 @@ export function updateSlashes(physics, dt) {
       continue;
     }
 
-    const sweep = s.elapsed < s.sweepDuration ? s.elapsed / s.sweepDuration : 1;
-    let alpha = 1;
-    const fadeStart = s.sweepDuration + s.holdDuration;
-    if (s.elapsed > fadeStart) {
-      alpha = 1 - Math.min((s.elapsed - fadeStart) / s.fadeDuration, 1);
-    }
     s.meshInstance.setParameter('uTime', s.elapsed);
-    s.meshInstance.setParameter('uSweep', sweep);
-    s.meshInstance.setParameter('uAlpha', alpha);
+    s.meshInstance.setParameter('uSweep', slashSweep(s.elapsed));
+    s.meshInstance.setParameter('uAlpha', slashAlpha(s.elapsed));
   }
 }
 
@@ -471,8 +466,7 @@ export function spawnCrescentSlash(physics, options = {}) {
     coreColor = [0.45, 0.9, 1.0],
     edgeColor = [0.05, 0.2, 0.47],
     radius = 1,
-    arcAngle = 220,
-    duration = 0.60
+    arcAngle = 220
   } = options;
 
   const entity = new Entity('slash');
@@ -491,14 +485,7 @@ export function spawnCrescentSlash(physics, options = {}) {
   entity.setLocalScale(0.45, 1, 0.35);
   physics.app.root.addChild(entity);
 
-  physics._slashes.push({
-    entity, meshInstance,
-    elapsed: 0,
-    duration,
-    sweepDuration: duration * 0.30,
-    holdDuration: 0.1,
-    fadeDuration: duration * 0.6
-  });
+  physics._slashes.push({ entity, meshInstance, elapsed: 0 });
 }
 
 const SLASH_DEFAULT_POSITION = new Vec3(0, 0.05, 0);
