@@ -1,5 +1,5 @@
-// Random particle directions, shared by the death explosion, the fireball
-// embers and the impact burst.
+// Random particle directions and offsets, shared by the death explosion, the
+// fireball trail, embers and impact burst, and the dash ghosts.
 //
 // The direction is a unit vector from two uniform angles (theta around the
 // axis, phi from the pole). That clusters slightly toward the Z poles, which
@@ -18,4 +18,11 @@ export function randomDirection(rand = Math.random) {
   dir.y = sinPhi * Math.sin(theta);
   dir.z = Math.cos(phi);
   return dir;
+}
+
+// Returns a random offset centred on zero, uniform in [-spread / 2, spread / 2).
+// Used for spawn jitter and sideways drift: `spread` is the full width of the
+// range, not its half width. `rand` is injectable for tests and is called once.
+export function randomSpread(spread, rand = Math.random) {
+  return (rand() - 0.5) * spread;
 }

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { randomDirection } from '../src/random-dir.js';
+import { randomDirection, randomSpread } from '../src/random-dir.js';
 
 function seq(values) {
   let i = 0;
@@ -33,4 +33,21 @@ test('randomDirection reuses one scratch object and draws two random numbers', (
   const b = randomDirection(rand);
   assert.equal(a, b);
   assert.equal(calls, 4);
+});
+
+test('randomSpread is centred on zero and spans the full spread width', () => {
+  assert.equal(randomSpread(0.2, () => 0), -0.1);
+  assert.equal(randomSpread(0.2, () => 0.5), 0);
+  assert.ok(Math.abs(randomSpread(0.2, () => 1) - 0.1) < 1e-12);
+  assert.equal(randomSpread(0, () => 0.9), 0);
+});
+
+test('randomSpread draws one random number and stays inside the range', () => {
+  let calls = 0;
+  randomSpread(1, () => { calls++; return 0.3; });
+  assert.equal(calls, 1);
+  for (let i = 0; i < 200; i++) {
+    const v = randomSpread(0.15);
+    assert.ok(v >= -0.075 && v < 0.075);
+  }
 });

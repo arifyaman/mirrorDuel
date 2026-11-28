@@ -9,7 +9,7 @@ import { stepHurtBounce } from '../hurt-bounce.js';
 import { slashExpired, slashSweep, slashAlpha } from '../slash-timing.js';
 import { SLASH_HEIGHT, SLASH_SCALE_X, SLASH_SCALE_Z, slashSpawnX, slashSpawnZ, buildCrescentGeometry } from '../slash-placement.js';
 import { facingYawDeg } from '../facing.js';
-import { randomDirection } from '../random-dir.js';
+import { randomDirection, randomSpread } from '../random-dir.js';
 import { impactCarry } from '../impact-carry.js';
 
 // Each particle owns its material, and entity.destroy() does not free
@@ -140,7 +140,7 @@ export function createExplosion(physics, x, y, z, rgb) {
     e.render.material = material;
     const scale = 0.05 + Math.random() * 0.15;
     e.setLocalScale(scale, scale, scale);
-    e.setPosition(x + (Math.random() - 0.5) * 0.2, y + (Math.random() - 0.5) * 0.2, z + (Math.random() - 0.5) * 0.2);
+    e.setPosition(x + randomSpread(0.2), y + randomSpread(0.2), z + randomSpread(0.2));
     physics.app.root.addChild(e);
     const speed = 1.5 + Math.random() * 3;
     const dir = randomDirection();
@@ -241,16 +241,16 @@ export function spawnFireTrailSegment(physics, ownerId, x, y, z) {
   seg.enabled = true;
   const scale = 0.09 + Math.random() * 0.05;
   seg.setLocalScale(scale, scale, scale);
-  seg.setPosition(x + (Math.random() - 0.5) * 0.05, y + (Math.random() - 0.5) * 0.05, z + (Math.random() - 0.5) * 0.05);
+  seg.setPosition(x + randomSpread(0.05), y + randomSpread(0.05), z + randomSpread(0.05));
 
   physics._fireTrails.push({
     entity: seg,
     elapsed: 0,
     duration: 320 + Math.random() * 120,
     initialScale: scale,
-    driftX: (Math.random() - 0.5) * 0.15,
+    driftX: randomSpread(0.15),
     driftY: 0.1 + Math.random() * 0.15,
-    driftZ: (Math.random() - 0.5) * 0.15
+    driftZ: randomSpread(0.15)
   });
 }
 
@@ -351,7 +351,7 @@ export function spawnFireImpactBurst(physics, ownerId, x, y, z, dirX = 0, dirZ =
     e.render.material = mat;
     const scale = 0.04 + Math.random() * 0.1;
     e.setLocalScale(scale, scale, scale);
-    e.setPosition(x + (Math.random() - 0.5) * 0.1, y + (Math.random() - 0.5) * 0.1, z + (Math.random() - 0.5) * 0.1);
+    e.setPosition(x + randomSpread(0.1), y + randomSpread(0.1), z + randomSpread(0.1));
     physics.app.root.addChild(e);
     const speed = 1.0 + Math.random() * 2.2;
     const dir = randomDirection();
@@ -490,9 +490,9 @@ export function createDashGhost(physics, playerId, x, y, z, angle) {
     entity: ghost,
     elapsed: 0,
     duration: DASH_GHOST_DURATION_MS,
-    driftX: (Math.random() - 0.5) * DASH_GHOST_DRIFT_SIDE,
+    driftX: randomSpread(DASH_GHOST_DRIFT_SIDE),
     driftY: DASH_GHOST_DRIFT_UP_MIN + Math.random() * DASH_GHOST_DRIFT_UP_RANGE,
-    driftZ: (Math.random() - 0.5) * DASH_GHOST_DRIFT_SIDE,
+    driftZ: randomSpread(DASH_GHOST_DRIFT_SIDE),
   });
 }
 
