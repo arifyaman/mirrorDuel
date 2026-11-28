@@ -619,6 +619,8 @@ export class UI {
     if (!label) {
       label = this._banner = document.createElement('div');
       label.className = 'death-label';
+      // Announced once when shown; hidden from screen readers while faded out.
+      label.setAttribute('role', 'status');
       label.style.cssText = `
         position:fixed;top:50%;left:50%;
         font-family:'Impact','Arial Black',sans-serif;font-size:${BANNER_FONT_SIZE};font-weight:900;white-space:nowrap;
@@ -637,7 +639,11 @@ export class UI {
     // Start state without a transition, then ease to the resting state.
     label.style.transition = 'none';
     label.style.opacity = '0';
-    label.style.transform = `translate(-50%,-50%) scale(${BANNER_START_SCALE})`;
+    // With reduced motion the banner only fades; it does not scale.
+    const still = REDUCED_MOTION && REDUCED_MOTION.matches;
+    const startScale = still ? 1 : BANNER_START_SCALE;
+    label.style.transform = `translate(-50%,-50%) scale(${startScale})`;
+    label.setAttribute('aria-hidden', 'false');
     if (!label.parentNode) document.body.appendChild(label);
     void label.offsetWidth; // commit the start state so the transition runs
     label.style.transition = BANNER_TRANSITION;
@@ -653,6 +659,7 @@ export class UI {
     const label = this._banner;
     label.style.transition = BANNER_CLEAR_TRANSITION;
     label.style.opacity = '0';
+    label.setAttribute('aria-hidden', 'true');
   }
 
   destroy() {

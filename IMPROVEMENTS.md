@@ -46,8 +46,13 @@ One item is implemented per iteration, and new ideas are appended as they come u
 - [x] End-of-round banner: fade it out over about 0.2s on clear instead of removing it in one frame.
 - [x] End-of-round banner: the letter spacing (4px) and glow radii (20px/40px) are fixed; scale them with the font size (`em` units) so the banner keeps its look on small screens.
 - [ ] Verify in a browser that the end-of-round banner fades out over 0.2s when the next round starts, and that its glow and letter spacing look the same as before at desktop size.
-- [ ] End-of-round banner: the hidden banner element stays in the page after a clear; check that screen readers do not announce it (add `aria-hidden` while hidden, `role="status"` while shown).
-- [ ] End-of-round banner: honour `prefers-reduced-motion` by skipping the scale pop and using opacity only.
+- [x] End-of-round banner: the hidden banner element stays in the page after a clear; check that screen readers do not announce it (add `aria-hidden` while hidden, `role="status"` while shown).
+- [x] End-of-round banner: honour `prefers-reduced-motion` by skipping the scale pop and using opacity only.
+- [ ] Verify with a screen reader (or the accessibility tree in devtools) that the end-of-round banner is announced once when shown and is absent from the tree after it fades out.
+- [ ] Verify in a browser with `prefers-reduced-motion: reduce` emulated that the end-of-round banner fades in without the scale pop.
+- [ ] Hit flash overlay and low-health vignette: both are decorative full-screen layers; mark them `aria-hidden="true"` at creation.
+- [ ] Camera shake: check whether it honours `prefers-reduced-motion`; if not, skip or halve the shake when the preference is set.
+- [ ] HUD cooldown rings: check that the ready-pulse animation is skipped under `prefers-reduced-motion`, sharing the one `REDUCED_MOTION` query (move it to a small `reduced-motion.js` helper if more than one file needs it).
 - [ ] Hit flash overlay (`showHitIndicator`): its colour and 0.25s fade are inline literals; name them next to the banner constants.
 - [ ] Banner show/clear state logic is untestable because it lives in the DOM-bound UI class; extract the "which result wins on a double knockout" decision into a pure function with a unit test.
 - [ ] `game.js` hit loop: a double knockout plays `playDeath()` and `createExplosion` twice in one frame; check whether the doubled death sound clips and cap it to one per snapshot if so.
