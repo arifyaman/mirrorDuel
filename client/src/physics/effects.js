@@ -185,6 +185,25 @@ const FIRE_PALETTE = {
   }
 };
 
+// Look of the fire particles at spawn; the fades scale these same numbers down.
+const FIRE_TRAIL_OPACITY = 0.55;
+const FIRE_TRAIL_EMISSIVE_INTENSITY = 2.5;
+const FIRE_SPARK_EMISSIVE_INTENSITY = 3.0; // sparks and impact burst, both start fully opaque
+
+// Unlit additive glow shared by the trail, the sparks and the impact burst.
+function makeFireParticleMaterial(color, emissiveIntensity, opacity) {
+  const mat = new StandardMaterial();
+  mat.diffuse = color;
+  mat.emissive = color;
+  mat.emissiveIntensity = emissiveIntensity;
+  mat.opacity = opacity;
+  mat.blendType = BLEND_ADDITIVE;
+  mat.alphaWrite = false;
+  mat.useLighting = false;
+  mat.update();
+  return mat;
+}
+
 function firePalette(ownerId) {
   return FIRE_PALETTE[ownerId] || FIRE_PALETTE[1];
 }
@@ -200,15 +219,7 @@ export function spawnFireTrailSegment(physics, ownerId, x, y, z) {
 
   const seg = new Entity('fireTrail');
   seg.addComponent('render', { type: 'sphere' });
-  const mat = new StandardMaterial();
-  mat.diffuse = color;
-  mat.emissive = color;
-  mat.emissiveIntensity = 2.5;
-  mat.opacity = 0.55;
-  mat.blendType = BLEND_ADDITIVE;
-  mat.alphaWrite = false;
-  mat.useLighting = false;
-  mat.update();
+  const mat = makeFireParticleMaterial(color, FIRE_TRAIL_EMISSIVE_INTENSITY, FIRE_TRAIL_OPACITY);
   seg.render.material = mat;
   const scale = 0.09 + Math.random() * 0.05;
   seg.setLocalScale(scale, scale, scale);
@@ -240,8 +251,8 @@ export function updateFireTrail(physics, dt) {
     }
     const alpha = 1 - elapsed / t.duration;
     const mat = t.entity.render.material;
-    mat.opacity = alpha * 0.55;
-    mat.emissiveIntensity = alpha * 2.5;
+    mat.opacity = alpha * FIRE_TRAIL_OPACITY;
+    mat.emissiveIntensity = alpha * FIRE_TRAIL_EMISSIVE_INTENSITY;
     mat.update();
 
     t.entity.translate(t.driftX * alpha * step, t.driftY * alpha * step, t.driftZ * alpha * step);
@@ -256,15 +267,7 @@ export function spawnFireSpark(physics, ownerId, x, y, z) {
 
   const spark = new Entity('fireSpark');
   spark.addComponent('render', { type: 'sphere' });
-  const mat = new StandardMaterial();
-  mat.diffuse = color;
-  mat.emissive = color;
-  mat.emissiveIntensity = 3.0;
-  mat.opacity = 1;
-  mat.blendType = BLEND_ADDITIVE;
-  mat.alphaWrite = false;
-  mat.useLighting = false;
-  mat.update();
+  const mat = makeFireParticleMaterial(color, FIRE_SPARK_EMISSIVE_INTENSITY, 1);
   spark.render.material = mat;
   const scale = 0.025 + Math.random() * 0.045;
   spark.setLocalScale(scale, scale, scale);
@@ -308,7 +311,7 @@ export function updateFireSparks(physics, dt) {
     p.entity.setLocalScale(s, s, s);
     const mat = p.entity.render.material;
     mat.opacity = decay;
-    mat.emissiveIntensity = decay * 3.0;
+    mat.emissiveIntensity = decay * FIRE_SPARK_EMISSIVE_INTENSITY;
     mat.update();
   }
 }
@@ -321,15 +324,7 @@ export function spawnFireImpactBurst(physics, ownerId, x, y, z) {
     const color = pal.sparks[Math.floor(Math.random() * pal.sparks.length)];
     const e = new Entity('fireImpact');
     e.addComponent('render', { type: 'sphere' });
-    const mat = new StandardMaterial();
-    mat.diffuse = color;
-    mat.emissive = color;
-    mat.emissiveIntensity = 3.0;
-    mat.opacity = 1;
-    mat.blendType = BLEND_ADDITIVE;
-    mat.alphaWrite = false;
-    mat.useLighting = false;
-    mat.update();
+    const mat = makeFireParticleMaterial(color, FIRE_SPARK_EMISSIVE_INTENSITY, 1);
     e.render.material = mat;
     const scale = 0.04 + Math.random() * 0.1;
     e.setLocalScale(scale, scale, scale);
@@ -374,7 +369,7 @@ export function updateFireImpacts(physics, dt) {
       p.entity.setLocalScale(s, s, s);
       const mat = p.entity.render.material;
       mat.opacity = decay;
-      mat.emissiveIntensity = decay * 3.0;
+      mat.emissiveIntensity = decay * FIRE_SPARK_EMISSIVE_INTENSITY;
       mat.update();
     }
   }
