@@ -1,7 +1,8 @@
 import { Entity, ShaderMaterial, BLEND_NORMAL, CULLFACE_NONE, SEMANTIC_POSITION, SEMANTIC_NORMAL } from 'playcanvas';
 
-export function createShieldEntity(physics, id, color) {
-  const vshader = `
+// Shader sources live at module scope: both players' shields share one program
+// (they differ only in the uColor uniform), so it is compiled once.
+const SHIELD_VS = `
     attribute vec3 aPosition;
     attribute vec3 aNormal;
 
@@ -17,12 +18,12 @@ export function createShieldEntity(physics, id, color) {
         vec4 posW = matrix_model * vec4(aPosition, 1.0);
         vPositionW = posW.xyz;
         vNormalW = normalize(matrix_normal * aNormal);
-        vNormalObj = normalize(aNormal);
+        vNormalObj = aNormal;
         gl_Position = matrix_viewProjection * posW;
     }
-  `;
+`;
 
-  const fshader = `
+const SHIELD_FS = `
     precision highp float;
 
     varying vec3 vNormalW;
@@ -32,15 +33,15 @@ export function createShieldEntity(physics, id, color) {
     uniform vec3 uColor;
     uniform vec3 view_position; // set per camera by the engine
     uniform float uTime;
-    uniform float uHexScale;
-    uniform float uLineWidth;
-    uniform float uFresnelPower;
-    uniform float uPulseSpeed;
-    uniform float uHitTime;
     uniform vec3 uPlayerPos;
     uniform float uPlayerAngle;
-    uniform float uConeAngle;
+    uniform float uConeCos;  // cos(current half cone angle), computed on the CPU
     uniform float uConeFrac;
+
+    const float HEX_SCALE = 3.5;
+    const float LINE_WIDTH = 0.08;
+    const float FRESNEL_POWER = 2.5;
+    const float PULSE_RATE = 1.5707963; // half a cycle per second
 
     vec2 hexGrid(vec2 p) {
         const vec2 r = vec2(1.0, 1.7320508);
@@ -59,40 +60,34 @@ export function createShieldEntity(physics, id, color) {
         vec3 N = normalize(vNormalW);
         vec3 V = normalize(view_position - vPositionW);
         float ndv = abs(dot(N, V));
-        float fresnel = pow(1.0 - ndv, uFresnelPower);
+        float fresnel = pow(1.0 - ndv, FRESNEL_POWER);
 
-        vec2 hexUV = normalize(vNormalObj).xz * uHexScale + vec2(uTime * 0.3, uTime * 0.5);
+        vec2 hexUV = normalize(vNormalObj).xz * HEX_SCALE + vec2(uTime * 0.3, uTime * 0.5);
         vec2 hg = hexGrid(hexUV);
         float edgeDist = hg.x;
         float cellId = hg.y;
 
-        float hexLine = 1.0 - smoothstep(0.0, uLineWidth, edgeDist);
+        float hexLine = 1.0 - smoothstep(0.0, LINE_WIDTH, edgeDist);
         float cellBright = mix(0.3, 1.0, cellId * 0.5 + 0.5);
 
         vec3 lineCol = uColor * 1.5;
         vec3 cellCol = uColor * cellBright * 0.4;
         vec3 baseCol = mix(cellCol, lineCol, hexLine);
 
-        float pulse = 0.92 + 0.08 * sin(uTime * uPulseSpeed * 3.14159);
+        float pulse = 0.92 + 0.08 * sin(uTime * PULSE_RATE);
 
-        float hitAge = uTime - uHitTime;
-        float hitMask = step(0.0, hitAge) * step(hitAge, 1.2);
-        float hitPulse = hitMask * (1.0 - hitAge / 1.2) * 1.5;
-
-        vec3 rimColor = mix(uColor, vec3(1.0, 0.95, 0.98), 0.25) * (fresnel * 0.7 + hitPulse * 0.5);
+        vec3 rimColor = mix(uColor, vec3(1.0, 0.95, 0.98), 0.25) * (fresnel * 0.7);
 
         vec3 finalColor = baseCol * pulse + rimColor * 0.8;
-        float alpha = clamp(hexLine * 0.6 + fresnel * 0.55 + hitPulse * 0.5 + 0.15, 0.0, 1.0);
+        float alpha = clamp(hexLine * 0.6 + fresnel * 0.55 + 0.15, 0.0, 1.0);
 
-        vec3 dir = normalize(vPositionW - uPlayerPos);
-        vec2 dirXZ = normalize(dir.xz);
+        vec2 dirXZ = normalize(vPositionW.xz - uPlayerPos.xz);
         vec2 facing = vec2(sin(uPlayerAngle), cos(uPlayerAngle));
         float dp = dot(dirXZ, facing);
-        float coneDot = cos(uConeAngle);
 
         float cellJitter = (cellId - 0.5) * 0.15;
-        float lineJitter = (1.0 - smoothstep(0.0, uLineWidth * 2.0, edgeDist)) * 0.06;
-        float localCone = coneDot + cellJitter - lineJitter;
+        float lineJitter = (1.0 - smoothstep(0.0, LINE_WIDTH * 2.0, edgeDist)) * 0.06;
+        float localCone = uConeCos + cellJitter - lineJitter;
 
         float coneAlpha = smoothstep(localCone - 0.06, localCone + 0.06, dp);
         alpha *= coneAlpha * uConeFrac;
@@ -100,13 +95,14 @@ export function createShieldEntity(physics, id, color) {
 
         gl_FragColor = vec4(finalColor, alpha);
     }
-  `;
+`;
 
+export function createShieldEntity(physics, id, color) {
   const mat = new ShaderMaterial({
-    uniqueName: 'voronoiShield_' + id,
+    uniqueName: 'voronoiShield',
     attributes: { aPosition: SEMANTIC_POSITION, aNormal: SEMANTIC_NORMAL },
-    vertexGLSL: vshader,
-    fragmentGLSL: fshader,
+    vertexGLSL: SHIELD_VS,
+    fragmentGLSL: SHIELD_FS,
   });
   mat.blendType = BLEND_NORMAL;
   mat.depthWrite = false;
@@ -121,12 +117,9 @@ export function createShieldEntity(physics, id, color) {
   physics.app.root.addChild(entity);
 
   mat.setParameter('uColor', color);
-  mat.setParameter('uHexScale', 3.5);
-  mat.setParameter('uLineWidth', 0.08);
-  mat.setParameter('uFresnelPower', 2.5);
-  mat.setParameter('uPulseSpeed', 0.5);
-  mat.setParameter('uHitTime', -10);
-  mat.setParameter('uConeAngle', 0);
+  mat.setParameter('uTime', 0);
+  mat.setParameter('uPlayerPos', [0, 0, 0]);
+  mat.setParameter('uConeCos', 1);
   mat.setParameter('uConeFrac', 0);
   mat.setParameter('uPlayerAngle', 0);
 
@@ -170,7 +163,7 @@ export function updateAllShields(physics, dt) {
     } else {
       coneFrac = 1;
     }
-    mat.setParameter('uConeAngle', coneFrac * maxConeAngle);
+    mat.setParameter('uConeCos', Math.cos(coneFrac * maxConeAngle));
     mat.setParameter('uConeFrac', coneFrac);
   }
 }

@@ -15,20 +15,23 @@ One item is implemented per iteration, and new ideas are appended as they come u
 - [x] HUD: each skill icon pops and glows once in its skill colour the moment its cooldown reaches zero (Web Animations API, no scale under `prefers-reduced-motion`), and a ready icon is no longer rewritten to the DOM on every snapshot.
 - [x] Camera shake on hits: a short (0.24s) quadratically decaying wobble, full strength when the local player is hit, 40% when the opponent is hit, double on a death; skipped under `prefers-reduced-motion`. The offset is added only for the rendered frame and removed at `frameend`, so the follow lerp and the mouse aim raycast never see it.
 - [x] Shield and fireball shaders: dropped the custom `uCameraPos` uniform in favour of the engine's built-in per-camera `view_position`, removing one uniform, the camera-position plumbing through `game.js`/`physics/index.js`, and a fresh array per shield and per projectile every frame; `uPlayerPos` now reuses one array per shield, the per-snapshot `playerPos` object is mutated in place, and a destroyed shield frees its material.
+- [x] Shield shader: the four never-changing uniforms (`uHexScale`, `uLineWidth`, `uFresnelPower`, `uPulseSpeed`) are GLSL constants, the dead hit-ripple branch (`uHitTime` was never driven, so it always evaluated to zero) is gone, the per-fragment `cos()` of the cone angle moved to the CPU (`uConeCos`), two redundant `normalize()` calls were dropped, and both players' shields share one `uniqueName` so the program is compiled once instead of twice. Shader sources are module constants instead of being rebuilt per shield.
 
 ## Shaders / VFX
 
 - [ ] Audit the slash crescent shader in `client/src/physics/effects.js` for dead uniforms and redundant math.
-- [ ] Audit the shield voronoi shader in `client/src/physics/shields.js` (cell lookup count, unused uniforms).
 - [ ] Deduplicate the per-player colour tables (`players.js`, `projectiles.js`, `effects.js`, `game.js`) into one shared palette module.
 - [ ] Improve red/blue contrast for colour-blind readability (shift blue toward cyan, red toward orange in emissive only).
 - [ ] Replace the 36 grid-line box entities with a single floor material that draws the grid procedurally.
 - [ ] Give the boundary walls an animated energy shimmer.
-- [ ] Shield shader: `uHexScale`, `uLineWidth`, `uFresnelPower`, `uPulseSpeed` are set once and never change; turn them into GLSL constants, and check whether `uHitTime` is ever driven (if not, remove the hit-ripple branch or wire it to `EVENT_SHIELD_BLOCK`).
 - [ ] Shield shader: `uPlayerPos` equals the shield entity's world position; derive it from `matrix_model[3].xyz` in the vertex shader and drop the uniform.
-- [ ] Shield: the two players' shield materials differ only in `uColor` but use different `uniqueName`s, so the same program is compiled twice; share one name.
 - [ ] Shield open/close timing in `updateAllShields` hard-codes the 7s cooldown and 1s duration; name them in one client constants table next to the HUD maxima.
 - [ ] Verify in a browser that the shield fresnel and fireball hotspot look identical with `view_position` (also during camera shake).
+- [ ] Shield block ripple: drive a real hit ripple from `EVENT_SHIELD_BLOCK` (bright ring expanding from the impact direction across the cone), replacing the dead `uHitTime` branch that was removed.
+- [ ] Shield shader: the cell hash (`fract(sin(dot(...)))`) is only used for brightness and edge jitter; try a cheaper hash without `sin` and compare the look.
+- [ ] Shield: `uTime` keeps growing for the whole session, so the scrolling hex UV loses float precision over long sessions; wrap it at a period that keeps both scroll terms and the pulse continuous.
+- [ ] Fireball and slash materials: check whether they also use per-id `uniqueName`s or rebuild shader strings per spawn, and share one program the same way.
+- [ ] Shield: skip the draw entirely (`entity.enabled = false`) once `coneFrac` reaches 0 at the end of the close animation instead of relying on `discard`.
 
 ## Performance / Smoothness
 
