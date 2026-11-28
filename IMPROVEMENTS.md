@@ -250,7 +250,7 @@ One item is implemented per iteration, and new ideas are appended as they come u
 - [ ] `applyProjectilesLogic` resets every fireball entity to its start position on each snapshot and `updateProjectiles` moves it back the same frame; drop the redundant `setPosition`/`enabled` writes for already-known projectiles.
 - [ ] `applyProjectilesLogic` allocates a `Set`, a mapped array and a `toRemove` array per snapshot (60 times a second); use a generation stamp on the projectile record instead.
 - [ ] Projectile ids are a u8 on the wire; check what the client does when the server reuses an id while the old fireball entity still exists (stale spawn data would be kept), and re-create the record when `spawnTick` differs.
-- [ ] Add `client/test` cases for `protocol.js` (`decodeStateSnapshot`, `encodePlayerInput`) using the byte layouts pinned by the server's `protocol_test.go`, so both ends are tested against the same bytes.
+- [x] `client/test/protocol.test.js` covers the client side of the wire format (message/event/flag values, `encodePlayerInput`, `encodeJoinRoom`, `encodePing`, `decodePong`, `decodeStateSnapshot` with players, projectiles and all three events, `decodeRoomCreated` with a multi-byte name, the LSB-first obstacle grid, a missing grid and a truncated bitmask), using the same bytes the server's `protocol_test.go` pins.
 - [ ] Document `npm test` (client unit tests) in AGENTS.md next to the server test command.
 - [ ] Local cooldown countdown in `game.js` (`myCooldown -= dt`) and `SimClock` both extrapolate server time; check whether the HUD could read cooldowns from one place.
 - [ ] Verify the ping readout in a browser (shows `--` in grey before the first PONG and after a disconnect, opponent line empty until the opponent's ping arrives).
@@ -268,3 +268,9 @@ One item is implemented per iteration, and new ideas are appended as they come u
 - [ ] `game.js`: when the nickname/help modal opens (`paused`), held skill flags are ignored but stay set; call `input.releaseAll()` on open so nothing fires the moment the modal closes.
 - [ ] `input.js`: `e.key.toLowerCase()` is computed up to three times per key event and movement keys are looked up by string each frame; normalise once and consider `e.code` so non-QWERTY layouts keep the WASD positions (confirm this does not count as a controls change first).
 - [ ] `input.js`: the unused `network` constructor parameter can be dropped.
+- [ ] AGENTS.md protocol section is out of date with the code and the tests: the projectile record is 32 bytes (it ends with `ownerId: u8`), PING is 12 bytes (`[timestamp: f64][lastPing: f32]`), PONG carries an optional `opponentPing: f32`, and `EVENT_SHIELD_BLOCK` (3) is not listed; correct the tables.
+- [ ] `decodeStateSnapshot` throws a `RangeError` on a snapshot cut short inside a player or projectile record; check how `webtransport.js` reacts to a throwing decoder (the read loop must not die) and return `null` for a truncated payload, with a test.
+- [ ] `decodeStateSnapshot`: an unknown event type is skipped without advancing past its payload, so every later event in that snapshot is misread; stop parsing events at the first unknown type, with a test.
+- [ ] `decodeStateSnapshot` allocates a fresh object per player, projectile and event 60 times a second; measure whether pooling the two player records is worth it before touching the projectile and event lists.
+- [ ] `decodeRoomCreated` copies the name and the bitmask with `data.slice`; use `subarray` (no copy) for both.
+- [ ] Add `client/test` cases for the length-prefixed framing in `webtransport.js` (coalesced and split frames), after extracting the read-buffer parser into a pure function.

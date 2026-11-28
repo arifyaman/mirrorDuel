@@ -1,0 +1,171 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  MSG_JOIN_ROOM, MSG_PLAYER_INPUT, MSG_PING, MSG_STATE_SNAPSHOT, MSG_ROOM_CREATED, MSG_PONG, MSG_DISCONNECT,
+  EVENT_SLASH, EVENT_PERFECT_BLOCK, EVENT_SHIELD_BLOCK,
+  INPUT_FLAG_FIRE, INPUT_FLAG_DASH, INPUT_FLAG_SHIELD, INPUT_FLAG_SLASH, INPUT_SIZE,
+  encodeJoinRoom, encodePing, decodePong, encodePlayerInput, decodeStateSnapshot, decodeRoomCreated,
+} from '../src/network/protocol.js';
+
+// These tests use the same byte layouts that the server pins in
+// server/internal/network/protocol_test.go, so both ends are held to one format.
+
+const PLAYER_BYTES = 37;
+const PROJECTILE_BYTES = 32;
+const EVENT_BYTES = 14; // type byte + 13-byte positional payload
+
+// Small little-endian writer for building server-shaped payloads.
+class Writer {
+  constructor(size) {
+    this.buf = new Uint8Array(size);
+    this.dv = new DataView(this.buf.buffer);
+    this.off = 0;
+  }
+  u8(v) { this.dv.setUint8(this.off, v); this.off += 1; return this; }
+  u16(v) { this.dv.setUint16(this.off, v, true); this.off += 2; return this; }
+  f32(...vals) {
+    for (const v of vals) { this.dv.setFloat32(this.off, v, true); this.off += 4; }
+    return this;
+  }
+}
+
+const f32 = Math.fround;
+
+test('message, event and input flag values match the server', () => {
+  assert.deepEqual(
+    [MSG_JOIN_ROOM, MSG_PLAYER_INPUT, MSG_PING, MSG_STATE_SNAPSHOT, MSG_ROOM_CREATED, MSG_PONG, MSG_DISCONNECT],
+    [1, 2, 3, 16, 17, 18, 255],
+  );
+  assert.deepEqual([EVENT_SLASH, EVENT_PERFECT_BLOCK, EVENT_SHIELD_BLOCK], [1, 2, 3]);
+  assert.deepEqual([INPUT_FLAG_FIRE, INPUT_FLAG_DASH, INPUT_FLAG_SHIELD, INPUT_FLAG_SLASH], [0x01, 0x02, 0x04, 0x08]);
+  assert.equal(INPUT_SIZE, 13);
+});
+
+test('encodePlayerInput writes the 13-byte layout the server decodes', () => {
+  // Same values as the server's TestDecodePlayerInput.
+  const buf = encodePlayerInput(0xFFFE, -1, 1, -7.25, 3.5, 0x0F);
+  assert.equal(buf.length, 13);
+  const dv = new DataView(buf.buffer);
+  assert.equal(dv.getUint16(0, true), 0xFFFE);
+  assert.equal(buf[2], 0xFF); // -1 as i8
+  assert.equal(buf[3], 0x01);
+  assert.equal(dv.getFloat32(4, true), -7.25);
+  assert.equal(dv.getFloat32(8, true), 3.5);
+  assert.equal(buf[12], 0x0F);
+});
+
+test('encodeJoinRoom length-prefixes the UTF-8 bytes, not the character count', () => {
+  assert.deepEqual([...encodeJoinRoom('')], [0]);
+  assert.deepEqual([...encodeJoinRoom('Bob')], [3, 0x42, 0x6f, 0x62]);
+  const multi = encodeJoinRoom('Ayşe'); // ş is two bytes
+  assert.equal(multi[0], 5);
+  assert.equal(multi.length, 6);
+});
+
+test('encodePing writes timestamp f64 then last ping f32, -1 when unknown', () => {
+  const buf = encodePing(123456.789, 42.5);
+  assert.equal(buf.length, 12);
+  const dv = new DataView(buf.buffer);
+  assert.equal(dv.getFloat64(0, true), 123456.789);
+  assert.equal(dv.getFloat32(8, true), 42.5);
+  assert.equal(new DataView(encodePing(1).buffer).getFloat32(8, true), -1);
+});
+
+test('decodePong reads the echoed timestamp and the optional opponent ping', () => {
+  assert.equal(decodePong(new Uint8Array(7)), null);
+
+  const short = new Uint8Array(8);
+  new DataView(short.buffer).setFloat64(0, 1000.25, true);
+  assert.deepEqual(decodePong(short), { sentAt: 1000.25, opponentPing: null });
+
+  const full = new Uint8Array(12);
+  const dv = new DataView(full.buffer);
+  dv.setFloat64(0, 1000.25, true);
+  dv.setFloat32(8, 37.5, true);
+  assert.deepEqual(decodePong(full), { sentAt: 1000.25, opponentPing: 37.5 });
+});
+
+test('decodeStateSnapshot rejects a payload shorter than an empty snapshot header', () => {
+  assert.equal(decodeStateSnapshot(new Uint8Array(3)), null);
+});
+
+test('decodeStateSnapshot reads the empty snapshot the server encodes', () => {
+  // Server TestEncodeStateSnapshotEmpty: tick 0x1234, no players, projectiles or events.
+  const snap = decodeStateSnapshot(new Uint8Array([0x34, 0x12, 0, 0, 0]));
+  assert.deepEqual(snap, { tick: 0x1234, players: [], projectiles: [], events: [] });
+});
+
+test('decodeStateSnapshot reads players, projectiles and events in wire order', () => {
+  const size = 2 + 1 + 2 * PLAYER_BYTES + 1 + PROJECTILE_BYTES + 1 + 3 * EVENT_BYTES;
+  const w = new Writer(size);
+  w.u16(0xFFFF);
+  w.u8(2);
+  // id, x, y, z, angle, cooldown, health, dashCooldown, shieldCooldown, slashCooldown
+  w.u8(1).f32(-2, -0.2, 0.5, 1.5, 3, 100, 7, 6.5, 0.5);
+  w.u8(2).f32(2, -0.2, -0.5, -1.5, 0, 57.75, 0, 0, 0.25);
+  w.u8(1);
+  // id, spawnTick, startX, y, startZ, dirX, dirZ, speed, maxReach, ownerId
+  w.u8(9).u16(0xBEEF).f32(1, -0.2, 3, 0.6, -0.8, 13.5, 8).u8(2);
+  w.u8(3);
+  w.u8(EVENT_SLASH).u8(1).f32(-2, 0.5, 1.5);
+  w.u8(EVENT_PERFECT_BLOCK).u8(2).f32(2, -0.5, -1.5);
+  w.u8(EVENT_SHIELD_BLOCK).u8(2).f32(4, 5, 6);
+  assert.equal(w.off, size);
+
+  const snap = decodeStateSnapshot(w.buf);
+  assert.equal(snap.tick, 0xFFFF);
+  assert.deepEqual(snap.players, [
+    { id: 1, x: -2, y: f32(-0.2), z: 0.5, angle: 1.5, cooldown: 3, health: 100, dashCooldown: 7, shieldCooldown: 6.5, slashCooldown: 0.5 },
+    { id: 2, x: 2, y: f32(-0.2), z: -0.5, angle: -1.5, cooldown: 0, health: 57.75, dashCooldown: 0, shieldCooldown: 0, slashCooldown: 0.25 },
+  ]);
+  assert.deepEqual(snap.projectiles, [
+    { id: 9, spawnTick: 0xBEEF, startX: 1, y: f32(-0.2), startZ: 3, dirX: f32(0.6), dirZ: f32(-0.8), speed: 13.5, maxReach: 8, ownerId: 2 },
+  ]);
+  assert.deepEqual(snap.events, [
+    { type: EVENT_SLASH, playerId: 1, x: -2, z: 0.5, angle: 1.5 },
+    { type: EVENT_PERFECT_BLOCK, playerId: 2, x: 2, z: -0.5, angle: -1.5 },
+    { type: EVENT_SHIELD_BLOCK, playerId: 2, x: 4, z: 5, angle: 6 },
+  ]);
+});
+
+test('decodeStateSnapshot honours the byte offset of a view into a larger buffer', () => {
+  // The framing layer hands out subarrays of its read buffer.
+  const backing = new Uint8Array([0xEE, 0xEE, 0xEE, 0x34, 0x12, 0, 0, 0, 0xEE]);
+  const snap = decodeStateSnapshot(backing.subarray(3, 8));
+  assert.deepEqual(snap, { tick: 0x1234, players: [], projectiles: [], events: [] });
+});
+
+test('decodeRoomCreated reads ids, a multi-byte opponent name and the LSB-first obstacle grid', () => {
+  // Server TestEncodeRoomCreated: room 0x0102, player 2, "Ayşe", 20x20 grid.
+  const name = new TextEncoder().encode('Ayşe');
+  const bitmask = new Uint8Array(50);
+  bitmask.set([0xAA, 0x55, 0x01]);
+  bitmask[49] = 0x80; // last tile (index 399)
+  const data = new Uint8Array([0x02, 0x01, 2, name.length, ...name, 20, 20, ...bitmask]);
+
+  const room = decodeRoomCreated(data);
+  assert.equal(room.roomId, 0x0102);
+  assert.equal(room.myPlayerId, 2);
+  assert.equal(room.opponentName, 'Ayşe');
+  assert.equal(room.gridWidth, 20);
+  assert.equal(room.gridHeight, 20);
+  assert.equal(room.obstacleGrid.length, 400);
+  const blocked = [];
+  room.obstacleGrid.forEach((b, i) => { if (b) blocked.push(i); });
+  // 0xAA -> bits 1,3,5,7; 0x55 -> bits 8,10,12,14; 0x01 -> bit 16; 0x80 in byte 49 -> bit 399.
+  assert.deepEqual(blocked, [1, 3, 5, 7, 8, 10, 12, 14, 16, 399]);
+});
+
+test('decodeRoomCreated handles no opponent, a missing grid and a truncated bitmask', () => {
+  assert.equal(decodeRoomCreated(new Uint8Array(3)), null);
+
+  // Older server: no grid section at all.
+  assert.deepEqual(decodeRoomCreated(new Uint8Array([7, 0, 1, 0])), {
+    roomId: 7, myPlayerId: 1, opponentName: '', gridWidth: 0, gridHeight: 0, obstacleGrid: null,
+  });
+
+  // Grid size present but the bitmask is cut short: no grid rather than a wrong one.
+  const cut = decodeRoomCreated(new Uint8Array([7, 0, 1, 0, 20, 20, 0xFF]));
+  assert.equal(cut.opponentName, '');
+  assert.equal(cut.obstacleGrid, null);
+});
