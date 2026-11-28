@@ -3,6 +3,7 @@ import { createShieldEntity, destroyShield } from './shields.js';
 import { createDashGhost } from './effects.js';
 import { cleanupProjectiles } from './projectiles.js';
 import { playerPalette } from '../palette.js';
+import { toColor } from './to-color.js';
 import { isShieldActive } from '../game-constants.js';
 import {
   flashState, flashEmissive, flashIntensity, hasPlayer,
@@ -27,7 +28,7 @@ export function applyPlayersLogic(physics, players) {
     if (!entity) {
       // Colours are built once per player entity (not per snapshot).
       const pal = playerPalette(p.id);
-      entity = createGlowingPlayer(physics, p.id, new Color(...pal.body), new Color(...pal.glow), new Color(...pal.light), pal.lightIntensity);
+      entity = createGlowingPlayer(physics, p.id, toColor(pal.body), toColor(pal.glow), toColor(pal.light), pal.lightIntensity);
       entity.enabled = false;
     }
 

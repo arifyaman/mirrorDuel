@@ -1,5 +1,6 @@
 import { Color, Entity, StandardMaterial, Vec3, BLEND_NORMAL } from 'playcanvas';
 import { playerPalette } from './palette.js';
+import { toColor } from './physics/to-color.js';
 import { HUD_SKILLS } from './skills.js';
 import { MAX_HEALTH, shieldActiveRemaining } from './game-constants.js';
 import {
@@ -250,7 +251,7 @@ export class UI {
     bar.addComponent('render', { type: 'box' });
     const mat = new StandardMaterial();
     mat.diffuse = new Color(0, 0, 0);
-    mat.emissive = new Color(def.color[0], def.color[1], def.color[2]);
+    mat.emissive = toColor(def.color);
     mat.opacity = COOLDOWN_BAR_OPACITY;
     mat.blendType = BLEND_NORMAL;
     mat.alphaWrite = false;

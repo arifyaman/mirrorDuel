@@ -1,6 +1,7 @@
 import { Color, Entity, ShaderMaterial, StandardMaterial, Vec3, BLEND_ADDITIVE, BLEND_NORMAL, CULLFACE_BACK, SEMANTIC_POSITION, SEMANTIC_TEXCOORD0, createMesh } from 'playcanvas';
 import { swapRemove } from '../swap-remove.js';
 import { PLAYER_PALETTE, playerPalette } from '../palette.js';
+import { toColor } from './to-color.js';
 
 // The particle effects were tuned as per-frame steps at 60Hz. `frameStep(dt)`
 // turns the real frame time into a number of those reference frames, so drift,
@@ -135,7 +136,7 @@ export function updateHurtBounces(physics, dt) {
 export function createExplosion(physics, x, y, z, rgb) {
   // Every particle of one explosion fades on the same curve, so they share a
   // single material: one material update per frame instead of one per particle.
-  const color = new Color(rgb[0], rgb[1], rgb[2]);
+  const color = toColor(rgb);
   const material = new StandardMaterial();
   material.diffuse = color;
   material.emissive = color;
@@ -173,10 +174,6 @@ export function createExplosion(physics, x, y, z, rgb) {
 // Fire particle colours as engine `Color`s, built once per player at module load
 // from the shared palette. The spark colours are shared by every spark material
 // and must never be mutated.
-function toColor(rgb) {
-  return new Color(rgb[0], rgb[1], rgb[2]);
-}
-
 function fireParticleColors(pal) {
   return {
     trailCore: toColor(pal.fireTrailCore),
@@ -440,8 +437,8 @@ function dashGhostColorsFor(playerId) {
   let colors = dashGhostColors.get(pal);
   if (!colors) {
     colors = {
-      diffuse: new Color(pal.body[0], pal.body[1], pal.body[2]),
-      emissive: new Color(pal.glow[0], pal.glow[1], pal.glow[2]),
+      diffuse: toColor(pal.body),
+      emissive: toColor(pal.glow),
     };
     dashGhostColors.set(pal, colors);
   }

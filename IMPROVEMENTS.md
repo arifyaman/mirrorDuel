@@ -31,7 +31,13 @@ One item is implemented per iteration, and new ideas are appended as they come u
 - [ ] Verify in a browser that both players' fireballs look as before (warm white-orange for player 1, cool white-blue for player 2, same aura and floor light).
 - [x] The fire particle colours (trail core and edge, three spark tones) now live in `palette.js` as `fireTrailCore` / `fireTrailEdge` / `fireSparks`; `effects.js` builds its `Color` objects per player once at module load from them. Same values as before, pinned by a unit test. An unknown owner id still gets player 1's particles.
 - [ ] Verify in a browser that the fireball trail, the embers and the impact burst have the same colours as before for both players.
-- [ ] `effects.js` (`toColor`) and `projectiles.js` (`fireColors`) both turn palette triples into `Color`s by hand; share one `toColor(rgb)` helper from a small engine-side module.
+- [x] Palette triples become engine `Color`s in one place: `toColor(rgb)` in `client/src/physics/to-color.js`, used by `effects.js` (fire particles, explosion, dash ghost), `projectiles.js` (aura, light), `players.js` (body, glow, light) and `ui.js` (cooldown bars). Same colours as before; covered by `client/test/to-color.test.js`, the first unit test that imports the engine under Node.
+- [ ] Verify in a browser that player bodies, dash ghosts, the death explosion and the cooldown bars have the same colours as before the `toColor` change.
+- [ ] `spawnFireTrailSegment` in `effects.js` still builds its core/edge mix with a hand-written `new Color(...)`; replace it together with the planned quantised mix steps.
+- [ ] `scene.js` and `ui.js` carry about 20 literal `new Color(r, g, b)` values (floor, grid, walls, obstacles, health bar tiers); move them to a named `SCENE_COLORS` table of triples so the arena look is tuned in one file.
+- [ ] Engine classes import fine under `node --test` (no canvas needed for `Color`, `Vec3`, `Quat`); use that to unit test small engine-side helpers such as the camera follow maths and the health bar tier pick.
+- [ ] `players.js` forward indicator colour (`0, 1, 0.3` / `0, 1, 0.4`) is a literal next to palette-driven colours; name it in `palette.js` as a shared `indicator` colour.
+- [ ] Shield and slash shaders receive palette triples via `setParameter`; check that they pass the frozen palette array directly (no per-spawn copy) and document that the engine does not mutate it.
 - [ ] `spawnFireTrailSegment` allocates a `Color` per trail puff for the core/edge mix; quantise the mix to a few precomputed steps per player so a puff allocates only its material.
 - [ ] The slash crescent and shield shaders may still carry their own per-player colour literals; grep the shader sources for hard-coded `vec3(` colours and route them through uniforms fed from `palette.js`.
 - [ ] Dash ghost colour: check whether it reads `PLAYER_PALETTE.body` or its own copy, and name its opacity / emissive constants like the fire particle ones.

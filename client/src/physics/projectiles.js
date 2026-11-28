@@ -1,5 +1,6 @@
-import { Color, Entity, ShaderMaterial, StandardMaterial, BLEND_ADDITIVE, BLEND_NORMAL, CULLFACE_BACK, SEMANTIC_POSITION, SEMANTIC_NORMAL } from 'playcanvas';
+import { Entity, ShaderMaterial, StandardMaterial, BLEND_ADDITIVE, BLEND_NORMAL, CULLFACE_BACK, SEMANTIC_POSITION, SEMANTIC_NORMAL } from 'playcanvas';
 import { PLAYER_PALETTE } from '../palette.js';
+import { toColor } from './to-color.js';
 import { projectileTravel } from '../projectile-motion.js';
 import { syncProjectiles } from '../projectile-sync.js';
 import { spawnFireTrailSegment, spawnFireSpark, spawnFireImpactBurst, clearFireParticles } from './effects.js';
@@ -17,8 +18,8 @@ function fireColors(pal) {
   return {
     core: pal.fireCore,
     edge: pal.fireEdge,
-    aura: new Color(pal.fireAura[0], pal.fireAura[1], pal.fireAura[2]),
-    light: new Color(pal.fireLight[0], pal.fireLight[1], pal.fireLight[2])
+    aura: toColor(pal.fireAura),
+    light: toColor(pal.fireLight)
   };
 }
 
