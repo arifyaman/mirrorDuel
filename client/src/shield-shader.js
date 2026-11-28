@@ -11,6 +11,15 @@ export const SHIELD_COLOR_UNIFORMS = ['uColor'];
 export const SHIELD_ANIMATED_UNIFORMS = ['uTime', 'uFacing', 'uConeCos', 'uConeFrac'];
 export const SHIELD_UNIFORMS = [...SHIELD_COLOR_UNIFORMS, ...SHIELD_ANIMATED_UNIFORMS];
 
+// Numbers of the cone edge in the fragment stage. shield-mesh.js derives from
+// them how much of the sphere can ever be visible, so they are named here.
+// How far the cone edge moves in and out from cell to cell (full width, in cosine).
+export const SHIELD_CELL_JITTER = 0.15;
+// How far the hex lines reach past the cone edge.
+export const SHIELD_LINE_JITTER = 0.06;
+// Half width of the soft cone edge.
+export const SHIELD_CONE_EDGE = 0.06;
+
 export const SHIELD_VS = `
     attribute vec3 aPosition;
     attribute vec3 aNormal;
@@ -24,7 +33,6 @@ export const SHIELD_VS = `
 
     varying vec3 vNormalW;
     varying vec3 vPositionW;
-    varying vec3 vNormalObj;
     varying vec2 vOffsetXZ; // world-space XZ offset from the shield centre
     // Time-only terms, the same for every vertex, so the fragment stage needs
     // neither uTime nor a sin for them: xy = pattern scroll, z = brightness pulse.
@@ -37,7 +45,6 @@ export const SHIELD_VS = `
         // centre: no separate position uniform is needed.
         vOffsetXZ = posW.xz - matrix_model[3].xz;
         vNormalW = normalize(matrix_normal * aNormal);
-        vNormalObj = aNormal;
         vAnim = vec3(uTime * 0.3, uTime * 0.5, 0.92 + 0.08 * sin(uTime * PULSE_RATE));
         gl_Position = matrix_viewProjection * posW;
     }
@@ -48,7 +55,6 @@ export const SHIELD_FS = `
 
     varying vec3 vNormalW;
     varying vec3 vPositionW;
-    varying vec3 vNormalObj;
     varying vec2 vOffsetXZ;
     varying vec3 vAnim;
 
@@ -61,6 +67,9 @@ export const SHIELD_FS = `
     const float HEX_SCALE = 3.5;
     const float LINE_WIDTH = 0.08;
     const float FRESNEL_POWER = 2.5;
+    const float CELL_JITTER = ${SHIELD_CELL_JITTER};
+    const float LINE_JITTER = ${SHIELD_LINE_JITTER};
+    const float CONE_EDGE = ${SHIELD_CONE_EDGE};
 
     vec2 hexGrid(vec2 p) {
         const vec2 r = vec2(1.0, 1.7320508);
@@ -81,7 +90,9 @@ export const SHIELD_FS = `
         float ndv = abs(dot(N, V));
         float fresnel = pow(1.0 - ndv, FRESNEL_POWER);
 
-        vec2 hexUV = normalize(vNormalObj).xz * HEX_SCALE + vAnim.xy;
+        // The pattern is laid out by the world-space normal, so it stays put
+        // while the shield mesh turns with the player.
+        vec2 hexUV = N.xz * HEX_SCALE + vAnim.xy;
         vec2 hg = hexGrid(hexUV);
         float edgeDist = hg.x;
         float cellId = hg.y;
@@ -101,11 +112,11 @@ export const SHIELD_FS = `
         vec2 dirXZ = normalize(vOffsetXZ);
         float dp = dot(dirXZ, uFacing);
 
-        float cellJitter = (cellId - 0.5) * 0.15;
-        float lineJitter = (1.0 - smoothstep(0.0, LINE_WIDTH * 2.0, edgeDist)) * 0.06;
+        float cellJitter = (cellId - 0.5) * CELL_JITTER;
+        float lineJitter = (1.0 - smoothstep(0.0, LINE_WIDTH * 2.0, edgeDist)) * LINE_JITTER;
         float localCone = uConeCos + cellJitter - lineJitter;
 
-        float coneAlpha = smoothstep(localCone - 0.06, localCone + 0.06, dp);
+        float coneAlpha = smoothstep(localCone - CONE_EDGE, localCone + CONE_EDGE, dp);
         alpha *= coneAlpha * uConeFrac;
         if (alpha < 0.01) discard;
 

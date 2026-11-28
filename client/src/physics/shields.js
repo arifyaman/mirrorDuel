@@ -1,8 +1,21 @@
 import { nextShieldConeFraction, shieldElapsed } from '../game-constants.js';
-import { facingDirX, facingDirZ } from '../facing.js';
+import { facingDirX, facingDirZ, facingYawDeg } from '../facing.js';
 import { NO_SHADOW } from '../no-shadow.js';
 import { SHIELD_VS, SHIELD_FS } from '../shield-shader.js';
-import { Entity, ShaderMaterial, BLEND_NORMAL, CULLFACE_NONE, SEMANTIC_POSITION, SEMANTIC_NORMAL } from 'playcanvas';
+import { createShieldMesh, SHIELD_MAX_HALF_CONE } from '../shield-mesh.js';
+import { Entity, MeshInstance, ShaderMaterial, BLEND_NORMAL, CULLFACE_NONE, SEMANTIC_POSITION, SEMANTIC_NORMAL } from 'playcanvas';
+
+// One wedge mesh (shield-mesh.js) is shared by both shields. It is built with
+// the first shield and kept for the whole session, like the particle sphere.
+function getShieldMesh(physics) {
+  if (!physics._shieldMesh) {
+    const mesh = createShieldMesh(physics.app.graphicsDevice);
+    // A reference of our own, so a destroyed shield never frees the shared mesh.
+    mesh.incRefCount();
+    physics._shieldMesh = mesh;
+  }
+  return physics._shieldMesh;
+}
 
 export function createShieldEntity(physics, id, color) {
   const mat = new ShaderMaterial({
@@ -17,9 +30,10 @@ export function createShieldEntity(physics, id, color) {
   mat.update();
 
   const entity = new Entity('shield' + id);
-  // Material passed with the component, so the sphere is never built with the
-  // default material first (the render system applies `material` before `type`).
-  entity.addComponent('render', { type: 'sphere', material: mat, ...NO_SHADOW });
+  // Only the part of the sphere the cone can show; the entity is turned with
+  // the player in updateAllShields.
+  const meshInstance = new MeshInstance(getShieldMesh(physics), mat, entity);
+  entity.addComponent('render', { material: mat, meshInstances: [meshInstance], ...NO_SHADOW });
   entity.setLocalScale(1.4, 1.4, 1.4);
   entity.enabled = false;
   physics.app.root.addChild(entity);
@@ -34,9 +48,6 @@ export function createShieldEntity(physics, id, color) {
 
   return { entity, mat, facing, time: 0, coneFrac: 0, active: false, shieldCooldown: 0, playerAngle: 0, playerPos: { x: 0, y: 0, z: 0 } };
 }
-
-// Half angle of the fully open shield cone (the server blocks within a 100 degree cone).
-const SHIELD_MAX_HALF_CONE = 50 * Math.PI / 180;
 
 export function updateAllShields(physics, dt) {
   for (const sd of physics._playerShields.values()) {
@@ -55,6 +66,10 @@ export function updateAllShields(physics, dt) {
     sd.time += dt;
     sd.entity.enabled = true;
     sd.entity.setPosition(sd.playerPos.x, sd.playerPos.y, sd.playerPos.z);
+    // The mesh is a wedge around -Z: point it where the cone opens. A broken
+    // angle faces +Z in uFacing below (see facing.js), so it does here too.
+    const angle = Number.isFinite(sd.playerAngle) ? sd.playerAngle : 0;
+    sd.entity.setEulerAngles(0, facingYawDeg(angle), 0);
 
     const mat = sd.mat;
     mat.setParameter('uTime', sd.time);
