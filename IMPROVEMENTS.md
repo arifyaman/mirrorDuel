@@ -76,7 +76,10 @@ One item is implemented per iteration, and new ideas are appended as they come u
 - [ ] Verify in a browser that trail puffs and dash ghosts still shrink to the same end size as before the `shrinkTo` change.
 - [ ] No test pins the effect timings: export the effect constants from a small `effect-tuning.js` and add a test that pins the timings documented in AGENTS.md (dash ghost 600ms) and in this file (trail 320-440ms, ember 220-380ms, impact burst 420ms).
 - [x] `updateFireSparks` and `updateExplosions` now compute the frame's drag factor once per call instead of once per spark / once per explosion; same value (iteration 90).
-- [ ] `updateExplosions`, `updateFireSparks` and the impact burst each write `Math.pow(DRAG, frames)`; share a `dragFactor(dragPerFrame, frames)` in `effect-clock.js` with a test that two half frames equal one full frame.
+- [x] `updateExplosions`, `updateFireSparks` and the impact burst now get their drag multiplier from one unit-tested `dragFactor(dragPerFrame, frames)` in `effect-clock.js` (two half frames equal one full frame, same slowdown per second at 60Hz and 144Hz); same values (iteration 91).
+- [ ] Verify in a browser that the death explosion, embers and impact burst slow down as before after the `dragFactor` change.
+- [ ] The impact burst still computes its drag factor inside the per-impact loop; hoist it above the loop like `updateFireSparks` does.
+- [ ] `dragFactor` calls `Math.pow` up to three times a frame with a frame count that is almost always 1; check whether that is measurable at all before adding any fast path (probably not, note the result).
 - [ ] The explosion and the sparks scale by a plain `initialScale * decay`; that is `shrinkTo(0, decay)`, so decide whether to route them through the helper for one reading of "how particles shrink" or leave the simpler form.
 - [ ] `mat.opacity = alpha * X; mat.emissiveIntensity = alpha * Y; mat.update()` is repeated for dash ghosts, trail puffs, sparks and the burst; share a `fadeMaterial(mat, alpha, opacity, emissive)` helper in `effects.js`.
 - [ ] Dash ghosts and trail puffs drift with `drift * alpha * step`, a per-frame integral of a linear fade; a closed-form position from age would make the drift distance exactly refresh-rate independent (cosmetic only).

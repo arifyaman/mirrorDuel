@@ -29,3 +29,10 @@ export function ageStepMs(frames) {
 export function shrinkTo(minFraction, alpha) {
   return minFraction + alpha * (1 - minFraction);
 }
+
+// Velocity multiplier for `frames` reference frames of drag, where
+// `dragPerFrame` is the fraction of velocity kept per 60Hz frame. Compounding
+// makes two half frames slow a particle exactly as much as one full frame.
+export function dragFactor(dragPerFrame, frames) {
+  return Math.pow(dragPerFrame, frames);
+}

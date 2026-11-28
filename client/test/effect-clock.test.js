@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { frameStep, ageStepMs, shrinkTo, MAX_EFFECT_DT, REFERENCE_FPS } from '../src/effect-clock.js';
+import { frameStep, ageStepMs, shrinkTo, dragFactor, MAX_EFFECT_DT, REFERENCE_FPS } from '../src/effect-clock.js';
 
 const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} != ${b}`);
 
@@ -44,4 +44,21 @@ test('shrinkTo is full size at spawn and the minimum fraction at the end', () =>
 test('shrinkTo with no minimum is the plain fade and with a minimum of 1 never shrinks', () => {
   near(shrinkTo(0, 0.25), 0.25);
   near(shrinkTo(1, 0.25), 1);
+});
+
+test('dragFactor keeps the per-frame fraction for one reference frame and everything for none', () => {
+  near(dragFactor(0.95, 1), 0.95);
+  near(dragFactor(0.95, 0), 1);
+});
+
+test('two half frames of drag equal one full frame', () => {
+  near(dragFactor(0.95, 0.5) * dragFactor(0.95, 0.5), dragFactor(0.95, 1));
+});
+
+test('a second of drag is the same at 60Hz and 144Hz', () => {
+  let at60 = 1;
+  for (let i = 0; i < 60; i++) at60 *= dragFactor(0.95, frameStep(1 / 60));
+  let at144 = 1;
+  for (let i = 0; i < 144; i++) at144 *= dragFactor(0.95, frameStep(1 / 144));
+  near(at60, at144);
 });

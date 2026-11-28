@@ -4,7 +4,7 @@ import { createPool } from '../pool.js';
 import { PLAYER_PALETTE, playerPalette } from '../palette.js';
 import { toColor } from './to-color.js';
 import { gradientRgb } from '../color.js';
-import { REFERENCE_STEP, clampEffectDt, frameStep, ageStepMs, shrinkTo } from '../effect-clock.js';
+import { REFERENCE_STEP, clampEffectDt, frameStep, ageStepMs, shrinkTo, dragFactor } from '../effect-clock.js';
 import { stepHurtBounce } from '../hurt-bounce.js';
 import { slashExpired, slashSweep, slashAlpha } from '../slash-timing.js';
 import { SLASH_HEIGHT, SLASH_SCALE_X, SLASH_SCALE_Z, slashSpawnX, slashSpawnZ, buildCrescentGeometry } from '../slash-placement.js';
@@ -47,7 +47,7 @@ export function updateExplosions(physics, dt) {
   const frames = frameStep(dt);
   const step = REFERENCE_STEP * frames;
   const elapsedStep = ageStepMs(frames);
-  const drag = Math.pow(EXPLOSION_DRAG, frames);
+  const drag = dragFactor(EXPLOSION_DRAG, frames);
   for (let i = physics._explosions.length - 1; i >= 0; i--) {
     const exp = physics._explosions[i];
     exp.elapsed += elapsedStep;
@@ -393,7 +393,7 @@ export function updateFireSparks(physics, dt) {
   const frames = frameStep(dt);
   const ageStep = ageStepMs(frames);
   const step = REFERENCE_STEP * frames;
-  const drag = Math.pow(FIRE_SPARK_DRAG, frames);
+  const drag = dragFactor(FIRE_SPARK_DRAG, frames);
   for (let i = physics._fireSparks.length - 1; i >= 0; i--) {
     const p = physics._fireSparks[i];
     p.elapsed += ageStep;
@@ -458,7 +458,7 @@ export function updateFireImpacts(physics, dt) {
       continue;
     }
     const decay = 1 - elapsed / imp.duration;
-    const drag = Math.pow(FIRE_IMPACT_DRAG, frames);
+    const drag = dragFactor(FIRE_IMPACT_DRAG, frames);
     for (const p of imp.particles) {
       p.vx *= drag;
       p.vy *= drag;
