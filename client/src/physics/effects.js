@@ -1,4 +1,4 @@
-import { Entity, MeshInstance, ShaderMaterial, StandardMaterial, BLEND_ADDITIVE, BLEND_NORMAL, CULLFACE_BACK, SEMANTIC_POSITION, SEMANTIC_TEXCOORD0, createMesh } from 'playcanvas';
+import { Entity, MeshInstance, StandardMaterial, BLEND_ADDITIVE, BLEND_NORMAL } from 'playcanvas';
 import { swapRemove } from '../swap-remove.js';
 import { createPool } from '../pool.js';
 import { PLAYER_PALETTE, playerPalette } from '../palette.js';
@@ -8,8 +8,8 @@ import { clampEffectDt, effectTick, shrinkTo, dragFactor } from '../effect-clock
 import { stepEffects, clearEffects } from '../effect-step.js';
 import { stepHurtBounce, hurtBounceY } from '../hurt-bounce.js';
 import { SLASH_DURATION, slashExpired, slashSweep, slashAlpha } from '../slash-timing.js';
-import { SLASH_HEIGHT, SLASH_SCALE_X, SLASH_SCALE_Z, slashSpawnX, slashSpawnZ, buildCrescentGeometry } from '../slash-placement.js';
-import { CRESCENT_VS, CRESCENT_FS } from '../slash-shader.js';
+import { SLASH_HEIGHT, slashSpawnX, slashSpawnZ } from '../slash-placement.js';
+import { acquireSlashRig, showSlashRig, retireSlashRig, destroySlashRig, drainSlashRigs } from './slash-rigs.js';
 import { facingYawDeg } from '../facing.js';
 import { randomDirection, randomPick, randomRange, randomSpread } from '../random-dir.js';
 import { impactCarry } from '../impact-carry.js';
@@ -161,9 +161,10 @@ function updateSlashes(physics, dt) {
     s.elapsed += step;
 
     if (slashExpired(s.elapsed)) {
-      // The mesh and material are shared by every slash, so only the entity goes.
-      if (s.entity.parent) s.entity.parent.removeChild(s.entity);
-      s.entity.destroy();
+      // Parked for the next slash (slash-rigs.js), not destroyed. The
+      // warm-up's crescent is the exception, see expireSlash().
+      if (s.discard) destroySlashRig(s.entity);
+      else retireSlashRig(physics, s.entity);
       swapRemove(physics._slashes, i);
       continue;
     }
@@ -508,7 +509,13 @@ function destroyFireImpact(imp) {
 
 // The crescent mesh and material are shared and cached, so only the entity goes.
 function destroySlash(s) {
-  s.entity.destroy();
+  destroySlashRig(s.entity);
+}
+
+// Leaving the room drops the live crescents and then the parked ones.
+function clearSlashes(physics) {
+  clearEffects(physics._slashes, destroySlash);
+  drainSlashRigs(physics);
 }
 
 function clearHurtBounces(physics) {
@@ -608,11 +615,11 @@ export function createDashGhost(physics, playerId, x, y, z, angle) {
 export function spawnCrescentSlash(physics, playerId, x, z, angle) {
   const palette = playerPalette(playerId);
 
-  const entity = new Entity('slash');
-  // Built straight from the shared mesh and material: a primitive render type
-  // would first create a box mesh instance only to have both swapped out.
-  const meshInstance = new MeshInstance(getCrescentMesh(physics), getCrescentMaterial(physics), entity);
-  entity.addComponent('render', { meshInstances: [meshInstance], ...NO_SHADOW });
+  // A parked crescent of an earlier slash if there is one (slash-rigs.js). It
+  // is still disabled here and may have been the other player's, so
+  // everything a slash decides is set again before it is shown.
+  const entity = acquireSlashRig(physics);
+  const meshInstance = entity.render.meshInstances[0];
   // Per-slash state lives on the mesh instance, so one material serves every slash.
   setSlashUniforms(meshInstance, 0);
   // Bright core, darker shade of the same hue for the inner edge.
@@ -620,46 +627,11 @@ export function spawnCrescentSlash(physics, playerId, x, z, angle) {
   meshInstance.setParameter('uColorEdge', palette.slashEdge);
   entity.setPosition(slashSpawnX(x, angle), SLASH_HEIGHT, slashSpawnZ(z, angle));
   entity.setEulerAngles(0, facingYawDeg(angle), 0);
-  entity.setLocalScale(SLASH_SCALE_X, 1, SLASH_SCALE_Z);
-  physics.app.root.addChild(entity);
+  showSlashRig(entity);
 
-  const slash = { entity, meshInstance, elapsed: 0 };
+  const slash = { entity, meshInstance, elapsed: 0, discard: false };
   physics._slashes.push(slash);
   return slash;
-}
-
-// Every slash has the same shape, so one crescent mesh is built on first use
-// and kept for the whole session: a slash can fire every 0.5s per player, and
-// rebuilding the vertex/index buffers each time was pure churn.
-function getCrescentMesh(physics) {
-  if (!physics._crescentMesh) {
-    const { positions, uvs, indices } = buildCrescentGeometry();
-    const mesh = createMesh(physics.app.graphicsDevice, positions, { uvs, indices });
-    // Hold a reference of our own, so a finished slash's mesh instance
-    // dropping its reference never destroys the shared mesh.
-    mesh.incRefCount();
-    physics._crescentMesh = mesh;
-  }
-  return physics._crescentMesh;
-}
-
-function getCrescentMaterial(physics) {
-  if (!physics._crescentMaterial) physics._crescentMaterial = createCrescentMaterial();
-  return physics._crescentMaterial;
-}
-
-function createCrescentMaterial() {
-  const mat = new ShaderMaterial({
-    uniqueName: 'crescentSlash',
-    attributes: { aPosition: SEMANTIC_POSITION, aUv0: SEMANTIC_TEXCOORD0 },
-    vertexGLSL: CRESCENT_VS,
-    fragmentGLSL: CRESCENT_FS,
-  });
-  mat.blendType = BLEND_NORMAL;
-  mat.depthWrite = false;
-  mat.cull = CULLFACE_BACK;
-  mat.update();
-  return mat;
 }
 
 // Every timed effect, with the function that advances it and the one that
@@ -674,7 +646,7 @@ const EFFECTS = defineEffects([
   {
     name: 'slashes',
     update: (physics, _tick, dt) => updateSlashes(physics, dt),
-    clear: (physics) => clearEffects(physics._slashes, destroySlash),
+    clear: clearSlashes,
   },
   { name: 'hurtBounces', update: (physics, _tick, dt) => updateHurtBounces(physics, dt), clear: clearHurtBounces },
   { name: 'fireTrail', update: updateFireTrail, clear: (physics) => clearEffects(physics._fireTrails, destroyParticleItem) },
@@ -689,9 +661,13 @@ export function expireEffect(item) {
   item.elapsed = item.duration;
 }
 
-// The same for a slash returned by spawnCrescentSlash().
+// The same for a slash returned by spawnCrescentSlash(). Its crescent is
+// freed, not parked: the warm-up, the only caller, leaves no slash entity in
+// the scene (pinned by shader-warm-up.test.js), so the first real slash
+// builds the first pooled one.
 export function expireSlash(slash) {
   slash.elapsed = SLASH_DURATION;
+  slash.discard = true;
 }
 
 // The one per-frame entry point for every timed effect.
