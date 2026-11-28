@@ -68,7 +68,6 @@ export class Game {
     this._prevCooldowns = {};
     this._prevHealth = {};
     this._myPlayerPos = { x: 0, z: 0 };
-    this._myPlayerAngle = 0;
     this._cameraTarget = { x: 0, z: 0 };
     // Reused every snapshot when calling ui.update() (no per-snapshot allocation).
     this._hudCooldowns = [0, 0, 0];
@@ -129,7 +128,6 @@ export class Game {
       this.myShieldCooldown = Math.max(0, myPlayer.shieldCooldown);
       this._myPlayerPos.x = myPlayer.x;
       this._myPlayerPos.z = myPlayer.z;
-      this._myPlayerAngle = myPlayer.angle;
     }
 
     // Detect skill activations: cooldown jumps from 0 to >0, for every player

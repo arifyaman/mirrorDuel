@@ -96,6 +96,16 @@ export class UI {
     // when that skill comes off cooldown, at the same moment as the ready pulse.
     this.onSkillReady = null;
     this.container = null;
+    // Full-screen overlays, built by the two _create calls below.
+    this.flashOverlay = null;
+    this.lowHealthVignette = null;
+    this._lowHealthGlow = null;
+    this._lowHealthPulse = null;
+    this._lowHealthStep = 0;
+    // End-of-round banner: the element is built on the first round end.
+    this._banner = null;
+    this._bannerShown = false;
+    this._bannerIsMe = false;
     this._createCooldownElements();
     this._createFlashOverlay();
     this._createLowHealthVignette();
@@ -522,8 +532,6 @@ export class UI {
     this.lowHealthVignette.appendChild(glow);
     document.body.appendChild(this.lowHealthVignette);
     this._lowHealthGlow = glow;
-    this._lowHealthPulse = null;
-    this._lowHealthStep = 0;
   }
 
   _updateLowHealthVignette(players, myPlayerId) {

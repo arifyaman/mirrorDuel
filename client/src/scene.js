@@ -24,6 +24,8 @@ export class Scene {
     this._playerPositions = [];
     this.cameraTargetMid = { x: 0, y: 0, z: 0 };
     this.obstacleEntities = [];
+    this.obstacleMaterial = null; // shared by every obstacle cube, built on the first map
+    this.cameraFrame = null; // post-processing, built by applyPostProcessing()
     this._shakeTime = 0;
     this._shakeStrength = 0;
     this._shakeApplied = false;
@@ -125,7 +127,6 @@ export class Scene {
     });
     sun.setEulerAngles(55, 30, 0);
     this.app.root.addChild(sun);
-    this.sunLight = sun;
 
     // Ambient fill so unlit faces aren't pure black
     this.app.scene.ambientLight = new Color(0.15, 0.16, 0.2);
