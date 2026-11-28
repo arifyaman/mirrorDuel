@@ -1,6 +1,7 @@
 import { Color, Entity, StandardMaterial, Vec3, BLEND_NORMAL } from 'playcanvas';
 import { playerPalette } from './palette.js';
 import { toColor } from './physics/to-color.js';
+import { NO_SHADOW } from './no-shadow.js';
 import { HUD_SKILLS } from './skills.js';
 import { MAX_HEALTH, shieldActiveRemaining } from './game-constants.js';
 import {
@@ -211,7 +212,7 @@ export class UI {
 
   _createHealthBar(id) {
     const bg = new Entity('hpBg' + id);
-    bg.addComponent('render', { type: 'box' });
+    bg.addComponent('render', { type: 'box', ...NO_SHADOW });
     const bgMat = new StandardMaterial();
     bgMat.diffuse = new Color(0.15, 0.15, 0.15);
     bgMat.emissive = new Color(0.1, 0.1, 0.1);
@@ -224,7 +225,7 @@ export class UI {
     this.app.root.addChild(bg);
 
     const fill = new Entity('hpFill' + id);
-    fill.addComponent('render', { type: 'box' });
+    fill.addComponent('render', { type: 'box', ...NO_SHADOW });
     const fillMat = new StandardMaterial();
     fillMat.emissiveIntensity = 1.8;
     fillMat.roughness = 0.2;
@@ -248,7 +249,7 @@ export class UI {
 
   _createCooldownBar(def) {
     const bar = new Entity(def.name);
-    bar.addComponent('render', { type: 'box' });
+    bar.addComponent('render', { type: 'box', ...NO_SHADOW });
     const mat = new StandardMaterial();
     mat.diffuse = new Color(0, 0, 0);
     mat.emissive = toColor(def.color);

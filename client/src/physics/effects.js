@@ -11,12 +11,8 @@ import { SLASH_HEIGHT, SLASH_SCALE_X, SLASH_SCALE_Z, slashSpawnX, slashSpawnZ, b
 import { facingYawDeg } from '../facing.js';
 import { randomDirection, randomPick, randomRange, randomSpread } from '../random-dir.js';
 import { impactCarry } from '../impact-carry.js';
+import { NO_SHADOW } from '../no-shadow.js';
 
-// Every effect in this file is a glow or a see-through shape, so none of them
-// may darken the floor: a render component casts shadows by default, and the
-// sun's shadow pass does not skip blended materials. Turning it off also keeps
-// the particles out of the shadow pass altogether.
-const NO_SHADOW = { castShadows: false };
 
 // Each particle owns its material, and entity.destroy() does not free
 // materials, so both go together or the materials pile up over a session.

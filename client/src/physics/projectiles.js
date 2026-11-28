@@ -1,6 +1,7 @@
 import { Entity, ShaderMaterial, StandardMaterial, BLEND_ADDITIVE, BLEND_NORMAL, CULLFACE_BACK, SEMANTIC_POSITION, SEMANTIC_NORMAL } from 'playcanvas';
 import { PLAYER_PALETTE } from '../palette.js';
 import { toColor } from './to-color.js';
+import { NO_SHADOW } from '../no-shadow.js';
 import { projectileTravel } from '../projectile-motion.js';
 import { syncProjectiles } from '../projectile-sync.js';
 import { spawnFireTrailSegment, spawnFireSpark, spawnFireImpactBurst, clearFireParticles } from './effects.js';
@@ -129,14 +130,14 @@ function createFireballCore(physics, id, ownerId) {
   const seed = Math.random() * 100;
 
   const entity = new Entity('proj' + id);
-  entity.addComponent('render', { type: 'sphere' });
+  entity.addComponent('render', { type: 'sphere', ...NO_SHADOW });
   const mat = createFireballShaderMaterial(pal.core, pal.edge, seed);
   entity.render.meshInstances[0].material = mat;
   entity.setLocalScale(CORE_SCALE, CORE_SCALE, CORE_SCALE);
 
   // Soft additive aura layer behind the shader core for bloom spread
   const aura = new Entity('projAura' + id);
-  aura.addComponent('render', { type: 'sphere' });
+  aura.addComponent('render', { type: 'sphere', ...NO_SHADOW });
   const auraMat = new StandardMaterial();
   auraMat.diffuse = pal.aura;
   auraMat.emissive = pal.aura;

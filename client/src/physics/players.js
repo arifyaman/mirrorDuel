@@ -4,6 +4,7 @@ import { createDashGhost } from './effects.js';
 import { cleanupProjectiles } from './projectiles.js';
 import { playerPalette, INDICATOR_COLORS } from '../palette.js';
 import { toColor } from './to-color.js';
+import { NO_SHADOW } from '../no-shadow.js';
 import { facingYawDeg } from '../facing.js';
 import { isShieldActive } from '../game-constants.js';
 import {
@@ -177,9 +178,11 @@ function createGlowingPlayer(physics, id, color, emissiveColor, lightColor, ligh
   entity.render.material = material;
   entity.setLocalScale(PLAYER_SCALE, PLAYER_SCALE, PLAYER_SCALE);
 
+  // Only the body above casts a shadow; the glow, edge and indicator layers
+  // are light, not solid shapes.
   // Outer glow layer (slightly larger, brighter)
   const glow = new Entity('glow' + id);
-  const glowRender = glow.addComponent('render', { type: 'box' });
+  const glowRender = glow.addComponent('render', { type: 'box', ...NO_SHADOW });
   const glowMat = new StandardMaterial();
   glowMat.diffuse = emissiveColor;
   glowMat.emissive = emissiveColor;
@@ -195,7 +198,7 @@ function createGlowingPlayer(physics, id, color, emissiveColor, lightColor, ligh
 
   // Inner bright edge (wireframe-like overlay)
   const edges = new Entity('edges' + id);
-  const edgeRender = edges.addComponent('render', { type: 'box' });
+  const edgeRender = edges.addComponent('render', { type: 'box', ...NO_SHADOW });
   const edgeMat = new StandardMaterial();
   edgeMat.diffuse = emissiveColor;
   edgeMat.emissive = emissiveColor;
@@ -208,7 +211,7 @@ function createGlowingPlayer(physics, id, color, emissiveColor, lightColor, ligh
 
   // Green forward indicator (bright glowing)
   const indicator = new Entity('indicator' + id);
-  indicator.addComponent('render', { type: 'box' });
+  indicator.addComponent('render', { type: 'box', ...NO_SHADOW });
   const indMat = new StandardMaterial();
   indMat.diffuse = toColor(INDICATOR_COLORS.diffuse);
   indMat.emissive = toColor(INDICATOR_COLORS.emissive);

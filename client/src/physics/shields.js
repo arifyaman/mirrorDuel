@@ -1,5 +1,6 @@
 import { nextShieldConeFraction, shieldElapsed } from '../game-constants.js';
 import { facingDirX, facingDirZ } from '../facing.js';
+import { NO_SHADOW } from '../no-shadow.js';
 import { Entity, ShaderMaterial, BLEND_NORMAL, CULLFACE_NONE, SEMANTIC_POSITION, SEMANTIC_NORMAL } from 'playcanvas';
 
 // Shader sources live at module scope: both players' shields share one program
@@ -115,7 +116,7 @@ export function createShieldEntity(physics, id, color) {
   mat.update();
 
   const entity = new Entity('shield' + id);
-  entity.addComponent('render', { type: 'sphere' });
+  entity.addComponent('render', { type: 'sphere', ...NO_SHADOW });
   entity.render.meshInstances[0].material = mat;
   entity.setLocalScale(1.4, 1.4, 1.4);
   entity.enabled = false;
