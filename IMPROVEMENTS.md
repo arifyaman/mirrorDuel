@@ -79,8 +79,11 @@ One item is implemented per iteration, and new ideas are appended as they come u
 - [ ] Health bar: brief white "damage chunk" trail that shrinks toward the new value after a hit.
 - [ ] Health bars: billboard toward the camera so they keep a constant apparent thickness when zoomed out.
 - [ ] Check HUD and modals for readability at narrow widths (under 480px).
-- [ ] Dim the HUD skill icon (lower opacity / desaturate) while it is on cooldown so ready and not-ready read at a glance, not only via the ring.
-- [ ] HUD cooldown label: only write `textContent` when the displayed string changes (it is currently rewritten every snapshot while on cooldown).
+- [x] Dim the HUD skill icon (lower opacity / desaturate) while it is on cooldown so ready and not-ready read at a glance, not only via the ring. (Icon fades to 35% opacity while cooling and back to 100% when ready; ring, key label and text stay bright.)
+- [x] HUD cooldown label: only write `textContent` when the displayed string changes (it is currently rewritten every snapshot while on cooldown).
+- [ ] Verify the dimmed HUD icon in a browser (35% must still be recognisable on the dark ring background, and the ready pulse must read clearly on top of the opacity fade); tune `ICON_OPACITY_COOLING` in `ui.js` if needed.
+- [ ] HUD ring: `stroke-dashoffset` is still set every snapshot while cooling; quantise it to about 1/200 of the circumference and skip unchanged writes.
+- [ ] HUD: `_updateCooldowns` reads `label` only for a null check now; drop the unused local and the `this.max` fallback if every caller passes `maxPerSkill`.
 - [ ] Give the in-world slash/fire/shield/dash cooldown bars the same ready cue (brief emissive flash) as the HUD icons.
 - [ ] Aim point goes stale when the camera follows without the mouse moving (`input.js` only re-raycasts on `mousemove`); investigate re-projecting the last screen position each frame, and confirm it is a pure client input fix before touching it.
 - [ ] Hit flash overlay: use a radial edge vignette instead of a flat full-screen red so the centre of the arena stays readable when hit.

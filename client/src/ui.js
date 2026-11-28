@@ -18,6 +18,11 @@ const SKILL_COLORS = ['#ff4444', '#ffaa00', '#4488ff'];
 // values the ring already shows.
 const READY_PULSE_MS = 380;
 const READY_PULSE_SCALE = 1.22;
+// A skill icon is drawn dimmed while its cooldown runs, so ready and not-ready
+// read at a glance and not only through the ring.
+const ICON_OPACITY_READY = '1';
+const ICON_OPACITY_COOLING = '0.35';
+const ICON_DIM_TRANSITION = 'opacity 0.12s ease-out';
 // Low-health vignette: red edge glow on the local player's screen once their health
 // drops into the red health-bar band. It deepens as health falls and breathes slowly.
 // Purely cosmetic, driven by the health value the snapshot already carries.
@@ -45,6 +50,10 @@ export class UI {
     this.rings = [];
     this.texts = [];
     this.skillWrappers = [];
+    this.skillIcons = [];
+    // Last string written to each HUD cooldown label, so the DOM is only touched
+    // when the displayed text actually changes.
+    this._lastLabels = ['', '', ''];
     // Last cooldown value written to each HUD icon. -1 = nothing written yet, so the
     // first update always draws but never counts as "just became ready".
     this._lastCooldowns = [-1, -1, -1];
@@ -349,7 +358,7 @@ export class UI {
 
       const iconSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
       iconSvg.setAttribute('viewBox', '0 0 80 80');
-      iconSvg.style.cssText = 'position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:' + ringSize + 'px;height:' + ringSize + 'px;';
+      iconSvg.style.cssText = 'position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);transition:' + ICON_DIM_TRANSITION + ';width:' + ringSize + 'px;height:' + ringSize + 'px;';
 
       const iconGroup = document.createElementNS('http://www.w3.org/2000/svg', 'g');
       iconGroup.setAttribute('transform', 'translate(40,40)');
@@ -445,6 +454,8 @@ export class UI {
       this.rings.push(ring);
       this.texts.push(label);
       this.skillWrappers.push(wrapper);
+      this.skillIcons.push(iconSvg);
+      this._lastLabels[i] = label.textContent;
     }
 
     document.body.appendChild(this.container);
@@ -464,16 +475,25 @@ export class UI {
         // Already drawn as ready: nothing to rewrite while the skill stays available.
         if (last === 0) continue;
         ring.setAttribute('stroke-dashoffset', 0);
-        label.textContent = SKILL_NAMES[i];
+        this._setSkillLabel(i, SKILL_NAMES[i]);
+        this.skillIcons[i].style.opacity = ICON_OPACITY_READY;
         if (last > 0) this._pulseSkillReady(i);
       } else {
         const ratio = 1 - (cd / max);
         ring.setAttribute('stroke-dashoffset', this.circumference * (1 - ratio));
-        label.textContent = cd > 1
+        // Dim once, when the cooldown starts (last is 0 = ready or -1 = never drawn).
+        if (last <= 0) this.skillIcons[i].style.opacity = ICON_OPACITY_COOLING;
+        this._setSkillLabel(i, cd > 1
           ? Math.ceil(cd) + 's'
-          : (cd > 0.02 ? cd.toFixed(2) + 's' : SKILL_NAMES[i]);
+          : (cd > 0.02 ? cd.toFixed(2) + 's' : SKILL_NAMES[i]));
       }
     }
+  }
+
+  _setSkillLabel(i, text) {
+    if (this._lastLabels[i] === text) return;
+    this._lastLabels[i] = text;
+    this.texts[i].textContent = text;
   }
 
   // One-shot pop + glow on a skill icon when it comes off cooldown.
