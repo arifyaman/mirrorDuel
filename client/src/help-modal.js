@@ -1,3 +1,5 @@
+import { SKILL_COLORS } from './skill-colors.js';
+
 const STYLE_ID = 'help-modal-styles';
 
 function ensureStyles() {
@@ -208,24 +210,24 @@ export class HelpModal {
         </div>
       </div>
 
-      ${this._section('R', '#ff4444', 'Fire', `
+      ${this._section('R', SKILL_COLORS.fire, 'Fire', `
         Launches a projectile toward your cursor.<br>
         Heals you a bit on cast.
       `)}
 
-      ${this._section('SPACE', '#ffaa00', 'Dash', `
+      ${this._section('SPACE', SKILL_COLORS.dash, 'Dash', `
         Dash in your facing direction. You dodge all projectiles while dashing.<br>
         You can still aim and steer where you'll move after the dash ends.<br>
         Heals you a bit on cast.
       `)}
 
-      ${this._section('F', '#4488ff', 'Shield', `
+      ${this._section('F', SKILL_COLORS.shield, 'Shield', `
         Raises a shield that blocks projectiles in a cone in front of you.<br>
         Block a hit early enough for a <b>Perfect Block</b>: fires a free projectile at no cost.<br>
         Heals you a bit on cast.
       `)}
 
-      ${this._section('CLICK', '#44ffee', 'Slash', `
+      ${this._section('CLICK', SKILL_COLORS.slash, 'Slash', `
         Melee swing in a close-range cone, instant damage.<br>
         Your fastest, most spammable attack &mdash; but it does not heal you.
       `)}

@@ -1,5 +1,6 @@
 import { Color, Entity, StandardMaterial, Vec3, BLEND_NORMAL } from 'playcanvas';
 import { playerPalette } from './palette.js';
+import { HUD_SKILL_COLORS } from './skill-colors.js';
 import { MAX_HEALTH, FIRE_COOLDOWN, DASH_COOLDOWN, SHIELD_COOLDOWN, SLASH_COOLDOWN } from './game-constants.js';
 
 // Health bar fill colour bands: green above 60%, yellow above 30%, red below.
@@ -12,7 +13,6 @@ const HEALTH_BAND_COLORS = [
 ];
 
 const SKILL_NAMES = ['Fire', 'Dash', 'Shield'];
-const SKILL_COLORS = ['#ff4444', '#ffaa00', '#4488ff'];
 
 // Cooldown-ready cue: the HUD icon pops and glows in its skill colour once, the
 // moment its cooldown reaches zero. Purely cosmetic, driven by the same cooldown
@@ -349,7 +349,7 @@ export class UI {
       ring.setAttribute('cx', '40'); ring.setAttribute('cy', '40');
       ring.setAttribute('r', '32');
       ring.setAttribute('fill', 'none');
-      ring.setAttribute('stroke', SKILL_COLORS[i]);
+      ring.setAttribute('stroke', HUD_SKILL_COLORS[i]);
       ring.setAttribute('stroke-width', '4');
       ring.setAttribute('stroke-linecap', 'round');
       ring.setAttribute('stroke-dasharray', this.circumference);
@@ -365,7 +365,7 @@ export class UI {
       iconGroup.setAttribute('transform', 'translate(40,40)');
       iconGroup.setAttribute('opacity', '0.85');
 
-      const iconColor = SKILL_COLORS[i];
+      const iconColor = HUD_SKILL_COLORS[i];
       iconGroup.setAttribute('stroke', iconColor);
       iconGroup.setAttribute('stroke-width', '2.8');
       iconGroup.setAttribute('stroke-linecap', 'round');
@@ -504,7 +504,7 @@ export class UI {
   _pulseSkillReady(i) {
     const wrapper = this.skillWrappers[i];
     if (!wrapper || typeof wrapper.animate !== 'function') return;
-    const glow = SKILL_COLORS[i];
+    const glow = HUD_SKILL_COLORS[i];
     const still = REDUCED_MOTION && REDUCED_MOTION.matches;
     const peakScale = still ? 1 : READY_PULSE_SCALE;
     wrapper.animate([
