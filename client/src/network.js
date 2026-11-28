@@ -9,10 +9,12 @@ export class Network {
   onJoin(myPlayerId, opponentName) {
     this.myPlayerId = myPlayerId;
     this.opponentName = opponentName || null;
+    this.game.resetSnapshotTracking();
     this.game.ui.clearDeathLabels();
   }
 
   onDisconnect() {
+    this.game.resetSnapshotTracking();
     this.game.physics.cleanupPlayerEntities();
     this.game.ui.clearDeathLabels();
     this.game.recreateHUD();

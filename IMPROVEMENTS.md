@@ -10,6 +10,7 @@ One item is implemented per iteration, and new ideas are appended as they come u
 - [x] Server: first test suite, covering `config/map.go` (PNG luminance/alpha thresholding, load errors, shipped default map keeps spawns clear, tile-center formula, LSB-first bitmask packing, `Default()` empty arena).
 - [x] `ui.js` health bars: fill colour is only written (and `material.update()` only called) when the green/yellow/red band changes instead of every snapshot, band thresholds and colours are named constants, and the per-bar materials are now destroyed with the bar instead of leaking.
 - [x] `game.js` hot path: no more per-frame camera-position objects, per-snapshot `players.map(...)` position array or per-player `_prevCooldowns` records (now mutated in place); removed the `[CLIENT HIT]` / `[DEATH]` console logging from the snapshot path and fixed the mis-indented constructor line.
+- [x] `game.js` snapshot tracking: remembered health and cooldowns are now cleared on every join and disconnect (`resetSnapshotTracking()`), so values from a previous room can no longer cause a false hit flash, death explosion, skill sound or a stuck "dead" input lock; a player seen for the first time is seeded from its current cooldowns instead of zero, so joining mid-cooldown plays no phantom skill sound.
 
 ## Shaders / VFX
 
@@ -25,13 +26,13 @@ One item is implemented per iteration, and new ideas are appended as they come u
 - [ ] `game.js` `onSnap()`: stop allocating the `names` object and the two cooldown arrays passed to `ui.update()` per snapshot.
 - [ ] `shields.js` / `projectiles.js`: `setParameter('uCameraPos', [x, y, z])` allocates a new array per shield/projectile per frame; reuse one scratch array (or a Float32Array) per module.
 - [ ] `game.js` `onSnap()`: `players.find(...)` closure per snapshot; fold the local-player lookup into the existing player loop.
-- [ ] `_prevHealth` / `_prevCooldowns` are never cleared on disconnect or room change, so a stale value can trigger a false hit flash or skill sound on rejoin; reset them in the join/disconnect path.
 - [ ] `game.js` `updatePingDisplay()`: cache the DOM elements and only write text/colour when the value changes.
 - [ ] Audit `effects.js` for per-spawn material/mesh creation that is never destroyed (explosions, dash trails, slashes, sparks).
 - [ ] Cap the number of simultaneously active dynamic point lights (players + projectiles).
 - [ ] `onSlashEvent`: reuse a scratch `Vec3` instead of allocating one per slash.
 - [ ] `ui.js` `_updateHealthBars` / name labels: stop allocating an `activeIds` `Set` per snapshot (mark-and-sweep with a generation counter instead).
 - [ ] `ui.js`: slash bar and other HUD world entities likely leak their materials on `destroy()` the same way health bars did; audit and free them.
+- [ ] `physics` module: check that `cleanupPlayerEntities()` also clears pending hurt bounces, hit flashes and shield state so they cannot replay on the next room's entities.
 - [ ] Health bars: share one background material across both players' bars.
 
 ## Feel / Juice
@@ -53,6 +54,7 @@ One item is implemented per iteration, and new ideas are appended as they come u
 - [ ] Add server tests for room logic (mirror cooldown, knockback clamp, obstacle resolution).
 - [ ] Add a client-side unit test (vitest) that unpacks an obstacle bitmask the same way `scene.js` does, to pin the client/server bit order.
 - [ ] Add a server test asserting the `Default()` balance numbers match AGENTS.md, so accidental balance edits fail CI.
+- [ ] Extract the snapshot diffing in `game.js` `onSnap()` (skill-activation and hit detection) into a small pure module so it can be unit tested without PlayCanvas.
 - [ ] AGENTS.md mentions `src/physics.js` but the code lives in `src/physics/`; also `EVENT_SHIELD_BLOCK` (type 3) and opponent ping are undocumented.
 
 ## New Cosmetic Features

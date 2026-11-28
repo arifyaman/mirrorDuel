@@ -114,8 +114,14 @@ export class Game {
 
     // Detect skill activations: cooldown jumps from 0 to >0, for every player
     for (const p of players) {
-      // One record per player id, mutated in place (no per-snapshot allocation)
-      const prev = this._prevCooldowns[p.id] || (this._prevCooldowns[p.id] = { fire: 0, dash: 0, shield: 0 });
+      // One record per player id, mutated in place (no per-snapshot allocation).
+      // A player seen for the first time is seeded from its current cooldowns, so
+      // joining a room mid-cooldown does not play a skill sound that never happened.
+      let prev = this._prevCooldowns[p.id];
+      if (!prev) {
+        this._prevCooldowns[p.id] = { fire: p.cooldown, dash: p.dashCooldown, shield: p.shieldCooldown };
+        continue;
+      }
       const pitchMult = PITCH_BY_PLAYER[p.id] || 1;
       if (prev.fire <= 0 && p.cooldown > 0) {
         this.audio.playFire(pitchMult);
@@ -194,6 +200,18 @@ export class Game {
         }
       }
     }
+  }
+
+  // Forget everything remembered from earlier snapshots. Called whenever the room
+  // changes (join / disconnect) so health and cooldown values from the previous room
+  // cannot trigger a false hit flash, death explosion or skill sound in the next one,
+  // or leave the local player stuck in the "dead" input lock.
+  resetSnapshotTracking() {
+    for (const id in this._prevCooldowns) delete this._prevCooldowns[id];
+    for (const id in this._prevHealth) delete this._prevHealth[id];
+    this.myCooldown = 0;
+    this.myDashCooldown = 0;
+    this.myShieldCooldown = 0;
   }
 
   recreateHUD() {
