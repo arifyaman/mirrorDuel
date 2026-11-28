@@ -86,8 +86,13 @@ One item is implemented per iteration, and new ideas are appended as they come u
 - [x] The "Please enter a name" error no longer stays on screen: typing clears it, and reopening the modal starts with the plain length hint (iteration 102). Pinned with a fake-DOM test in `client/test/nickname-modal.test.js`.
 - [ ] Verify in a browser that the "Join Battle" button looks the same as the old `div` (font, width, border, hover glow) and that Tab moves from the name field to the button with a visible focus ring.
 - [ ] The nickname dialog does not trap focus: Tab after the button leaves the dialog for the page behind it; wrap Tab and Shift+Tab between the input and the button.
-- [ ] The help modal (`help-modal.js`) should get the same pass: `role="dialog"`, a label, a real close `button`, and focus returned to the canvas on close.
-- [ ] The fake-DOM element in `nickname-modal.test.js` could move to a shared `test/fake-dom.js` so the help modal, the HUD and the round result label can be tested the same way.
+- [x] The help modal got the same pass: the "?" and close controls are real labelled `button`s, the panel is a `role="dialog"` labelled by its heading, opening moves focus to the close button and closing drops focus from both buttons so Space (dash) cannot reopen it; repeated open/close no longer replays the click sound (5 tests in `test/help-modal.test.js`).
+- [x] The fake-DOM element moved to the shared `client/test-helpers/fake-dom.js` (outside `test/`, so the runner does not treat it as a test file); the nickname and help modal tests both use it.
+- [ ] Verify in a browser that the "?" help button and the close "x" look the same as the old `div`s (size, glyph centring, glow) and show a focus ring only on keyboard focus.
+- [ ] The help dialog does not trap focus either: Tab from the close button reaches the page behind it; share one small `trapFocus(panel)` helper with the nickname dialog.
+- [ ] If a player Tabs to the "?" button during a round and presses Space to dash, the help opens; consider `tabindex="-1"` on the button while a round is running, or blur it on the first movement key.
+- [ ] The help text is one `innerHTML` template with repeated inline styles for every section heading and body; move the two repeated style strings into the `.help-section` CSS rules.
+- [ ] Use the shared fake DOM to add tests for the HUD, the audio button and the round result label (construction, labels, destroy removes listeners).
 - [ ] The HUD skill icons and the ping indicator are decorative for a screen reader; mark the HUD root `aria-hidden` so it is not read out 60 times a second.
 - [ ] `cleanNickname` keeps zero-width and bidi control characters (category Cf), so a name can look empty or flip the label direction; the server keeps them too, so decide on both sides together or strip them for display only.
 - [ ] The name label has no `max-width` or `text-overflow`; add an ellipsis fallback so wide glyphs (12 full-width CJK characters or emoji) cannot overlap the health bar of a nearby player.

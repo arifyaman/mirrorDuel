@@ -1,0 +1,68 @@
+import { test, beforeEach } from 'node:test';
+import assert from 'node:assert/strict';
+import { fakeDocument, fakeElement } from '../test-helpers/fake-dom.js';
+
+let HelpModal;
+
+function fakeAudio() {
+  return { clicks: 0, playUiClick() { this.clicks++; } };
+}
+
+beforeEach(async () => {
+  globalThis.document = fakeDocument();
+  globalThis.window = fakeElement('window');
+  ({ HelpModal } = await import('../src/help-modal.js'));
+});
+
+test('the help button and the close control are real, labelled buttons', () => {
+  const modal = new HelpModal(null);
+  for (const btn of [modal.button, modal.closeBtn]) {
+    assert.equal(btn.tagName, 'BUTTON');
+    assert.equal(btn.type, 'button');
+    assert.ok(btn.getAttribute('aria-label'));
+  }
+});
+
+test('the help panel is a dialog labelled by its heading', () => {
+  const modal = new HelpModal(null);
+  assert.equal(modal.panel.getAttribute('role'), 'dialog');
+  assert.equal(modal.panel.getAttribute('aria-modal'), 'true');
+  const headingId = modal.panel.getAttribute('aria-labelledby');
+  assert.ok(modal.panel.children.some(child => child.id === headingId));
+});
+
+test('opening moves focus to the close button, closing drops focus from both buttons', () => {
+  const modal = new HelpModal(null);
+  modal.button.focus();
+  modal.button.dispatch('click');
+  assert.equal(modal.isOpen, true);
+  assert.equal(modal.closeBtn.focused, true);
+
+  modal.closeBtn.dispatch('click');
+  assert.equal(modal.isOpen, false);
+  assert.equal(modal.closeBtn.focused, false);
+  assert.equal(modal.button.focused, false);
+});
+
+test('Escape closes an open help, and does nothing when it is closed', () => {
+  const audio = fakeAudio();
+  const modal = new HelpModal(audio);
+  globalThis.window.dispatch('keydown', { key: 'Escape' });
+  assert.equal(audio.clicks, 0);
+
+  modal.open();
+  globalThis.window.dispatch('keydown', { key: 'Escape' });
+  assert.equal(modal.isOpen, false);
+  assert.equal(audio.clicks, 2);
+});
+
+test('a repeated open or close plays the click only once', () => {
+  const audio = fakeAudio();
+  const modal = new HelpModal(audio);
+  modal.open();
+  modal.open();
+  assert.equal(audio.clicks, 1);
+  modal.close();
+  modal.close();
+  assert.equal(audio.clicks, 2);
+});

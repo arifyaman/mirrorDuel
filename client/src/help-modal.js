@@ -2,6 +2,7 @@ import { SKILLS } from './skills.js';
 import { REDUCED_MOTION_QUERY } from './reduced-motion.js';
 
 const STYLE_ID = 'help-modal-styles';
+const HEADING_ID = 'help-heading';
 
 function ensureStyles() {
   if (document.getElementById(STYLE_ID)) return;
@@ -23,6 +24,11 @@ function ensureStyles() {
     #help-button:hover {
       box-shadow: 0 0 12px rgba(255,204,68,0.9), 0 0 26px rgba(255,204,68,0.5);
       background: rgba(40,30,10,0.95) !important;
+    }
+    #help-button:focus-visible,
+    #help-close:focus-visible {
+      outline: 2px solid #fff;
+      outline-offset: 2px;
     }
     #help-button-glyph {
       display: inline-block;
@@ -79,15 +85,21 @@ export class HelpModal {
   }
 
   _createButton() {
-    this.button = document.createElement('div');
+    // A real button, so it is reachable with Tab and reacts to Enter and Space.
+    this.button = document.createElement('button');
     this.button.id = 'help-button';
+    this.button.type = 'button';
     this.button.title = 'How to play';
+    this.button.setAttribute('aria-label', 'How to play');
+    this.button.setAttribute('aria-haspopup', 'dialog');
     this.button.style.cssText = `
       position: fixed;
       top: 40px;
       right: 40px;
       width: 40px;
       height: 40px;
+      padding: 0;
+      box-sizing: border-box;
       border-radius: 50%;
       background: rgba(20,15,5,0.85);
       border: 2px solid #ffaa44;
@@ -105,9 +117,9 @@ export class HelpModal {
       z-index: 250;
       user-select: none;
     `;
-    this.button.textContent = '';
     const glyph = document.createElement('span');
     glyph.id = 'help-button-glyph';
+    glyph.setAttribute('aria-hidden', 'true');
     glyph.textContent = '?';
     this.button.appendChild(glyph);
     this.button.addEventListener('click', () => this.open());
@@ -152,6 +164,9 @@ export class HelpModal {
 
     this.panel = document.createElement('div');
     this.panel.id = 'help-panel';
+    this.panel.setAttribute('role', 'dialog');
+    this.panel.setAttribute('aria-modal', 'true');
+    this.panel.setAttribute('aria-labelledby', HEADING_ID);
     this.panel.style.cssText = `
       position: relative;
       width: 520px;
@@ -166,12 +181,18 @@ export class HelpModal {
       color: #fff;
     `;
 
-    const closeBtn = document.createElement('div');
-    closeBtn.textContent = '\u00D7';
-    closeBtn.style.cssText = `
+    this.closeBtn = document.createElement('button');
+    this.closeBtn.id = 'help-close';
+    this.closeBtn.type = 'button';
+    this.closeBtn.setAttribute('aria-label', 'Close help');
+    this.closeBtn.textContent = '\u00D7';
+    this.closeBtn.style.cssText = `
       position: absolute;
       top: 12px;
       right: 16px;
+      padding: 0;
+      background: none;
+      border: none;
       font-family: 'Orbitron', sans-serif;
       font-size: 26px;
       color: #ff8866;
@@ -179,10 +200,13 @@ export class HelpModal {
       line-height: 1;
       user-select: none;
     `;
-    closeBtn.addEventListener('click', () => this.close());
-    this.panel.appendChild(closeBtn);
+    this.closeBtn.addEventListener('click', () => this.close());
+    this.panel.appendChild(this.closeBtn);
 
     const heading = document.createElement('div');
+    heading.id = HEADING_ID;
+    heading.setAttribute('role', 'heading');
+    heading.setAttribute('aria-level', '2');
     heading.style.cssText = `
       font-family: 'Orbitron', 'Segoe UI', sans-serif;
       font-size: 28px;
@@ -269,16 +293,24 @@ export class HelpModal {
   }
 
   open() {
+    // The "?" button can hold focus; a Space or Enter press while open must not replay the click sound.
+    if (this.isOpen) return;
     this.isOpen = true;
     this.backdrop.style.display = 'flex';
     // force reflow so the transition triggers
     void this.backdrop.offsetHeight;
     this.backdrop.classList.add('visible');
     if (this.audio) this.audio.playUiClick();
+    // Move focus into the dialog, so Enter, Space and Escape all close it.
+    this.closeBtn.focus();
   }
 
   close() {
+    if (!this.isOpen) return;
     this.isOpen = false;
+    // Drop focus from both buttons, so game keys (Space is dash) cannot reopen or re-close the help.
+    this.closeBtn.blur();
+    this.button.blur();
     this.backdrop.classList.remove('visible');
     if (this.audio) this.audio.playUiClick();
     setTimeout(() => {
