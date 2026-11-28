@@ -14,12 +14,16 @@
 //
 // antialias stays off as before: the canvas only receives the compose quad,
 // and the scene is anti-aliased by TAA.
-export const GRAPHICS_DEVICE_OPTIONS = Object.freeze({
+// The engine writes a property into this object (initOptions.xrCompatible
+// gets assigned when the browser offers WebXR), so it must stay mutable: a
+// frozen object makes that write throw in strict mode and the page never
+// opens. It is never shared between devices, so mutability is safe.
+export const GRAPHICS_DEVICE_OPTIONS = {
   antialias: false,
   alpha: false,
   depth: false,
   stencil: false,
-});
+};
 
 // Bytes per pixel the canvas costs with the given context options: 4 for the
 // colour buffer (an opaque canvas is still stored with four channels on most

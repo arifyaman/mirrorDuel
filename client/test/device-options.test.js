@@ -73,7 +73,9 @@ function meshCount(pass) {
 
 test('the canvas is opaque and has no depth or stencil buffer', () => {
   assert.deepEqual({ ...GRAPHICS_DEVICE_OPTIONS }, { antialias: false, alpha: false, depth: false, stencil: false });
-  assert.ok(Object.isFrozen(GRAPHICS_DEVICE_OPTIONS));
+  // The engine assigns initOptions.xrCompatible into this object, so it
+  // must stay extensible: frozen broke the page in WebXR browsers.
+  assert.ok(Object.isExtensible(GRAPHICS_DEVICE_OPTIONS));
 });
 
 test('the canvas costs half the memory per pixel of the engine default', () => {
