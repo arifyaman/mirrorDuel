@@ -1,3 +1,5 @@
+import { cleanNickname } from './nickname.js';
+
 export class Network {
   constructor(client, game) {
     this.client = client;
@@ -8,7 +10,9 @@ export class Network {
 
   onJoin(myPlayerId, opponentName) {
     this.myPlayerId = myPlayerId;
-    this.opponentName = opponentName || null;
+    // The server already cleans names; this keeps a name from any other server
+    // (or a broken UTF-8 one) short and free of control characters in the label.
+    this.opponentName = cleanNickname(opponentName) || null;
     this.game.resetSnapshotTracking();
     this.game.ui.clearDeathLabels();
   }

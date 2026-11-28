@@ -1,8 +1,8 @@
 import { REDUCED_MOTION_QUERY } from './reduced-motion.js';
+import { cleanNickname, MAX_NICKNAME_LENGTH } from './nickname.js';
 
 const STYLE_ID = 'nickname-modal-styles';
 const STORAGE_KEY = 'mirrorDuel.nickname';
-const MAX_LENGTH = 12;
 
 function ensureStyles() {
   if (document.getElementById(STYLE_ID)) return;
@@ -138,7 +138,7 @@ export class NicknameModal {
     this.input = document.createElement('input');
     this.input.id = 'nickname-input';
     this.input.type = 'text';
-    this.input.maxLength = MAX_LENGTH;
+    this.input.maxLength = MAX_NICKNAME_LENGTH;
     this.input.autocomplete = 'off';
     this.input.spellcheck = false;
     this.input.style.cssText = `
@@ -167,7 +167,7 @@ export class NicknameModal {
       margin-bottom: 18px;
       min-height: 14px;
     `;
-    this.hint.textContent = `Max ${MAX_LENGTH} characters`;
+    this.hint.textContent = `Max ${MAX_NICKNAME_LENGTH} characters`;
     this.panel.appendChild(this.hint);
 
     this.submitBtn = document.createElement('div');
@@ -202,8 +202,8 @@ export class NicknameModal {
 
   _trySubmit() {
     const raw = this.input.value;
-    // Strip control characters, collapse surrounding whitespace.
-    const cleaned = raw.replace(/[\x00-\x1f\x7f]/g, '').trim().slice(0, MAX_LENGTH);
+    // Strip control characters and surrounding whitespace, cap the length.
+    const cleaned = cleanNickname(raw);
 
     if (cleaned.length === 0) {
       this.input.classList.remove('shake');
