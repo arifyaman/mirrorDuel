@@ -1,11 +1,12 @@
 // The ?perf=1 overlay: average FPS, frame time percentiles, the count of slow
-// frames (hitches) and the longest of them, draw calls, triangles, lights, the
+// frames (hitches) and the longest of them, the GPU time of a frame where the
+// browser reports it, draw calls, triangles, lights, the
 // render resolution and how the server snapshots line up with the frames, in
 // the top-left corner.
 // This module is only loaded (dynamic import in game.js) when the overlay is
 // asked for, so a normal session pays nothing for it: no listener, no DOM
 // node, no wrapped engine call.
-import { createFrameSampler, createSnapshotPacing, trianglesForDraw, formatPerf } from './perf-stats.js';
+import { createFrameSampler, createSnapshotPacing, createGpuTimer, gpuFrameMs, trianglesForDraw, formatPerf } from './perf-stats.js';
 
 // The text is rewritten twice a second: often enough to read, rare enough that
 // the overlay itself does not show up in the numbers it reports.
@@ -38,6 +39,13 @@ export function attachPerfOverlay(app, snapSource) {
     return draw.call(this, primitive, indexBuffer, numInstances, drawCommands, first, last);
   };
 
+  // GPU time per frame: the engine's profiler is off until asked for, and
+  // does nothing where the browser has no timer query extension.
+  const profiler = device.gpuProfiler || null;
+  const profilerWasEnabled = profiler ? profiler.enabled : false;
+  if (profiler) profiler.enabled = true;
+  const gpuTimer = createGpuTimer();
+
   const sampler = createFrameSampler();
   const pacing = createSnapshotPacing();
   const snapHandler = snapSource ? snapSource.snapHandler : null;
@@ -61,6 +69,7 @@ export function attachPerfOverlay(app, snapSource) {
   const onFrame = (ms) => {
     sampler.push(ms);
     pacing.frame(ms);
+    gpuTimer.push(gpuFrameMs(profiler));
     peakDraws = Math.max(peakDraws, app.stats.drawCalls.total);
     peakTriangles = Math.max(peakTriangles, frameTriangles);
     peakLights = Math.max(peakLights, app.stats.scene.lights || 0);
@@ -72,7 +81,7 @@ export function attachPerfOverlay(app, snapSource) {
     el.textContent = formatPerf(
       sampler.summary(), peakDraws, peakTriangles, peakLights,
       device.width, device.height, device.maxPixelRatio,
-      sampler.slowFrames(), sampler.slowestFrame(), pacing.summary()
+      sampler.slowFrames(), sampler.slowestFrame(), pacing.summary(), gpuTimer.summary()
     );
     peakDraws = 0;
     peakTriangles = 0;
@@ -84,6 +93,7 @@ export function attachPerfOverlay(app, snapSource) {
     destroy() {
       app.off('frameupdate', onFrame);
       device.draw = draw;
+      if (profiler) profiler.enabled = profilerWasEnabled;
       // Only if nobody replaced the handler in the meantime.
       if (countingHandler && snapSource.snapHandler === countingHandler) snapSource.snapHandler = snapHandler;
       el.remove();

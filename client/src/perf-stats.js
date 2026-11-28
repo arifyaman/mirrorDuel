@@ -140,6 +140,49 @@ export function createSnapshotPacing() {
   };
 }
 
+// The engine's GPU profiler (device.gpuProfiler) times the GPU work of a whole
+// frame with a timer query where the browser offers one, and keeps the last
+// result it got back in milliseconds. 0 means no result: no profiler (the null
+// device), no timer query extension, or nothing reported yet.
+// The engine's own MiniStats reads the same field.
+export function gpuFrameMs(profiler) {
+  const ms = profiler ? profiler._frameTime : 0;
+  return ms > 0 && Number.isFinite(ms) ? ms : 0;
+}
+
+// Average and longest GPU frame time since the last summary(). With vsync the
+// frame rate and the frame interval stop at the display rate, so two settings
+// that both reach it look the same there; the GPU time is what still tells
+// them apart, and how far it is from the frame interval is the headroom.
+// push() allocates nothing; summary() writes into one reused object.
+export function createGpuTimer() {
+  const result = { avg: 0, max: 0 };
+  let total = 0;
+  let frames = 0;
+  let max = 0;
+  return {
+    // Called once per frame with gpuFrameMs(); a frame without a result is
+    // left out.
+    push(ms) {
+      if (!(ms > 0)) return;
+      total += ms;
+      frames++;
+      if (ms > max) max = ms;
+    },
+    // Null when no frame of the period had a result, so the overlay shows no
+    // GPU line where the browser gives no timings.
+    summary() {
+      if (frames === 0) return null;
+      result.avg = total / frames;
+      result.max = max;
+      total = 0;
+      frames = 0;
+      max = 0;
+      return result;
+    },
+  };
+}
+
 // Nearest-rank percentile of the first `count` values of an ascending array.
 export function percentile(sorted, count, fraction) {
   if (count <= 0) return 0;
@@ -165,16 +208,20 @@ export function trianglesForDraw(type, count, numInstances) {
 // room (`pacing` is a createSnapshotPacing() summary): snapshots per second,
 // the percentage of frames without one and the percentage of snapshots never
 // shown. The last line is only there once a slow frame has been counted: how
-// many, and how long the longest one took.
-export function formatPerf(summary, drawCalls, triangles, lights, width, height, pixelRatio, slow, slowest, pacing) {
+// many, and how long the longest one took. The `gpu` line is only there when
+// the browser reports GPU timings (`gpu` is a createGpuTimer() summary).
+export function formatPerf(summary, drawCalls, triangles, lights, width, height, pixelRatio, slow, slowest, pacing, gpu) {
   const lines = [
     `fps   ${summary.fps.toFixed(1)}`,
     `ms    ${summary.p50.toFixed(1)} p50  ${summary.p95.toFixed(1)} p95`,
+  ];
+  if (gpu) lines.push(`gpu   ${gpu.avg.toFixed(1)} avg  ${gpu.max.toFixed(1)} max`);
+  lines.push(
     `draws ${drawCalls}`,
     `tris  ${triangles}`,
     `light ${lights}`,
-    `res   ${width}x${height} @${pixelRatio.toFixed(2)}`,
-  ];
+    `res   ${width}x${height} @${pixelRatio.toFixed(2)}`
+  );
   if (pacing) {
     lines.push(`snap  ${pacing.perSecond.toFixed(0)}/s  rep ${(100 * pacing.repeated).toFixed(0)}%  skip ${(100 * pacing.skipped).toFixed(0)}%`);
   }

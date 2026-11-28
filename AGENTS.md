@@ -388,6 +388,8 @@ The full history, numbers and rejected ideas are in `ROADMAP-FPS.md` in the repo
 
 - **Perf overlay**: add `?perf=1` to the URL.
   It shows average FPS, frame ms (p50/p95), draw calls, triangles, lights, render resolution and a slow-frame count.
+  Where the browser offers GPU timer queries it also shows `gpu A avg  M max`: the milliseconds the GPU spent on a frame.
+  With vsync the FPS stops at the display rate, so compare presets by this line, not by FPS, on a machine that reaches the display rate.
   In a room it also shows `snap N/s  rep R%  skip S%`: snapshots applied per second, the share of frames that got no snapshot (players are placed by snapshots only, so nothing but effects moved in them) and the share of snapshots never shown.
   The overlay is a separate chunk loaded with a dynamic import, so a session without the param runs none of its code.
 - **Quality presets**: `?quality=low|medium|high` (`client/src/quality.js`), default `high`.
