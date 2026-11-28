@@ -18,7 +18,7 @@ export const MASTER_GAIN_SMOOTHING = 0.007;
 // Master volume used until the player has stored one.
 export const DEFAULT_VOLUME = 0.6;
 
-// Procedural sci-fi SFX synth. No audio files — everything is generated on the
+// Procedural sci-fi SFX synth. No audio files - everything is generated on the
 // fly with oscillators + filtered noise + gain envelopes, reusing PlayCanvas's
 // already-initialized (and autoplay-unlocked) AudioContext.
 export class AudioEngine {

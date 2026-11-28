@@ -246,7 +246,7 @@ export class NetworkClient {
     if (!result) return;
     this.ping = performance.now() - result.sentAt;
     // opponentPing is null if the server didn't include it (older payload);
-    // -1 means "included but not yet known" — either way, treat as unknown.
+    // -1 means "included but not yet known" - either way, treat as unknown.
     if (result.opponentPing !== null) {
       this.opponentPing = result.opponentPing >= 0 ? result.opponentPing : null;
     }

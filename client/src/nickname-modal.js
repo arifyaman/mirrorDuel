@@ -277,8 +277,8 @@ export class NicknameModal {
 
     try {
       localStorage.setItem(STORAGE_KEY, cleaned);
-    } catch (e) {
-      // localStorage unavailable (private browsing, etc.) — not critical.
+    } catch {
+      // localStorage unavailable (private browsing, etc.) - not critical.
     }
 
     if (this.audio) this.audio.playUiClick();
@@ -297,7 +297,7 @@ export class NicknameModal {
     let suggested = null;
     try {
       suggested = localStorage.getItem(STORAGE_KEY);
-    } catch (e) {
+    } catch {
       // ignore
     }
     // A stored name is cleaned like a typed one, so a hand-edited value cannot prefill an over-long name.

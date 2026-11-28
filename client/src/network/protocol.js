@@ -59,7 +59,7 @@ function decodePositionalEvent(dv, off) {
   return { playerId, x, z, angle, bytesRead: POSITIONAL_EVENT_BYTES };
 }
 
-// PONG payload: [timestamp: f64][opponentPingMs: f32 (optional)] — timestamp
+// PONG payload: [timestamp: f64][opponentPingMs: f32 (optional)] - timestamp
 // is our own echoed PING send time (for our RTT calc); opponentPingMs (if
 // present) is our opponent's last self-reported RTT, piggybacked on this
 // same round trip instead of a separate message. -1 = opponent ping unknown.
