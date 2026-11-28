@@ -66,3 +66,13 @@ test('the fragment stage discards nearly transparent pixels before writing colou
   assert.ok(code.indexOf('discard') > 0);
   assert.ok(code.indexOf('discard') < code.indexOf('gl_FragColor'));
 });
+
+test('the time-only terms are computed per vertex, not per pixel', () => {
+  const vs = SHIELD_VS.replace(/\/\/.*$/gm, '');
+  const fs = SHIELD_FS.replace(/\/\/.*$/gm, '');
+  assert.equal(uses(fs, 'uTime'), 0);
+  assert.ok(uses(vs, 'uTime') >= 2);
+  // The only sin left in the fragment stage is the per-cell hash.
+  assert.equal(uses(fs, 'sin'), 1);
+  assert.ok(fs.includes('vAnim.xy') && fs.includes('vAnim.z'));
+});

@@ -18,11 +18,17 @@ export const SHIELD_VS = `
     uniform mat4 matrix_model;
     uniform mat4 matrix_viewProjection;
     uniform mat3 matrix_normal;
+    uniform float uTime;
+
+    const float PULSE_RATE = 1.5707963; // half a cycle per second
 
     varying vec3 vNormalW;
     varying vec3 vPositionW;
     varying vec3 vNormalObj;
     varying vec2 vOffsetXZ; // world-space XZ offset from the shield centre
+    // Time-only terms, the same for every vertex, so the fragment stage needs
+    // neither uTime nor a sin for them: xy = pattern scroll, z = brightness pulse.
+    varying vec3 vAnim;
 
     void main(void) {
         vec4 posW = matrix_model * vec4(aPosition, 1.0);
@@ -32,6 +38,7 @@ export const SHIELD_VS = `
         vOffsetXZ = posW.xz - matrix_model[3].xz;
         vNormalW = normalize(matrix_normal * aNormal);
         vNormalObj = aNormal;
+        vAnim = vec3(uTime * 0.3, uTime * 0.5, 0.92 + 0.08 * sin(uTime * PULSE_RATE));
         gl_Position = matrix_viewProjection * posW;
     }
 `;
@@ -43,10 +50,10 @@ export const SHIELD_FS = `
     varying vec3 vPositionW;
     varying vec3 vNormalObj;
     varying vec2 vOffsetXZ;
+    varying vec3 vAnim;
 
     uniform vec3 uColor;
     uniform vec3 view_position; // set per camera by the engine
-    uniform float uTime;
     uniform vec2 uFacing;    // unit facing on XZ (sin, cos of the player angle), computed on the CPU
     uniform float uConeCos;  // cos(current half cone angle), computed on the CPU
     uniform float uConeFrac;
@@ -54,7 +61,6 @@ export const SHIELD_FS = `
     const float HEX_SCALE = 3.5;
     const float LINE_WIDTH = 0.08;
     const float FRESNEL_POWER = 2.5;
-    const float PULSE_RATE = 1.5707963; // half a cycle per second
 
     vec2 hexGrid(vec2 p) {
         const vec2 r = vec2(1.0, 1.7320508);
@@ -75,7 +81,7 @@ export const SHIELD_FS = `
         float ndv = abs(dot(N, V));
         float fresnel = pow(1.0 - ndv, FRESNEL_POWER);
 
-        vec2 hexUV = normalize(vNormalObj).xz * HEX_SCALE + vec2(uTime * 0.3, uTime * 0.5);
+        vec2 hexUV = normalize(vNormalObj).xz * HEX_SCALE + vAnim.xy;
         vec2 hg = hexGrid(hexUV);
         float edgeDist = hg.x;
         float cellId = hg.y;
@@ -87,11 +93,9 @@ export const SHIELD_FS = `
         vec3 cellCol = uColor * cellBright * 0.4;
         vec3 baseCol = mix(cellCol, lineCol, hexLine);
 
-        float pulse = 0.92 + 0.08 * sin(uTime * PULSE_RATE);
-
         vec3 rimColor = mix(uColor, vec3(1.0, 0.95, 0.98), 0.25) * (fresnel * 0.7);
 
-        vec3 finalColor = baseCol * pulse + rimColor * 0.8;
+        vec3 finalColor = baseCol * vAnim.z + rimColor * 0.8;
         float alpha = clamp(hexLine * 0.6 + fresnel * 0.55 + 0.15, 0.0, 1.0);
 
         vec2 dirXZ = normalize(vOffsetXZ);
