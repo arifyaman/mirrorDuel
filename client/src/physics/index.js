@@ -90,7 +90,7 @@ export class Physics {
     createExplosion(this, x, y, z, rgb);
   }
 
-  spawnCrescentSlash(options) {
-    spawnCrescentSlash(this, options);
+  spawnCrescentSlash(playerId, x, z, angle) {
+    spawnCrescentSlash(this, playerId, x, z, angle);
   }
 }

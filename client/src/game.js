@@ -1,8 +1,7 @@
 import {
   Application,
   FILLMODE_FILL_WINDOW,
-  RESOLUTION_AUTO,
-  Vec3
+  RESOLUTION_AUTO
 } from 'playcanvas';
 import { NetworkClient } from './network/webtransport.js';
 import {
@@ -33,8 +32,6 @@ import { shouldPlayDeathSound } from './round-result.js';
 
 const COOLDOWN_CIRCUMFERENCE = 2 * Math.PI * 32;
 const PITCH_BY_PLAYER = { 1: 1.0, 2: 0.92 };
-// Scratch position for slash VFX spawns (setPosition copies it).
-const SLASH_SPAWN_POS = new Vec3();
 
 export class Game {
   constructor() {
@@ -259,17 +256,7 @@ export class Game {
   }
 
   onSlashEvent(playerId, x, z, angle) {
-    const spawnDist = 0.3;
-    const px = x + Math.sin(angle) * spawnDist;
-    const pz = z + Math.cos(angle) * spawnDist;
-    // Bright core, darker shade of the same hue for the inner edge.
-    const palette = playerPalette(playerId);
-    this.physics.spawnCrescentSlash({
-      position: SLASH_SPAWN_POS.set(px, -0.25, pz),
-      facingAngle: angle,
-      coreColor: palette.slashCore,
-      edgeColor: palette.slashEdge
-    });
+    this.physics.spawnCrescentSlash(playerId, x, z, angle);
     this.audio.playSlash(PITCH_BY_PLAYER[playerId] || 1);
   }
 

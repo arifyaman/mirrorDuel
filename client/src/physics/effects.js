@@ -1,4 +1,4 @@
-import { Entity, ShaderMaterial, StandardMaterial, Vec3, BLEND_ADDITIVE, BLEND_NORMAL, CULLFACE_BACK, SEMANTIC_POSITION, SEMANTIC_TEXCOORD0, createMesh } from 'playcanvas';
+import { Entity, ShaderMaterial, StandardMaterial, BLEND_ADDITIVE, BLEND_NORMAL, CULLFACE_BACK, SEMANTIC_POSITION, SEMANTIC_TEXCOORD0, createMesh } from 'playcanvas';
 import { swapRemove } from '../swap-remove.js';
 import { PLAYER_PALETTE, playerPalette } from '../palette.js';
 import { toColor } from './to-color.js';
@@ -6,6 +6,7 @@ import { gradientRgb } from '../color.js';
 import { REFERENCE_STEP, clampEffectDt, frameStep, ageStepMs } from '../effect-clock.js';
 import { stepHurtBounce } from '../hurt-bounce.js';
 import { slashExpired, slashSweep, slashAlpha } from '../slash-timing.js';
+import { SLASH_HEIGHT, SLASH_RADIUS, SLASH_ARC_DEG, SLASH_SCALE_X, SLASH_SCALE_Z, slashSpawnX, slashSpawnZ, slashYawDeg } from '../slash-placement.js';
 
 // Each particle owns its material, and entity.destroy() does not free
 // materials, so both go together or the materials pile up over a session.
@@ -459,52 +460,46 @@ export function createDashGhost(physics, playerId, x, y, z, angle) {
   });
 }
 
-export function spawnCrescentSlash(physics, options = {}) {
-  const {
-    position = SLASH_DEFAULT_POSITION,
-    facingAngle = 0,
-    coreColor = [0.45, 0.9, 1.0],
-    edgeColor = [0.05, 0.2, 0.47],
-    radius = 1,
-    arcAngle = 220
-  } = options;
+// Spawns the crescent in front of a player who slashed at (x, z) facing `angle`,
+// in that player's slash colours.
+export function spawnCrescentSlash(physics, playerId, x, z, angle) {
+  const palette = playerPalette(playerId);
 
   const entity = new Entity('slash');
   entity.addComponent('render', { type: 'box' });
   const meshInstance = entity.render.meshInstances[0];
-  meshInstance.mesh = getCrescentMesh(physics, radius, arcAngle);
+  meshInstance.mesh = getCrescentMesh(physics);
   meshInstance.material = getCrescentMaterial(physics);
   // Per-slash state lives on the mesh instance, so one material serves every slash.
   meshInstance.setParameter('uTime', 0);
   meshInstance.setParameter('uAlpha', 1);
   meshInstance.setParameter('uSweep', 0);
-  meshInstance.setParameter('uColorCore', coreColor);
-  meshInstance.setParameter('uColorEdge', edgeColor);
-  entity.setPosition(position);
-  entity.setEulerAngles(0, (facingAngle + Math.PI) * 180 / Math.PI, 0);
-  entity.setLocalScale(0.45, 1, 0.35);
+  // Bright core, darker shade of the same hue for the inner edge.
+  meshInstance.setParameter('uColorCore', palette.slashCore);
+  meshInstance.setParameter('uColorEdge', palette.slashEdge);
+  entity.setPosition(slashSpawnX(x, angle), SLASH_HEIGHT, slashSpawnZ(z, angle));
+  entity.setEulerAngles(0, slashYawDeg(angle), 0);
+  entity.setLocalScale(SLASH_SCALE_X, 1, SLASH_SCALE_Z);
   physics.app.root.addChild(entity);
 
   physics._slashes.push({ entity, meshInstance, elapsed: 0 });
 }
 
-const SLASH_DEFAULT_POSITION = new Vec3(0, 0.05, 0);
-
-// Crescent meshes are cached per shape and kept for the whole session: a slash
-// can fire every 0.5s per player, and rebuilding the vertex/index buffers each
-// time was pure churn.
-function getCrescentMesh(physics, radius, arcAngleDeg) {
-  if (!physics._crescentMeshes) physics._crescentMeshes = new Map();
-  const key = radius + '|' + arcAngleDeg;
-  let mesh = physics._crescentMeshes.get(key);
-  if (!mesh) {
-    mesh = createCrescentMesh(physics, { outerRadius: radius, arcAngle: arcAngleDeg * (Math.PI / 180) });
+// Every slash has the same shape, so one crescent mesh is built on first use
+// and kept for the whole session: a slash can fire every 0.5s per player, and
+// rebuilding the vertex/index buffers each time was pure churn.
+function getCrescentMesh(physics) {
+  if (!physics._crescentMesh) {
+    const mesh = createCrescentMesh(physics, {
+      outerRadius: SLASH_RADIUS,
+      arcAngle: SLASH_ARC_DEG * (Math.PI / 180),
+    });
     // Hold a reference of our own, so a finished slash's mesh instance
     // dropping its reference never destroys the shared mesh.
     mesh.incRefCount();
-    physics._crescentMeshes.set(key, mesh);
+    physics._crescentMesh = mesh;
   }
-  return mesh;
+  return physics._crescentMesh;
 }
 
 function getCrescentMaterial(physics) {
