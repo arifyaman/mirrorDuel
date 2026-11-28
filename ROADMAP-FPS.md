@@ -28,7 +28,7 @@ Scene content of an idle 1v1 on the shipped map (`server/assets/map.png` has 12 
 | Floor | 1 | 1 | 1 | 12 |
 | Grid lines (2 major + 34 minor) | 36 | 36 | 0 | 432 |
 | Boundary walls | 4 | 4 | 0 | 48 |
-| Obstacle cubes | 12 | 12 | 12 | 144 |
+| Obstacle cubes (1 entity, 1 + 1 draws and 120 triangles since iteration 5) | 12 | 12 | 12 | 144 |
 | Players (body, glow, edges, indicator) x2 | 8 | 8 | 2 | 96 |
 | Health bars (bg + fill) x2 | 4 | 4 | 0 | 48 |
 | Cooldown bars (local player, while cooling) | 0-4 | 0-4 | 0 | 0-48 |
@@ -73,9 +73,9 @@ Full-screen cost:
 
 - [x] (a) Cap the device pixel ratio at about 1.5 by default: not needed, the effective ratio is already 1 (see the baseline). Raising the cap to 1.5 would cost up to 2.25x the pixels on HiDPI displays, so the default stays at 1 (iteration 2, no code change).
 - [x] (b) Shadow map 2048 -> 1024 on the default preset (iteration 4). `shadowDistance` stays at 30: it cannot be tightened, see "Shadow reach" below.
-- [ ] (c) TAA and bloom cost: read the engine's `CameraFrame` passes, count the bloom mip passes for `blurLevel` 16, reduce the levels or drop bloom if 0.1 intensity is not visible; check whether TAA forces extra passes (depth prepass, history copy).
+- [x] (c) TAA and bloom cost: analysed in iteration 5, no code change, see "Post-processing cost" below. Bloom levels cannot be reduced without changing the overall brightness, and TAA is the only anti-aliasing the client has.
 - [ ] (d) Omni lights: confirm no shadow casting, tighten the player light range (6) if the falloff allows, consider `quality` switch for the projectile light.
-- [ ] (e) Obstacle cubes: one merged mesh (or batch group) for all cubes instead of one draw per cube in both the forward and the shadow pass.
+- [x] (e) Obstacle cubes: one merged mesh on one entity (`client/src/obstacle-mesh.js`, iteration 5), so the map is 1 draw call per pass instead of 1 per cube. Faces between neighbouring cubes are left out.
 - [ ] (e2) Grid lines: 36 forward draws for static, identical-material boxes; merge into one mesh per material (2 draws) or a floor shader/texture.
 - [ ] (e3) Boundary walls: 4 draws with one material; merge into one mesh (check blended sort order still looks the same).
 - [ ] (f) Per-frame allocation audit of `game.js`, `physics/*.js`, `ui.js` and the VFX code. Already found: `_updateHealthBars` builds a `Set` per snapshot, `_updateNameLabels` builds a closure per label per snapshot, `scene.createCamera` is fine (one-off).
@@ -122,6 +122,37 @@ Shadow texel size at `shadowDistance` 30 (world units per texel):
 | 1024 (default and `medium`) | 0.0575 | 0.0682 | 8.7 |
 | 512 (`low`) | 0.1149 | 0.1364 | 4.4 |
 
+## Post-processing cost (iteration 5, read from the engine source, not measured)
+
+What `CameraFrame` runs per frame on the default preset (TAA on, bloom 0.1), for a 1920x1080 canvas:
+
+| Pass | Size | Notes |
+|------|------|-------|
+| Depth pre-pass | full | Forced by TAA. Every mesh instance whose material writes depth is drawn a second time into a depth + linear depth target. So TAA roughly doubles the draw calls of the opaque scene. |
+| Scene (forward) | full | HDR target. |
+| TAA resolve | full | 1 full-screen quad, reads the scene, the history and the depth texture. |
+| Scene half | 960x540 | 1 quad, 1 fetch per pixel. Only exists because bloom is on. |
+| Bloom downsample x9 | 480x270 down to 1x1 | 13 fetches per pixel each. |
+| Bloom upsample x8 | 3x2 up to 480x270 | 9 fetches per pixel each, additive. |
+| Compose | full | Tone mapping, adds bloom. Always present. |
+
+Bloom alone is 18 render passes (18 render target switches, 18 draw calls) that shade 0.42x the pixels of one full-screen pass, or about 2.1 full-screen passes worth of texture fetches.
+The level count is `floor(log2(min(width, height) / 2))` capped by `blurLevel` 16, so 9 at 1080p, 8 at 720p and 10 at 2160p.
+
+Why the bloom levels stay as they are:
+
+- Each downsample and upsample filter is normalised and the upsample passes add, so the bloom texture is the sum of all levels.
+  With intensity 0.1 and 9 levels a large evenly lit area (the floor) gets `1 + 0.1 * 9 = 1.9x` its own colour before tone mapping, not a faint glow.
+  Every level removed darkens such areas by 0.1x of their colour, so going from 9 to 5 levels would make the floor about 21% darker.
+  That is a visible change of the look, which the objective rules out.
+- The same maths means the picture already gets slightly brighter with the window size (one more level per doubling of the height).
+  Left alone: fixing it would also change the look.
+- Dropping bloom on the default path is ruled out for the same reason (it carries about 47% of the floor's brightness). `?quality=medium` and `low` do drop it, and will look darker, not just less glowy.
+  A person comparing `high` and `medium` in a browser should expect that.
+
+Why TAA stays on by default: the canvas has no MSAA (`antialias: false`, `samples` 1), so TAA is the only anti-aliasing, and turning it off (as `low` does) gives visibly jagged edges.
+Its cost is the pre-pass (which is why merging static geometry pays off twice, plus once more in the shadow pass) and one full-screen resolve.
+
 ## Results log
 
 | Iteration | Item | Proxy numbers |
@@ -130,6 +161,8 @@ Shadow texel size at `shadowDistance` 30 (world units per texel):
 | 2 | Quality presets + scene wiring | Default (`high`) is unchanged: 2048 shadow map, distance 30, PCF3, TAA on, bloom 0.10. `medium`: 1024 shadow map (1/4 of the texels), bloom pass off. `low`: 512 shadow map (1/16 of the texels), PCF1 filtering (a single shadow lookup instead of the 3x3 PCF kernel), TAA and bloom off. Pixel ratio and projectile light fields exist but are not applied yet. Tests 384 -> 395. Not seen in a browser. |
 | 3 | Pixel ratio cap + projectile light switch | Default (`high`) and `medium` are unchanged: ratio 1, one omni light per fireball. `low`: ratio 0.75, so 0.5625x the pixels in every full-screen pass and every fragment shader (1920x1080 -> 1440x810), and 0 omni lights per fireball (lights with both players firing: 5 -> 3). Side effect on the default path: at a browser zoom below 100% (devicePixelRatio < 1) the canvas render size was already smaller than its CSS size, and aiming and name labels were projected with the render size; they now use the CSS size. Tests 395 -> 401. Not seen in a browser. |
 | 4 | (b) Shadow map 2048 -> 1024 | Default (`high`) shadow map: 4.19M -> 1.05M texels rendered and cleared per frame (1/4), 15 shadow draws unchanged. Texel size at 16:9 doubles from 0.029 to 0.058 world units, filtered by the same 3x3 PCF, so shadow edges are about 0.06 units softer. `high` and `medium` now differ only by bloom. `shadowDistance` unchanged at 30 (see "Shadow reach"). Tests 401 -> 407. Not seen in a browser. |
+| 5 | (c) TAA and bloom review | No code change. Counted from the engine source at 1080p: bloom is 18 passes shading 0.42x of a full-screen pass in pixels; TAA adds a depth pre-pass that redraws every depth-writing mesh plus 1 full-screen resolve. See "Post-processing cost". |
+| 5 | (e) Obstacles as one mesh | Shipped map (12 blocking tiles): obstacle draw calls 12 -> 1 in each of the forward, shadow and depth pre-pass, so 36 -> 3 per frame on the default preset. Entities 12 -> 1. Obstacle triangles 144 -> 120 per pass (12 of 72 faces sit between neighbouring cubes and are left out), vertices 288 -> 240. A full 20x20 map would be 400 -> 1 draws per pass and 880 faces (3520 vertices, 16-bit indices). Checked against the engine's null device in a test: one indexed triangle list, bounding box equal to the union of the cubes, buffers freed when the entity's mesh instance is destroyed. Tests 407 -> 418. Not seen in a browser. |
 
 ## Ideas rejected
 
@@ -137,3 +170,6 @@ Shadow texel size at `shadowDistance` 30 (world units per texel):
 - Reading `app.stats.frame.triangles` for the triangle count: always 0 in the production engine build, which is the one that ships.
 - Setting `maxPixelRatio` to 1.5 by default (candidate a): the client never raised the engine default of 1, so 1.5 would increase the pixel count on HiDPI displays instead of capping it, and it would break mouse aiming until `input.js` is changed.
 - Tightening `shadowDistance` below 30, statically or per frame (candidate b): the far arena edge is 27.6 deep at rest and 31 with the camera following, and a per-frame value makes shadow edges crawl (see "Shadow reach").
+- Fewer bloom blur levels, or no bloom on the default preset (candidate c): the bloom texture is the sum of all levels, so each level carries about 0.1x of the local average colour and removing any of them darkens the picture visibly (see "Post-processing cost").
+- Turning TAA off by default, or swapping it for MSAA (candidate c): TAA is the only anti-aliasing in use, and MSAA would look different (no temporal smoothing of the thin grid lines) at an unknown cost.
+- Engine batch groups for the obstacles (candidate e): the batcher builds the same kind of merged mesh at runtime but keeps the hidden faces and needs a batch group registered on the app; a mesh built by the client is simpler and is rebuilt only when the server's map changes.

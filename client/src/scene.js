@@ -1,10 +1,12 @@
 import {
   Color, Entity, StandardMaterial, Vec3, CameraFrame, TONEMAP_ACES, BLEND_NORMAL,
+  Mesh, MeshInstance,
   SHADOW_PCF1_32F, SHADOW_PCF3_32F, SHADOW_PCF5_32F
 } from 'playcanvas';
 import { prefersReducedMotion } from './reduced-motion.js';
 import { NO_SHADOW } from './no-shadow.js';
 import { sameObstacleMap } from './obstacle-grid.js';
+import { buildObstacleGeometry } from './obstacle-mesh.js';
 import { QUALITY_PRESETS, DEFAULT_QUALITY } from './quality.js';
 
 // Engine shadow filter for each quality.js shadowType name.
@@ -40,7 +42,7 @@ export class Scene {
     this.cameraFollowFactor = 0.4;
     this._playerPositions = [];
     this.cameraTargetMid = { x: 0, y: 0, z: 0 };
-    this.obstacleEntities = [];
+    this.obstacleEntity = null; // every obstacle cube of the map, as one mesh
     // The map the current cubes were built from (null = empty arena).
     this.obstacleGrid = null;
     this.obstacleGridWidth = 0;
@@ -259,6 +261,8 @@ export class Scene {
   // the same half-integer tile-center formula as the server's
   // BuildObstaclesFromGrid() in server/internal/config/map.go:
   //   x = col - width/2 + 0.5, z = row - height/2 + 0.5
+  // All cubes are built into one mesh on one entity (obstacle-mesh.js), so
+  // the map costs one draw call per pass however many tiles it has.
   // Safe to call more than once (e.g. on reconnect): a changed map replaces
   // the previous cubes, an unchanged one is a no-op.
   createObstacles(grid, width, height) {
@@ -270,12 +274,20 @@ export class Scene {
     this.obstacleGridWidth = width;
     this.obstacleGridHeight = height;
 
-    this.obstacleEntities.forEach((e) => e.destroy());
-    this.obstacleEntities = [];
+    // Destroying the entity destroys its mesh instance, which frees the mesh
+    // (vertex and index buffer) as its last user.
+    if (this.obstacleEntity) {
+      this.obstacleEntity.destroy();
+      this.obstacleEntity = null;
+    }
 
-    if (!grid || !width || !height) return;
+    // Cubes are 1 unit high and stand on the floor plane (y = -0.5), so
+    // their centres are at y = 0. The vertices are in world space and the
+    // entity stays at the origin.
+    const geometry = buildObstacleGeometry(grid, width, height, 0, 1);
+    if (!geometry) return;
 
-    // Created once and shared by every cube, across reconnects too.
+    // Created once and shared across reconnects.
     if (!this.obstacleMaterial) {
       const obstacleMat = new StandardMaterial();
       obstacleMat.diffuse = new Color(0.35, 0.35, 0.38);
@@ -285,28 +297,19 @@ export class Scene {
       this.obstacleMaterial = obstacleMat;
     }
 
-    const cubeSize = 1;
-    const cubeHeight = 1;
-    const y = -0.5 + cubeHeight / 2;
-    const halfW = width / 2;
-    const halfH = height / 2;
+    const mesh = new Mesh(this.app.graphicsDevice);
+    mesh.setPositions(geometry.positions);
+    mesh.setNormals(geometry.normals);
+    mesh.setIndices(geometry.indices);
+    mesh.update(); // triangles, and computes the bounding box used for culling
 
-    let index = 0;
-    for (let row = 0; row < height; row++) {
-      for (let col = 0; col < width; col++) {
-        if (!grid[row * width + col]) continue;
-
-        const x = col - halfW + 0.5;
-        const z = row - halfH + 0.5;
-
-        const cube = new Entity('obstacle' + index++);
-        cube.addComponent('render', { type: 'box', material: this.obstacleMaterial });
-        cube.setLocalScale(cubeSize, cubeHeight, cubeSize);
-        cube.setPosition(x, y, z);
-        this.app.root.addChild(cube);
-        this.obstacleEntities.push(cube);
-      }
-    }
+    const entity = new Entity('obstacles');
+    // Casts and receives shadows by default, like the separate cubes did.
+    entity.addComponent('render', {
+      meshInstances: [new MeshInstance(mesh, this.obstacleMaterial, entity)]
+    });
+    this.app.root.addChild(entity);
+    this.obstacleEntity = entity;
   }
 
   applyPostProcessing() {
