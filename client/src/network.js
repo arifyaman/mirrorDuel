@@ -19,8 +19,11 @@ export class Network {
 
   // The opponent is gone (left the room, or the connection dropped). Their name
   // goes with them; the next ROOM_CREATED brings the name of whoever comes next.
+  // Their last reported ping goes too, so a replacement's readout stays blank
+  // until the server's next PONG instead of showing the previous player's number.
   forgetOpponent() {
     this.opponentName = null;
+    if (this.client) this.client.opponentPing = null;
   }
 
   onDisconnect() {

@@ -81,7 +81,11 @@ One item is implemented per iteration, and new ideas are appended as they come u
 - [x] The opponent ping readout (`opp: ...`) is not tied to the opponent state; check what it shows while the status line reads "Opponent left - waiting...".
   Checked: the server reports "no opponent" only in its next PONG, so the readout kept the departed player's ping for up to about a second. It is now blank unless an opponent is in the latest snapshot (`opponentPingVisible` in `room-status.js`, with tests).
 - [ ] Verify in a browser with a real server that `opp: ...` disappears in the same frame as the status line turns to "Opponent left - waiting...", and comes back within about a second of a new opponent joining.
-- [ ] A replacement opponent can show the previous opponent's ping until the first PONG after they join, because `networkClient.opponentPing` is only reset on disconnect; check whether `Network.forgetOpponent` should clear it too.
+- [x] A replacement opponent can show the previous opponent's ping until the first PONG after they join, because `networkClient.opponentPing` is only reset on disconnect; check whether `Network.forgetOpponent` should clear it too.
+  Done: `Network.forgetOpponent` now clears `client.opponentPing`, so the readout for a replacement stays blank until the next PONG. Tests in `network-session.test.js`.
+- [ ] A PONG already in flight when the opponent leaves can still carry their ping and set `opponentPing` again after `forgetOpponent`; check whether `handlePong` should ignore the opponent value while no opponent is in the room.
+- [ ] `Network.forgetOpponent` writes a field of `NetworkClient` directly; a small `NetworkClient.forgetOpponentPing()` would keep that field owned by one class.
+- [ ] Verify in a browser with a real server that a replacement opponent's `opp:` readout is blank for up to a second and then shows their own ping, never the previous player's.
 - [ ] `updatePingDisplay` reads `networkClient.state` while the status line reads `Game._connectionState`; check whether the two can ever disagree and whether one source would do.
 - [x] The death explosion and hurt bounce of a player who leaves mid-effect: check that `applyPlayers()` cleanup also drops the bounce entry for the removed id.
   Checked: `players.js` already deletes the `_hurtBounces` entry when it removes a player entity.

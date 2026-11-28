@@ -41,3 +41,20 @@ test('a lost connection forgets the opponent name and clears the arena', () => {
   assert.equal(net.opponentName, null);
   assert.deepEqual(game.calls, ['reset', 'entities', 'labels', 'hud']);
 });
+
+test('forgetting the opponent drops their last reported ping but keeps our own', () => {
+  const client = { ping: 20, opponentPing: 85 };
+  const net = new Network(client, fakeGame());
+  net.onJoin(1, 'Rival');
+  assert.equal(client.opponentPing, 85);
+  net.forgetOpponent();
+  assert.equal(client.opponentPing, null);
+  assert.equal(client.ping, 20);
+});
+
+test('a lost connection drops the opponent ping as well', () => {
+  const client = { ping: 20, opponentPing: 85 };
+  const net = new Network(client, fakeGame());
+  net.onDisconnect();
+  assert.equal(client.opponentPing, null);
+});
