@@ -35,6 +35,8 @@ const EXPLOSION_KICK_RANGE = 1.2;
 const EXPLOSION_KICK_INTERVAL_MIN_MS = 20;
 const EXPLOSION_KICK_INTERVAL_RANGE_MS = 100;
 const EXPLOSION_FIRST_KICK_RANGE_MS = 80; // the first kick comes a little sooner
+const EXPLOSION_SPAWN_JITTER = 0.2; // full width of the random spawn offset per axis
+const EXPLOSION_DRAG = 0.96; // velocity kept per reference frame
 
 function destroyExplosion(exp) {
   for (const p of exp.particles) p.entity.destroy();
@@ -56,7 +58,7 @@ export function updateExplosions(physics, dt) {
     }
     const t = elapsed / exp.duration;
     const decay = 1 - t;
-    const drag = Math.pow(0.96, frames);
+    const drag = Math.pow(EXPLOSION_DRAG, frames);
     for (const p of exp.particles) {
       if (elapsed > p.nextDirChange) {
         const jitter = randomRange(EXPLOSION_KICK_MIN, EXPLOSION_KICK_RANGE);
@@ -151,7 +153,7 @@ export function createExplosion(physics, x, y, z, rgb) {
     e.render.material = material;
     const scale = randomRange(EXPLOSION_SCALE_MIN, EXPLOSION_SCALE_RANGE);
     e.setLocalScale(scale, scale, scale);
-    e.setPosition(x + randomSpread(0.2), y + randomSpread(0.2), z + randomSpread(0.2));
+    e.setPosition(x + randomSpread(EXPLOSION_SPAWN_JITTER), y + randomSpread(EXPLOSION_SPAWN_JITTER), z + randomSpread(EXPLOSION_SPAWN_JITTER));
     physics.app.root.addChild(e);
     const speed = randomRange(EXPLOSION_SPEED_MIN, EXPLOSION_SPEED_RANGE);
     const dir = randomDirection();
@@ -211,6 +213,22 @@ const FIRE_IMPACT_SCALE_MIN = 0.04;
 const FIRE_IMPACT_SCALE_RANGE = 0.1;
 const FIRE_IMPACT_SPEED_MIN = 1.0;
 const FIRE_IMPACT_SPEED_RANGE = 2.2;
+
+// Spawn offsets and sideways drift, as the full width of a centred random
+// offset per axis (see randomSpread).
+const FIRE_TRAIL_SPAWN_JITTER = 0.05;
+const FIRE_TRAIL_DRIFT_SIDE = 0.15;
+const FIRE_IMPACT_SPAWN_JITTER = 0.1;
+
+// How each fire particle moves and ends. Drag is the velocity kept per
+// reference frame, gravity the downward speed gained per reference frame.
+const FIRE_TRAIL_MIN_SCALE_FRACTION = 0.3; // size left at the end of the fade
+const FIRE_SPARK_LIFT = 0.5; // extra upward speed, so embers always rise first
+const FIRE_SPARK_DRAG = 0.94;
+const FIRE_SPARK_GRAVITY = 0.12;
+const FIRE_IMPACT_PARTICLES = 9;
+const FIRE_IMPACT_DURATION_MS = 420;
+const FIRE_IMPACT_DRAG = 0.9;
 
 // A fireball drops a trail puff every 28ms of flight and each lives under half a
 // second, so finished puffs (entity + material) are parked and reused instead of
@@ -312,16 +330,16 @@ export function spawnFireTrailSegment(physics, ownerId, x, y, z) {
   seg.enabled = true;
   const scale = randomRange(FIRE_TRAIL_SCALE_MIN, FIRE_TRAIL_SCALE_RANGE);
   seg.setLocalScale(scale, scale, scale);
-  seg.setPosition(x + randomSpread(0.05), y + randomSpread(0.05), z + randomSpread(0.05));
+  seg.setPosition(x + randomSpread(FIRE_TRAIL_SPAWN_JITTER), y + randomSpread(FIRE_TRAIL_SPAWN_JITTER), z + randomSpread(FIRE_TRAIL_SPAWN_JITTER));
 
   physics._fireTrails.push({
     entity: seg,
     elapsed: 0,
     duration: randomRange(FIRE_TRAIL_DURATION_MIN_MS, FIRE_TRAIL_DURATION_RANGE_MS),
     initialScale: scale,
-    driftX: randomSpread(0.15),
+    driftX: randomSpread(FIRE_TRAIL_DRIFT_SIDE),
     driftY: randomRange(FIRE_TRAIL_DRIFT_UP_MIN, FIRE_TRAIL_DRIFT_UP_RANGE),
-    driftZ: randomSpread(0.15)
+    driftZ: randomSpread(FIRE_TRAIL_DRIFT_SIDE)
   });
 }
 
@@ -345,7 +363,7 @@ export function updateFireTrail(physics, dt) {
     mat.update();
 
     t.entity.translate(t.driftX * alpha * step, t.driftY * alpha * step, t.driftZ * alpha * step);
-    const s = t.initialScale * (0.3 + alpha * 0.7);
+    const s = t.initialScale * (FIRE_TRAIL_MIN_SCALE_FRACTION + alpha * (1 - FIRE_TRAIL_MIN_SCALE_FRACTION));
     t.entity.setLocalScale(s, s, s);
   }
 }
@@ -364,7 +382,7 @@ export function spawnFireSpark(physics, ownerId, x, y, z) {
     entity: spark,
     initialScale: scale,
     vx: dir.x * speed,
-    vy: Math.abs(dir.y * speed) + 0.5,
+    vy: Math.abs(dir.y * speed) + FIRE_SPARK_LIFT,
     vz: dir.z * speed,
     elapsed: 0,
     duration: randomRange(FIRE_SPARK_DURATION_MIN_MS, FIRE_SPARK_DURATION_RANGE_MS)
@@ -385,9 +403,9 @@ export function updateFireSparks(physics, dt) {
       continue;
     }
     const decay = 1 - elapsed / p.duration;
-    const drag = Math.pow(0.94, frames);
+    const drag = Math.pow(FIRE_SPARK_DRAG, frames);
     p.vx *= drag;
-    p.vy -= 0.12 * frames;
+    p.vy -= FIRE_SPARK_GRAVITY * frames;
     p.vz *= drag;
     p.entity.translate(p.vx * step, p.vy * step, p.vz * step);
     const s = p.initialScale * decay;
@@ -406,12 +424,11 @@ export function spawnFireImpactBurst(physics, ownerId, x, y, z, dirX = 0, dirZ =
   const carry = impactCarry(dirX, dirZ);
   const carryX = carry.x;
   const carryZ = carry.z;
-  const count = 9;
   const particles = [];
-  for (let i = 0; i < count; i++) {
+  for (let i = 0; i < FIRE_IMPACT_PARTICLES; i++) {
     const color = randomPick(pal.sparks);
     const scale = randomRange(FIRE_IMPACT_SCALE_MIN, FIRE_IMPACT_SCALE_RANGE);
-    const e = acquireFireSpark(physics, color, scale, x + randomSpread(0.1), y + randomSpread(0.1), z + randomSpread(0.1));
+    const e = acquireFireSpark(physics, color, scale, x + randomSpread(FIRE_IMPACT_SPAWN_JITTER), y + randomSpread(FIRE_IMPACT_SPAWN_JITTER), z + randomSpread(FIRE_IMPACT_SPAWN_JITTER));
     const speed = randomRange(FIRE_IMPACT_SPEED_MIN, FIRE_IMPACT_SPEED_RANGE);
     const dir = randomDirection();
     particles.push({
@@ -422,7 +439,7 @@ export function spawnFireImpactBurst(physics, ownerId, x, y, z, dirX = 0, dirZ =
       vz: dir.z * speed + carryZ
     });
   }
-  physics._fireImpacts.push({ particles, elapsed: 0, duration: 420 });
+  physics._fireImpacts.push({ particles, elapsed: 0, duration: FIRE_IMPACT_DURATION_MS });
 }
 
 export function updateFireImpacts(physics, dt) {
@@ -441,7 +458,7 @@ export function updateFireImpacts(physics, dt) {
       continue;
     }
     const decay = 1 - elapsed / imp.duration;
-    const drag = Math.pow(0.9, frames);
+    const drag = Math.pow(FIRE_IMPACT_DRAG, frames);
     for (const p of imp.particles) {
       p.vx *= drag;
       p.vy *= drag;
