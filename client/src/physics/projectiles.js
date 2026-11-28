@@ -2,6 +2,7 @@ import { Entity, ShaderMaterial, StandardMaterial, BLEND_ADDITIVE, BLEND_NORMAL,
 import { PLAYER_PALETTE } from '../palette.js';
 import { toColor } from './to-color.js';
 import { NO_SHADOW } from '../no-shadow.js';
+import { FIREBALL_CORE_VS, FIREBALL_CORE_FS } from '../fireball-shader.js';
 import { projectileTravel } from '../projectile-motion.js';
 import { syncProjectiles } from '../projectile-sync.js';
 import { spawnFireTrailSegment, spawnFireSpark, spawnFireImpactBurst, clearFireParticles } from './effects.js';
@@ -201,62 +202,11 @@ function getCoreMaterial() {
 }
 
 function createFireballShaderMaterial() {
-  const vshader = `
-    attribute vec3 aPosition;
-    attribute vec3 aNormal;
-
-    uniform mat4 matrix_model;
-    uniform mat4 matrix_viewProjection;
-    uniform mat3 matrix_normal;
-
-    varying vec3 vNormalW;
-    varying vec3 vPositionW;
-
-    void main(void) {
-      vec4 posW = matrix_model * vec4(aPosition, 1.0);
-      vPositionW = posW.xyz;
-      vNormalW = normalize(matrix_normal * aNormal);
-      gl_Position = matrix_viewProjection * posW;
-    }
-  `;
-
-  const fshader = `
-    precision highp float;
-
-    varying vec3 vNormalW;
-    varying vec3 vPositionW;
-
-    uniform vec3 view_position; // set per camera by the engine
-    uniform float uTime;
-    uniform float uSeed;
-    uniform vec3 uColorCore;
-    uniform vec3 uColorEdge;
-
-    void main(void) {
-      vec3 N = normalize(vNormalW);
-      vec3 V = normalize(view_position - vPositionW);
-      float ndv = clamp(dot(N, V), 0.0, 1.0);
-      float fresnel = pow(1.0 - ndv, 2.2);
-      float hotspot = pow(ndv, 5.0);
-
-      float flicker = 0.88 + 0.12 * sin(uTime * 26.0 + uSeed * 6.2831);
-      float pulse = 0.93 + 0.07 * sin(uTime * 7.0 + uSeed * 3.0);
-
-      vec3 col = mix(uColorEdge, uColorCore, hotspot);
-      col += uColorCore * hotspot * 0.6 * flicker;
-      col *= pulse;
-
-      float alpha = clamp(0.82 + fresnel * 0.18, 0.0, 1.0);
-
-      gl_FragColor = vec4(col, alpha);
-    }
-  `;
-
   const mat = new ShaderMaterial({
     uniqueName: 'fireballCore',
     attributes: { aPosition: SEMANTIC_POSITION, aNormal: SEMANTIC_NORMAL },
-    vertexGLSL: vshader,
-    fragmentGLSL: fshader,
+    vertexGLSL: FIREBALL_CORE_VS,
+    fragmentGLSL: FIREBALL_CORE_FS,
   });
   mat.blendType = BLEND_NORMAL;
   mat.depthWrite = true;
