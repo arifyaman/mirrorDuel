@@ -5,7 +5,7 @@ import { NO_SHADOW } from '../no-shadow.js';
 import { FIREBALL_CORE_VS, FIREBALL_CORE_FS } from '../fireball-shader.js';
 import { projectileTravel } from '../projectile-motion.js';
 import { syncProjectiles } from '../projectile-sync.js';
-import { spawnFireTrailSegment, spawnFireSpark, spawnFireImpactBurst, clearFireParticles } from './effects.js';
+import { spawnFireTrailSegment, spawnFireSpark, spawnFireImpactBurst } from './effects.js';
 
 const CORE_SCALE = 0.18; // world diameter of the fireball core
 const LIGHT_HEIGHT = 0.15; // world units the glow light sits above the core
@@ -146,7 +146,8 @@ export function cleanupProjectiles(physics) {
   for (const [id] of physics.projectileEntities) {
     destroyProjectile(physics, id);
   }
-  clearFireParticles(physics);
+  // The trail, embers and impact bursts are timed effects: clearAllEffects
+  // drops them right after this, on the same room-leave path.
 }
 
 function createFireballCore(physics, id, ownerId) {

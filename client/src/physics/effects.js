@@ -44,9 +44,21 @@ function retireParticle(pool, entity) {
   if (!pool.release(entity)) destroyParticle(entity);
 }
 
-// Frees the idle particles of a pool, if that pool was ever built.
-function drainParticlePool(physics, key) {
-  if (physics[key]) physics[key].drain(destroyParticle);
+// The `physics` field each pool lives on, named once so a typo fails as an
+// undefined key in the tests instead of silently building a second pool.
+const POOL_KEYS = Object.freeze({
+  fireTrail: '_fireTrailPool',
+  fireSpark: '_fireSparkPool',
+  dashGhost: '_dashGhostPool',
+});
+
+// Frees the idle particles of every pool that was ever built. Runs once when
+// the room is left, after the live effects are gone, so nothing is kept alive
+// for a match that may never come.
+function drainEffectPools(physics) {
+  for (const key of Object.values(POOL_KEYS)) {
+    if (physics[key]) physics[key].drain(destroyParticle);
+  }
 }
 
 // Death explosion look. The particles of one explosion share one material.
@@ -271,7 +283,7 @@ function buildFireTrail() {
 }
 
 function fireTrailPool(physics) {
-  return particlePool(physics, '_fireTrailPool', buildFireTrail, FIRE_TRAIL_POOL_MAX);
+  return particlePool(physics, POOL_KEYS.fireTrail, buildFireTrail, FIRE_TRAIL_POOL_MAX);
 }
 
 // Embers and impact-burst particles are the same kind of spark (same material
@@ -288,7 +300,7 @@ function buildFireSpark() {
 }
 
 function fireSparkPool(physics) {
-  return particlePool(physics, '_fireSparkPool', buildFireSpark, FIRE_SPARK_POOL_MAX);
+  return particlePool(physics, POOL_KEYS.fireSpark, buildFireSpark, FIRE_SPARK_POOL_MAX);
 }
 
 // Hands out a spark at full strength. A reused spark still carries its faded
@@ -484,14 +496,6 @@ function clearFireTrail(physics) {
     destroyParticle(t.entity);
   }
   physics._fireTrails.length = 0;
-  // Idle puffs go too: this runs when the room is left, so nothing is kept
-  // alive for a match that may never come.
-  drainParticlePool(physics, '_fireTrailPool');
-}
-
-// Embers and impact bursts share one pool; draining it twice is harmless.
-function drainFireSparkPool(physics) {
-  drainParticlePool(physics, '_fireSparkPool');
 }
 
 function clearFireSparks(physics) {
@@ -499,7 +503,6 @@ function clearFireSparks(physics) {
     destroyParticle(p.entity);
   }
   physics._fireSparks.length = 0;
-  drainFireSparkPool(physics);
 }
 
 function clearFireImpacts(physics) {
@@ -509,13 +512,6 @@ function clearFireImpacts(physics) {
     }
   }
   physics._fireImpacts.length = 0;
-  drainFireSparkPool(physics);
-}
-
-export function clearFireParticles(physics) {
-  clearFireTrail(physics);
-  clearFireSparks(physics);
-  clearFireImpacts(physics);
 }
 
 function clearExplosions(physics) {
@@ -528,9 +524,6 @@ function clearDashTrails(physics) {
     destroyParticle(t.entity);
   }
   physics._dashTrails.length = 0;
-  // Idle ghosts go too: this runs when the room is left, so nothing is kept
-  // alive for a match that may never come.
-  drainParticlePool(physics, '_dashGhostPool');
 }
 
 // The crescent mesh and material are shared and cached, so only the entities go.
@@ -591,7 +584,7 @@ function buildDashGhost() {
 }
 
 function dashGhostPool(physics) {
-  return particlePool(physics, '_dashGhostPool', buildDashGhost, DASH_GHOST_POOL_MAX);
+  return particlePool(physics, POOL_KEYS.dashGhost, buildDashGhost, DASH_GHOST_POOL_MAX);
 }
 
 export function createDashGhost(physics, playerId, x, y, z, angle) {
@@ -702,4 +695,5 @@ export function updateEffects(physics, dt) {
 // previous room lingers over an empty arena.
 export function clearAllEffects(physics) {
   clearEffectTable(EFFECTS, physics);
+  drainEffectPools(physics);
 }
