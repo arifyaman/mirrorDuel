@@ -58,7 +58,9 @@ const BANNER_GLOW_INNER = '0.28em';
 const BANNER_GLOW_OUTER = '0.56em';
 // Hit flash: a red full-screen tint that appears at once and fades out.
 const HIT_FLASH_COLOR = 'rgba(255,0,0,0.35)';
-const HIT_FLASH_FADE = 'opacity 0.25s ease-out';
+const HIT_FLASH_FADE_MS = 250;
+const HIT_FLASH_FADE = 'opacity ' + HIT_FLASH_FADE_MS / 1000 + 's ease-out';
+const HIT_FLASH_FADE_TIMING = { duration: HIT_FLASH_FADE_MS, easing: 'ease-out' };
 const ICON_DIM_TRANSITION = 'opacity 0.12s ease-out';
 // Low-health vignette: red edge glow on the local player's screen once their health
 // drops into the red health-bar band. It deepens as health falls and breathes slowly.
@@ -108,6 +110,7 @@ export class UI {
     this.container = null;
     // Full-screen overlays, built by the two _create calls below.
     this.flashOverlay = null;
+    this._hitFlash = null; // the running fade of the flash overlay, if any
     this.lowHealthVignette = null;
     this._lowHealthGlow = null;
     this._lowHealthPulse = null;
@@ -597,12 +600,24 @@ export class UI {
   }
 
   // `strength` (0..1) is the starting opacity of the tint, see hit-flash.js.
+  // The fade is a Web Animation from `strength` to the overlay's resting
+  // opacity of 0: the same curve as a CSS transition, but restarting it needs
+  // no style write and no forced layout in the middle of a snapshot (a
+  // transition only restarts after the start state is committed by a layout
+  // read, on the very frame the health bar, HUD and labels were just written).
   showHitIndicator(strength = 1) {
-    this.flashOverlay.style.transition = 'none';
-    this.flashOverlay.style.opacity = String(strength);
-    void this.flashOverlay.offsetHeight;
-    this.flashOverlay.style.transition = HIT_FLASH_FADE;
-    this.flashOverlay.style.opacity = '0';
+    const overlay = this.flashOverlay;
+    if (typeof overlay.animate === 'function') {
+      // A hit during the fade of the last one starts over from its own strength.
+      if (this._hitFlash) this._hitFlash.cancel();
+      this._hitFlash = overlay.animate([{ opacity: strength }, { opacity: 0 }], HIT_FLASH_FADE_TIMING);
+      return;
+    }
+    overlay.style.transition = 'none';
+    overlay.style.opacity = String(strength);
+    void overlay.offsetHeight;
+    overlay.style.transition = HIT_FLASH_FADE;
+    overlay.style.opacity = '0';
   }
 
   // One reusable end-of-round banner: created on first use, then only restyled.
@@ -678,6 +693,8 @@ export class UI {
     if (this.container && this.container.parentNode) {
       this.container.parentNode.removeChild(this.container);
     }
+    if (this._hitFlash) this._hitFlash.cancel();
+    this._hitFlash = null;
     if (this.flashOverlay && this.flashOverlay.parentNode) {
       this.flashOverlay.parentNode.removeChild(this.flashOverlay);
     }

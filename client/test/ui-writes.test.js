@@ -165,3 +165,56 @@ test('a cooling skill costs one ring write per snapshot, plus the label when its
   for (let i = 1; i <= 30; i++) snapshot(ui, players, [0, 6.9 - i / 60, 0]);
   assert.equal(writes.dom, 30);
 });
+
+// The hit flash (item h4): a fade that restarts without touching the style
+// or asking the browser for a layout.
+function countFlashReads(ui) {
+  const reads = { layout: 0 };
+  Object.defineProperty(ui.flashOverlay, 'offsetHeight', { get() { reads.layout++; return 0; } });
+  return reads;
+}
+
+test('a hit flash is one animation: no style write and no layout read', async () => {
+  const { ui, writes } = await headlessUi();
+  const started = [];
+  let cancelled = 0;
+  ui.flashOverlay.animate = (keyframes, timing) => {
+    started.push({ keyframes, timing });
+    return { cancel() { cancelled++; } };
+  };
+  const reads = countFlashReads(ui);
+  writes.dom = 0;
+
+  ui.showHitIndicator(0.6);
+  assert.equal(writes.dom, 0);
+  assert.equal(reads.layout, 0);
+  assert.equal(cancelled, 0);
+  // The same fade the transition gave: from the hit's strength to 0 in 0.25s, ease-out.
+  assert.deepEqual(started, [{
+    keyframes: [{ opacity: 0.6 }, { opacity: 0 }],
+    timing: { duration: 250, easing: 'ease-out' },
+  }]);
+
+  // A second hit during the fade replaces it and starts from its own strength.
+  ui.showHitIndicator(1);
+  assert.equal(cancelled, 1);
+  assert.equal(started.length, 2);
+  assert.deepEqual(started[1].keyframes, [{ opacity: 1 }, { opacity: 0 }]);
+  assert.equal(writes.dom, 0);
+  assert.equal(reads.layout, 0);
+
+  // Leaving the room does not leave a fade running on a removed element.
+  ui.destroy();
+  assert.equal(cancelled, 2);
+});
+
+test('without Web Animations the hit flash falls back to the transition it was', async () => {
+  const { ui, writes } = await headlessUi();
+  const reads = countFlashReads(ui);
+  writes.dom = 0;
+  ui.showHitIndicator(0.6);
+  assert.equal(writes.dom, 4);
+  assert.equal(reads.layout, 1);
+  assert.equal(ui.flashOverlay.style.transition, 'opacity 0.25s ease-out');
+  assert.equal(ui.flashOverlay.style.opacity, '0');
+});
