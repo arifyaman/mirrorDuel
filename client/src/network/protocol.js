@@ -83,14 +83,11 @@ export function encodePlayerInput(tick, moveX, moveZ, mouseX, mouseY, flags) {
   return buf;
 }
 
-// True when every given float is a real number. A sum is NaN or infinite as
-// soon as one term is, and float32 values cannot overflow a double when added,
-// so one check covers a whole record.
-function allFinite(...values) {
-  let sum = 0;
-  for (let i = 0; i < values.length; i++) sum += values[i];
-  return Number.isFinite(sum);
-}
+// The finite checks below add the floats of a record and test the sum once.
+// A sum is NaN or infinite as soon as one term is, and float32 values cannot
+// overflow a double when added, so one check covers a whole record. The sums
+// are written out in place: a helper with rest parameters would build an
+// array per record, on every snapshot.
 
 // Returns null for a payload that is cut short inside the player or projectile
 // section, so a malformed snapshot is dropped instead of throwing a RangeError
@@ -119,7 +116,7 @@ export function decodeStateSnapshot(data) {
     const dashCooldown = dv.getFloat32(off, true); off += 4;
     const shieldCooldown = dv.getFloat32(off, true); off += 4;
     const slashCooldown = dv.getFloat32(off, true); off += 4;
-    if (!allFinite(x, y, z, angle, cooldown, health, dashCooldown, shieldCooldown, slashCooldown)) return null;
+    if (!Number.isFinite(x + y + z + angle + cooldown + health + dashCooldown + shieldCooldown + slashCooldown)) return null;
     players.push({ id, x, y, z, angle, cooldown, health, dashCooldown, shieldCooldown, slashCooldown });
   }
 
@@ -137,7 +134,7 @@ export function decodeStateSnapshot(data) {
     const speed = dv.getFloat32(off, true); off += 4;
     const maxReach = dv.getFloat32(off, true); off += 4;
     const ownerId = dv.getUint8(off); off += 1;
-    if (!allFinite(startX, y, startZ, dirX, dirZ, speed, maxReach)) return null;
+    if (!Number.isFinite(startX + y + startZ + dirX + dirZ + speed + maxReach)) return null;
     projectiles.push({ id, spawnTick, startX, y, startZ, dirX, dirZ, speed, maxReach, ownerId });
   }
 
@@ -156,7 +153,7 @@ export function decodeStateSnapshot(data) {
       if (eventType !== EVENT_SLASH && eventType !== EVENT_PERFECT_BLOCK && eventType !== EVENT_SHIELD_BLOCK) break;
       const { playerId, x, z, angle, bytesRead } = decodePositionalEvent(dv, off);
       off += bytesRead;
-      if (!allFinite(x, z, angle)) continue;
+      if (!Number.isFinite(x + z + angle)) continue;
       events.push({ type: eventType, playerId, x, z, angle });
     }
   }

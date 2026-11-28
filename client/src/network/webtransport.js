@@ -1,5 +1,6 @@
 import { encodeJoinRoom, encodePlayerInput, encodePing, decodePong, MSG_JOIN_ROOM, MSG_PLAYER_INPUT, MSG_PING, MSG_STATE_SNAPSHOT, MSG_ROOM_CREATED, MSG_PONG, MSG_DISCONNECT, decodeStateSnapshot, decodeRoomCreated } from './protocol.js';
 import { createDropWarner } from './drop-warning.js';
+import { FRAME_HEADER_BYTES, joinPending, frameSizeAt, restAfter } from './frame-reader.js';
 
 export const RECONNECT_DELAY_MS = 2000;
 
@@ -17,7 +18,10 @@ export class NetworkClient {
     this.disconnectHandler = null;
     this.statusHandler = null;
     this.reconnectTimer = null;
-    this.inputQueue = [];
+    // Only the newest input of a send interval is sent, so one reused record
+    // holds it instead of a queue of per-frame objects.
+    this._latestInput = { moveX: 0, moveZ: 0, mouseX: 0, mouseY: 0, flags: 0 };
+    this._hasInput = false;
     this.sendTimer = 0;
     this.ping = null;
     this.pingTimer = 0;
@@ -87,7 +91,7 @@ export class NetworkClient {
     this.setStatus('connecting');
     // A frame cut short by the previous connection must not prefix the new stream.
     this._readBuf = new Uint8Array();
-    this.inputQueue = [];
+    this._hasInput = false;
 
     const host = this.serverUrl.includes(':') ? this.serverUrl : `${this.serverUrl}:4433`;
 
@@ -154,26 +158,15 @@ export class NetworkClient {
         const { value, done } = await reader.read();
         if (done) break;
 
-        // Append incoming data to read buffer
-        this._readBuf = concatUint8(this._readBuf, value);
-
-        // Parse complete messages
-        while (true) {
-          // Need at least 5 bytes for length(4) + type(1)
-          if (this._readBuf.length < 5) break;
-          const msgLen = (this._readBuf[0] << 24) |
-                         (this._readBuf[1] << 16) |
-                         (this._readBuf[2] << 8) |
-                          this._readBuf[3];
-          // Need full message including length prefix
-          if (this._readBuf.length < 4 + msgLen) break;
-
-          const msgType = this._readBuf[4];
-          const payload = this._readBuf.slice(5, 4 + msgLen);
-
-          // Advance buffer past this message
-          this._readBuf = this._readBuf.slice(4 + msgLen);
-
+        // Frames are read in place (see frame-reader.js): a payload is a view
+        // into `buf`, valid only while its handler runs. The decoders read
+        // everything they need out of it before they return.
+        const buf = joinPending(this._readBuf, value);
+        let off = 0;
+        for (let size = frameSizeAt(buf, off); size > 0; size = frameSizeAt(buf, off)) {
+          const msgType = buf[off + 4];
+          const payload = buf.subarray(off + FRAME_HEADER_BYTES, off + size);
+          off += size;
           switch (msgType) {
             case MSG_STATE_SNAPSHOT:
               this.handleSnapshot(payload);
@@ -188,7 +181,13 @@ export class NetworkClient {
               this.connectionLost(reader, 'Server disconnected');
               return;
           }
+          // A handler that dropped this connection ends the loop: the rest of
+          // the chunk belongs to a stream nobody listens to any more, and a
+          // newer connection may already own the read buffer.
+          if (reader !== this.reader) return;
         }
+        // Nothing consumed: keep the bytes as they are (the chunk is ours).
+        this._readBuf = off === 0 ? buf : restAfter(buf, off);
       }
     } catch (err) {
       console.error('[WT] Read error:', err);
@@ -284,7 +283,13 @@ export class NetworkClient {
   update(dt, moveX, moveZ, mouseX, mouseY, flags) {
     if (this.state !== 'connected' || !this.writer) return;
     this.tick++;
-    this.inputQueue.push({ moveX, moveZ, mouseX, mouseY, flags });
+    const latest = this._latestInput;
+    latest.moveX = moveX;
+    latest.moveZ = moveZ;
+    latest.mouseX = mouseX;
+    latest.mouseY = mouseY;
+    latest.flags = flags;
+    this._hasInput = true;
     this.sendTimer += dt;
     if (this.sendTimer >= 0.016) {
       this.sendTimer = 0;
@@ -299,9 +304,9 @@ export class NetworkClient {
 
   async flushInputs() {
     if (!this.writer || this.state !== 'connected') return;
-    if (this.inputQueue.length === 0) return;
-    const latest = this.inputQueue[this.inputQueue.length - 1];
-    this.inputQueue = [];
+    if (!this._hasInput) return;
+    const latest = this._latestInput;
+    this._hasInput = false;
     const data = encodePlayerInput(this.tick, latest.moveX, latest.moveZ, latest.mouseX, latest.mouseY, latest.flags);
     // Captured before the await: a write that fails late must not tear down a newer connection.
     const reader = this.reader;
@@ -312,11 +317,4 @@ export class NetworkClient {
       this.connectionLost(reader, 'Connection error');
     }
   }
-}
-
-function concatUint8(a, b) {
-  const c = new Uint8Array(a.length + b.length);
-  c.set(a);
-  c.set(b, a.length);
-  return c;
 }
