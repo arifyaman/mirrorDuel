@@ -32,12 +32,15 @@ function destroyExplosion(exp) {
 }
 
 export function updateExplosions(physics, dt) {
-  const now = performance.now();
   const frames = frameStep(dt);
   const step = REFERENCE_STEP * frames;
+  // Age advances with the same clamped frame time as the motion, so a hitch or a
+  // background tab cannot fade the particles out before they have travelled.
+  const elapsedStep = (frames / REFERENCE_FPS) * 1000;
   for (let i = physics._explosions.length - 1; i >= 0; i--) {
     const exp = physics._explosions[i];
-    const elapsed = now - exp.startTime;
+    exp.elapsed += elapsedStep;
+    const elapsed = exp.elapsed;
     if (elapsed >= exp.duration) {
       destroyExplosion(exp);
       swapRemove(physics._explosions, i);
@@ -162,7 +165,7 @@ export function createExplosion(physics, x, y, z, rgb) {
       nextDirChange: 20 + Math.random() * 80,
     });
   }
-  physics._explosions.push({ particles, material, startTime: performance.now(), duration: EXPLOSION_DURATION_MS });
+  physics._explosions.push({ particles, material, elapsed: 0, duration: EXPLOSION_DURATION_MS });
 }
 
 // ---- Fireball trail / sparks / impact ----
