@@ -8,6 +8,7 @@ One item is implemented per iteration, and new ideas are appended as they come u
 
 - [x] Scene: share one material across the 34 minor grid lines, the 4 boundary walls and all obstacle cubes instead of cloning one per entity (fewer materials and shader variants, and no more leaked obstacle materials on every reconnect).
 - [x] Server: first test suite, covering `config/map.go` (PNG luminance/alpha thresholding, load errors, shipped default map keeps spawns clear, tile-center formula, LSB-first bitmask packing, `Default()` empty arena).
+- [x] `ui.js` health bars: fill colour is only written (and `material.update()` only called) when the green/yellow/red band changes instead of every snapshot, band thresholds and colours are named constants, and the per-bar materials are now destroyed with the bar instead of leaking.
 
 ## Shaders / VFX
 
@@ -20,7 +21,6 @@ One item is implemented per iteration, and new ideas are appended as they come u
 
 ## Performance / Smoothness
 
-- [ ] `ui.js` health bars: stop allocating `new Color` and calling `material.update()` every snapshot, only update when the colour band changes.
 - [ ] `game.js` `update()`: stop allocating two `{x,y,z}` camera-position objects per frame.
 - [ ] `game.js` `onSnap()`: stop allocating the `players.map(...)` positions array and the `names` object per snapshot.
 - [ ] `game.js` `onSnap()`: reuse the `_prevCooldowns` objects instead of allocating one per player per snapshot.
@@ -28,6 +28,9 @@ One item is implemented per iteration, and new ideas are appended as they come u
 - [ ] Audit `effects.js` for per-spawn material/mesh creation that is never destroyed (explosions, dash trails, slashes, sparks).
 - [ ] Cap the number of simultaneously active dynamic point lights (players + projectiles).
 - [ ] `onSlashEvent`: reuse a scratch `Vec3` instead of allocating one per slash.
+- [ ] `ui.js` `_updateHealthBars` / name labels: stop allocating an `activeIds` `Set` per snapshot (mark-and-sweep with a generation counter instead).
+- [ ] `ui.js`: slash bar and other HUD world entities likely leak their materials on `destroy()` the same way health bars did; audit and free them.
+- [ ] Health bars: share one background material across both players' bars.
 
 ## Feel / Juice
 
@@ -36,6 +39,8 @@ One item is implemented per iteration, and new ideas are appended as they come u
 - [ ] Soft audio tick when a skill comes off cooldown.
 - [ ] Low-health vignette pulse on the local player.
 - [ ] Floating damage numbers on hit.
+- [ ] Health bar: brief white "damage chunk" trail that shrinks toward the new value after a hit.
+- [ ] Health bars: billboard toward the camera so they keep a constant apparent thickness when zoomed out.
 - [ ] Check HUD and modals for readability at narrow widths (under 480px).
 
 ## Code Quality

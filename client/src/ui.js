@@ -1,5 +1,14 @@
 import { Color, Entity, StandardMaterial, Vec3, BLEND_NORMAL } from 'playcanvas';
 
+// Health bar fill colour bands: green above 60%, yellow above 30%, red below.
+const HEALTH_BAND_HIGH = 0.6;
+const HEALTH_BAND_MID = 0.3;
+const HEALTH_BAND_COLORS = [
+  { diffuse: new Color(0.0, 0.85, 0.1), emissive: new Color(0.0, 0.8, 0.1) },
+  { diffuse: new Color(0.85, 0.7, 0.0), emissive: new Color(0.8, 0.6, 0.0) },
+  { diffuse: new Color(0.9, 0.1, 0.0), emissive: new Color(0.9, 0.0, 0.0) }
+];
+
 const PLAYER_NAME_COLORS = { 1: '#ff4444', 2: '#4488ff' };
 const SKILL_NAMES = ['Fire', 'Dash', 'Shield'];
 const SKILL_COLORS = ['#ff4444', '#ffaa00', '#4488ff'];
@@ -100,25 +109,21 @@ export class UI {
       bar.fill.setLocalScale(fullWidth * ratio, 0.08, 0.08);
       bar.bg.setPosition(p.x, p.y + 1.4, p.z);
       bar.fill.setPosition(p.x + (ratio - 1) * fullWidth * 0.5, p.y + 1.4, p.z);
-      const fillMat = bar.fill.render.material;
-      if (ratio > 0.6) {
-        fillMat.diffuse = new Color(0.0, 0.85, 0.1);
-        fillMat.emissive = new Color(0.0, 0.8, 0.1);
-      } else if (ratio > 0.3) {
-        fillMat.diffuse = new Color(0.85, 0.7, 0.0);
-        fillMat.emissive = new Color(0.8, 0.6, 0.0);
-      } else {
-        fillMat.diffuse = new Color(0.9, 0.1, 0.0);
-        fillMat.emissive = new Color(0.9, 0.0, 0.0);
+      // Only touch the material when the colour band actually changes;
+      // material.update() per snapshot is wasted work at 60Hz.
+      const band = ratio > HEALTH_BAND_HIGH ? 0 : ratio > HEALTH_BAND_MID ? 1 : 2;
+      if (band !== bar.band) {
+        bar.band = band;
+        const colors = HEALTH_BAND_COLORS[band];
+        const fillMat = bar.fill.render.material;
+        fillMat.diffuse.copy(colors.diffuse);
+        fillMat.emissive.copy(colors.emissive);
+        fillMat.update();
       }
-      fillMat.update();
     }
     for (const [id, bar] of this.healthBarEntities) {
       if (!activeIds.has(id)) {
-        if (bar.bg.parent) bar.bg.parent.removeChild(bar.bg);
-        bar.bg.destroy();
-        if (bar.fill.parent) bar.fill.parent.removeChild(bar.fill);
-        bar.fill.destroy();
+        this._destroyHealthBar(bar);
         this.healthBarEntities.delete(id);
       }
     }
@@ -149,7 +154,16 @@ export class UI {
     fill.setLocalScale(1.6, 0.08, 0.08);
     this.app.root.addChild(fill);
 
-    return { bg, fill };
+    return { bg, fill, band: -1 };
+  }
+
+  _destroyHealthBar(bar) {
+    for (const entity of [bar.bg, bar.fill]) {
+      // Entity.destroy() does not free the per-bar material, so do it here.
+      const mat = entity.render.material;
+      entity.destroy();
+      mat.destroy();
+    }
   }
 
   _createSlashCooldownBar(id) {
@@ -470,10 +484,7 @@ export class UI {
 
   destroy() {
     for (const [, bar] of this.healthBarEntities) {
-      if (bar.bg.parent) bar.bg.parent.removeChild(bar.bg);
-      bar.bg.destroy();
-      if (bar.fill.parent) bar.fill.parent.removeChild(bar.fill);
-      bar.fill.destroy();
+      this._destroyHealthBar(bar);
     }
     this.healthBarEntities.clear();
     for (const [, el] of this.nameLabelEls) {
