@@ -16,6 +16,7 @@ One item is implemented per iteration, and new ideas are appended as they come u
 - [x] Camera shake on hits: a short (0.24s) quadratically decaying wobble, full strength when the local player is hit, 40% when the opponent is hit, double on a death; skipped under `prefers-reduced-motion`. The offset is added only for the rendered frame and removed at `frameend`, so the follow lerp and the mouse aim raycast never see it.
 - [x] Shield and fireball shaders: dropped the custom `uCameraPos` uniform in favour of the engine's built-in per-camera `view_position`, removing one uniform, the camera-position plumbing through `game.js`/`physics/index.js`, and a fresh array per shield and per projectile every frame; `uPlayerPos` now reuses one array per shield, the per-snapshot `playerPos` object is mutated in place, and a destroyed shield frees its material.
 - [x] Shield shader: the four never-changing uniforms (`uHexScale`, `uLineWidth`, `uFresnelPower`, `uPulseSpeed`) are GLSL constants, the dead hit-ripple branch (`uHitTime` was never driven, so it always evaluated to zero) is gone, the per-fragment `cos()` of the cone angle moved to the CPU (`uConeCos`), two redundant `normalize()` calls were dropped, and both players' shields share one `uniqueName` so the program is compiled once instead of twice. Shader sources are module constants instead of being rebuilt per shield.
+- [x] Server: `room/game_session_test.go` covers the duel rules through `TickStep()` (same-skill-only mirror halving, fire/dash/shield heal with no overheal and no heal on slash, projectile damage + knockback split and max-reach expiry, shield front cone vs behind, one perfect-block free shot per activation, dash evasion, dash distance and floor clamp, no skills mid-dash, shield active duration, slash range/cone/shield/dodge table, obstacle blocking for projectiles and movement, strafe speed, dead players ignoring input, `Reset()`); room package statement coverage is 66.7%, the rest being `room_manager.go`.
 
 ## Shaders / VFX
 
@@ -68,7 +69,6 @@ One item is implemented per iteration, and new ideas are appended as they come u
 
 - [ ] Replace magic event type numbers (1, 2, 3) and input flags (0x01..0x08) in `game.js` with named constants from `protocol.js`.
 - [ ] `game.js` passes hard-coded `[3, 7, 7]` cooldown maxima and an unused-looking `COOLDOWN_MAX`; consolidate into one constants table.
-- [ ] Add server tests for room logic (mirror cooldown, knockback clamp, obstacle resolution).
 - [ ] Add a client-side unit test (vitest) that unpacks an obstacle bitmask the same way `scene.js` does, to pin the client/server bit order.
 - [ ] Add a server test asserting the `Default()` balance numbers match AGENTS.md, so accidental balance edits fail CI.
 - [ ] Extract the snapshot diffing in `game.js` `onSnap()` (skill-activation and hit detection) into a small pure module so it can be unit tested without PlayCanvas.
@@ -77,6 +77,13 @@ One item is implemented per iteration, and new ideas are appended as they come u
 - [ ] Add a test for the length-prefixed frame parsing in `network/session.go` (coalesced and partial reads), extracting the parser from the stream read loop if needed.
 - [ ] Add a client-side vitest that decodes a snapshot fixture produced with the server's byte layout, so the two codecs are pinned against each other.
 - [ ] AGENTS.md mentions `src/physics.js` but the code lives in `src/physics/`; also `EVENT_SHIELD_BLOCK` (type 3) and opponent ping are undocumented.
+- [ ] Add `room_manager.go` tests with a fake `SessionIface` (slot reuse for ids 1/2, room kept open after one player leaves, empty room deleted, PING echoed as PONG, snapshot broadcast carrying embedded events).
+- [ ] Cooldowns only decay on ticks where the player sent an input (`ProcessInputs` returns early on an empty buffer); a stalled or backgrounded client keeps its cooldowns and shield frozen. Decide with the user whether this is intended before touching it, since it is mechanics.
+- [ ] AGENTS.md lists projectile `MaxReach` 8 and `PerfectBlockWindow` 0.3, but `config.Default()` has 13 and 0.35; the docs need correcting (config defaults must not change).
+- [ ] `TickStep()` hard-codes `0.01667` in four places and `processAngleAndAim` again; name one `tickDt` constant (same value, no behaviour change).
+- [ ] `TickStep()` duplicates the projectile construction for the perfect-block free shot instead of reusing `spawnProjectile()`; fold them together (needs the alive-list append to stay inside the collision loop).
+- [ ] `TickStep()` allocates two maps and a projectile slice every tick per room; reuse session-owned scratch buffers.
+- [ ] Server logs a line per hit/block/dodge from inside the room lock; move behind a debug flag or out of the locked section.
 
 ## New Cosmetic Features
 
