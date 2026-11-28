@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { frameStep, ageStepMs, MAX_EFFECT_DT, REFERENCE_FPS } from '../src/effect-clock.js';
+import { frameStep, ageStepMs, shrinkTo, MAX_EFFECT_DT, REFERENCE_FPS } from '../src/effect-clock.js';
 
 const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} != ${b}`);
 
@@ -33,4 +33,15 @@ test('clampEffectDt passes normal frames through and caps long ones', async () =
   const { clampEffectDt, MAX_EFFECT_DT } = await import('../src/effect-clock.js');
   assert.equal(clampEffectDt(1 / 60), 1 / 60);
   assert.equal(clampEffectDt(2), MAX_EFFECT_DT);
+});
+
+test('shrinkTo is full size at spawn and the minimum fraction at the end', () => {
+  near(shrinkTo(0.3, 1), 1);
+  near(shrinkTo(0.3, 0), 0.3);
+  near(shrinkTo(0.3, 0.5), 0.65);
+});
+
+test('shrinkTo with no minimum is the plain fade and with a minimum of 1 never shrinks', () => {
+  near(shrinkTo(0, 0.25), 0.25);
+  near(shrinkTo(1, 0.25), 1);
 });

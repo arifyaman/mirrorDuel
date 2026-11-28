@@ -4,7 +4,7 @@ import { createPool } from '../pool.js';
 import { PLAYER_PALETTE, playerPalette } from '../palette.js';
 import { toColor } from './to-color.js';
 import { gradientRgb } from '../color.js';
-import { REFERENCE_STEP, clampEffectDt, frameStep, ageStepMs } from '../effect-clock.js';
+import { REFERENCE_STEP, clampEffectDt, frameStep, ageStepMs, shrinkTo } from '../effect-clock.js';
 import { stepHurtBounce } from '../hurt-bounce.js';
 import { slashExpired, slashSweep, slashAlpha } from '../slash-timing.js';
 import { SLASH_HEIGHT, SLASH_SCALE_X, SLASH_SCALE_Z, slashSpawnX, slashSpawnZ, buildCrescentGeometry } from '../slash-placement.js';
@@ -47,6 +47,7 @@ export function updateExplosions(physics, dt) {
   const frames = frameStep(dt);
   const step = REFERENCE_STEP * frames;
   const elapsedStep = ageStepMs(frames);
+  const drag = Math.pow(EXPLOSION_DRAG, frames);
   for (let i = physics._explosions.length - 1; i >= 0; i--) {
     const exp = physics._explosions[i];
     exp.elapsed += elapsedStep;
@@ -58,7 +59,6 @@ export function updateExplosions(physics, dt) {
     }
     const t = elapsed / exp.duration;
     const decay = 1 - t;
-    const drag = Math.pow(EXPLOSION_DRAG, frames);
     for (const p of exp.particles) {
       if (elapsed > p.nextDirChange) {
         const jitter = randomRange(EXPLOSION_KICK_MIN, EXPLOSION_KICK_RANGE);
@@ -101,7 +101,7 @@ export function updateDashTrails(physics, dt) {
     mat.update();
 
     t.entity.translate(t.driftX * alpha * step, t.driftY * alpha * step, t.driftZ * alpha * step);
-    const s = DASH_GHOST_SCALE * (DASH_GHOST_MIN_SCALE_FRACTION + alpha * (1 - DASH_GHOST_MIN_SCALE_FRACTION));
+    const s = DASH_GHOST_SCALE * shrinkTo(DASH_GHOST_MIN_SCALE_FRACTION, alpha);
     t.entity.setLocalScale(s, s, s);
   }
 }
@@ -363,7 +363,7 @@ export function updateFireTrail(physics, dt) {
     mat.update();
 
     t.entity.translate(t.driftX * alpha * step, t.driftY * alpha * step, t.driftZ * alpha * step);
-    const s = t.initialScale * (FIRE_TRAIL_MIN_SCALE_FRACTION + alpha * (1 - FIRE_TRAIL_MIN_SCALE_FRACTION));
+    const s = t.initialScale * shrinkTo(FIRE_TRAIL_MIN_SCALE_FRACTION, alpha);
     t.entity.setLocalScale(s, s, s);
   }
 }
@@ -393,6 +393,7 @@ export function updateFireSparks(physics, dt) {
   const frames = frameStep(dt);
   const ageStep = ageStepMs(frames);
   const step = REFERENCE_STEP * frames;
+  const drag = Math.pow(FIRE_SPARK_DRAG, frames);
   for (let i = physics._fireSparks.length - 1; i >= 0; i--) {
     const p = physics._fireSparks[i];
     p.elapsed += ageStep;
@@ -403,7 +404,6 @@ export function updateFireSparks(physics, dt) {
       continue;
     }
     const decay = 1 - elapsed / p.duration;
-    const drag = Math.pow(FIRE_SPARK_DRAG, frames);
     p.vx *= drag;
     p.vy -= FIRE_SPARK_GRAVITY * frames;
     p.vz *= drag;

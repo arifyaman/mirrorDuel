@@ -22,3 +22,10 @@ export function frameStep(dt) {
 export function ageStepMs(frames) {
   return (frames / REFERENCE_FPS) * 1000;
 }
+
+// Scale factor for a particle that shrinks as it fades but never vanishes:
+// 1 while `alpha` (remaining life) is 1, `minFraction` when it reaches 0,
+// linear in between. Used by the fire trail puffs and the dash ghosts.
+export function shrinkTo(minFraction, alpha) {
+  return minFraction + alpha * (1 - minFraction);
+}
