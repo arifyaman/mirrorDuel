@@ -21,6 +21,10 @@ export const INPUT_FLAG_SLASH = 0x08;
 export const INPUT_SIZE = 13;
 
 // STATE_SNAPSHOT record sizes in bytes (must match the server encoder).
+// Player slots of a 1v1 room, as assigned by the server.
+const MIN_PLAYER_ID = 1;
+const MAX_PLAYER_ID = 2;
+
 const SNAPSHOT_PLAYER_BYTES = 37;      // id u8 + 9 f32
 const SNAPSHOT_PROJECTILE_BYTES = 32;  // id u8 + spawnTick u16 + 7 f32 + ownerId u8
 const POSITIONAL_EVENT_BYTES = 13;     // playerId u8 + 3 f32
@@ -165,6 +169,10 @@ export function decodeRoomCreated(data) {
   const dv = new DataView(data.buffer, data.byteOffset, data.byteLength);
   const roomId = dv.getUint16(0, true);
   const myPlayerId = dv.getUint8(2);
+  // A 1v1 room only has slots 1 and 2. Any other id means the frame is
+  // malformed: with it the client would not find its own player in the
+  // snapshots (no camera follow, no HUD, neutral colours), so reject it here.
+  if (myPlayerId < MIN_PLAYER_ID || myPlayerId > MAX_PLAYER_ID) return null;
   const nameLen = dv.getUint8(3);
   let off = 4;
   // A name cut short means the frame is malformed: reject it rather than show

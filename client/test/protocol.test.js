@@ -292,3 +292,11 @@ test('decodeRoomCreated rejects a frame whose opponent name is cut short', () =>
   // be misread as a name.
   assert.equal(decodeRoomCreated(new Uint8Array([7, 0, 2, 255, 65, 66])), null);
 });
+
+test('decodeRoomCreated rejects a player id outside the two room slots', () => {
+  assert.equal(decodeRoomCreated(new Uint8Array([7, 0, 1, 0])).myPlayerId, 1);
+  assert.equal(decodeRoomCreated(new Uint8Array([7, 0, 2, 0])).myPlayerId, 2);
+  for (const id of [0, 3, 255]) {
+    assert.equal(decodeRoomCreated(new Uint8Array([7, 0, id, 0])), null, `id ${id}`);
+  }
+});
