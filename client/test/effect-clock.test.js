@@ -1,0 +1,30 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { frameStep, ageStepMs, MAX_EFFECT_DT, REFERENCE_FPS } from '../src/effect-clock.js';
+
+const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} != ${b}`);
+
+test('one 60Hz frame is one reference frame', () => {
+  near(frameStep(1 / 60), 1);
+  near(frameStep(1 / 120), 0.5);
+});
+
+test('a hitch is clamped to the maximum effect step', () => {
+  near(frameStep(2), MAX_EFFECT_DT * REFERENCE_FPS);
+  near(frameStep(MAX_EFFECT_DT), MAX_EFFECT_DT * REFERENCE_FPS);
+});
+
+test('age advances by the real frame time for normal frames', () => {
+  near(ageStepMs(frameStep(1 / 60)), 1000 / 60);
+  near(ageStepMs(frameStep(1 / 144)), 1000 / 144);
+});
+
+test('a long hitch ages an effect by at most the clamped step', () => {
+  near(ageStepMs(frameStep(5)), MAX_EFFECT_DT * 1000);
+});
+
+test('many small frames age an effect by their total time', () => {
+  let age = 0;
+  for (let i = 0; i < 120; i++) age += ageStepMs(frameStep(1 / 120));
+  near(age, 1000);
+});

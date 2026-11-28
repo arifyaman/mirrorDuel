@@ -3,17 +3,7 @@ import { swapRemove } from '../swap-remove.js';
 import { PLAYER_PALETTE, playerPalette } from '../palette.js';
 import { toColor } from './to-color.js';
 import { gradientRgb } from '../color.js';
-
-// The particle effects were tuned as per-frame steps at 60Hz. `frameStep(dt)`
-// turns the real frame time into a number of those reference frames, so drift,
-// drag and gravity cover the same distance per second at any refresh rate.
-const REFERENCE_FPS = 60;
-const REFERENCE_STEP = 0.016; // seconds of travel applied per reference frame
-const MAX_EFFECT_DT = 0.05; // a hitch or a background tab must not fling particles away
-
-function frameStep(dt) {
-  return Math.min(dt, MAX_EFFECT_DT) * REFERENCE_FPS;
-}
+import { REFERENCE_STEP, frameStep, ageStepMs } from '../effect-clock.js';
 
 // Each particle owns its material, and entity.destroy() does not free
 // materials, so both go together or the materials pile up over a session.
@@ -36,9 +26,7 @@ function destroyExplosion(exp) {
 export function updateExplosions(physics, dt) {
   const frames = frameStep(dt);
   const step = REFERENCE_STEP * frames;
-  // Age advances with the same clamped frame time as the motion, so a hitch or a
-  // background tab cannot fade the particles out before they have travelled.
-  const elapsedStep = (frames / REFERENCE_FPS) * 1000;
+  const elapsedStep = ageStepMs(frames);
   for (let i = physics._explosions.length - 1; i >= 0; i--) {
     const exp = physics._explosions[i];
     exp.elapsed += elapsedStep;
@@ -75,12 +63,13 @@ export function updateExplosions(physics, dt) {
 }
 
 export function updateDashTrails(physics, dt) {
-  const now = performance.now();
   const frames = frameStep(dt);
+  const ageStep = ageStepMs(frames);
   const step = REFERENCE_STEP * frames;
   for (let i = physics._dashTrails.length - 1; i >= 0; i--) {
     const t = physics._dashTrails[i];
-    const elapsed = now - t.createdAt;
+    t.elapsed += ageStep;
+    const elapsed = t.elapsed;
     if (elapsed >= t.duration) {
       destroyParticle(t.entity);
       swapRemove(physics._dashTrails, i);
@@ -230,7 +219,7 @@ export function spawnFireTrailSegment(physics, ownerId, x, y, z) {
 
   physics._fireTrails.push({
     entity: seg,
-    createdAt: performance.now(),
+    elapsed: 0,
     duration: 320 + Math.random() * 120,
     initialScale: scale,
     driftX: (Math.random() - 0.5) * 0.15,
@@ -240,12 +229,13 @@ export function spawnFireTrailSegment(physics, ownerId, x, y, z) {
 }
 
 export function updateFireTrail(physics, dt) {
-  const now = performance.now();
   const frames = frameStep(dt);
+  const ageStep = ageStepMs(frames);
   const step = REFERENCE_STEP * frames;
   for (let i = physics._fireTrails.length - 1; i >= 0; i--) {
     const t = physics._fireTrails[i];
-    const elapsed = now - t.createdAt;
+    t.elapsed += ageStep;
+    const elapsed = t.elapsed;
     if (elapsed >= t.duration) {
       destroyParticle(t.entity);
       swapRemove(physics._fireTrails, i);
@@ -286,18 +276,19 @@ export function spawnFireSpark(physics, ownerId, x, y, z) {
     vx: Math.sin(phi) * Math.cos(theta) * speed,
     vy: Math.abs(Math.sin(phi) * Math.sin(theta) * speed) + 0.5,
     vz: Math.cos(phi) * speed,
-    startTime: performance.now(),
+    elapsed: 0,
     duration: 220 + Math.random() * 160
   });
 }
 
 export function updateFireSparks(physics, dt) {
-  const now = performance.now();
   const frames = frameStep(dt);
+  const ageStep = ageStepMs(frames);
   const step = REFERENCE_STEP * frames;
   for (let i = physics._fireSparks.length - 1; i >= 0; i--) {
     const p = physics._fireSparks[i];
-    const elapsed = now - p.startTime;
+    p.elapsed += ageStep;
+    const elapsed = p.elapsed;
     if (elapsed >= p.duration) {
       destroyParticle(p.entity);
       swapRemove(physics._fireSparks, i);
@@ -343,16 +334,17 @@ export function spawnFireImpactBurst(physics, ownerId, x, y, z) {
       vz: Math.cos(phi) * speed
     });
   }
-  physics._fireImpacts.push({ particles, startTime: performance.now(), duration: 420 });
+  physics._fireImpacts.push({ particles, elapsed: 0, duration: 420 });
 }
 
 export function updateFireImpacts(physics, dt) {
-  const now = performance.now();
   const frames = frameStep(dt);
+  const ageStep = ageStepMs(frames);
   const step = REFERENCE_STEP * frames;
   for (let i = physics._fireImpacts.length - 1; i >= 0; i--) {
     const imp = physics._fireImpacts[i];
-    const elapsed = now - imp.startTime;
+    imp.elapsed += ageStep;
+    const elapsed = imp.elapsed;
     if (elapsed >= imp.duration) {
       for (const p of imp.particles) {
         destroyParticle(p.entity);
@@ -465,7 +457,7 @@ export function createDashGhost(physics, playerId, x, y, z, angle) {
   physics.app.root.addChild(ghost);
   physics._dashTrails.push({
     entity: ghost,
-    createdAt: performance.now(),
+    elapsed: 0,
     duration: DASH_GHOST_DURATION_MS,
     driftX: (Math.random() - 0.5) * DASH_GHOST_DRIFT_SIDE,
     driftY: DASH_GHOST_DRIFT_UP_MIN + Math.random() * DASH_GHOST_DRIFT_UP_RANGE,
