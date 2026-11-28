@@ -22,6 +22,7 @@ One item is implemented per iteration, and new ideas are appended as they come u
 - [x] Server: `config/config_test.go` pins every balance number in `Default()` (movement, knockback, health, heal, and the projectile/dash/shield/slash tables), the default ports, and that each `Default()` call returns independent data, so an accidental balance edit fails the test run. It pins the values in code (`MaxReach` 13, `PerfectBlockWindow` 0.35), which differ from AGENTS.md; the doc fix stays open below.
 - [x] Particle effects are frame-rate independent: explosion, dash ghost, fire trail, fire spark and fire impact updates now take the real frame `dt` instead of assuming a fixed `0.016` step, and their per-frame drag (`0.96`/`0.94`/`0.9`) and spark gravity are scaled by the number of 60Hz reference frames elapsed. At 60Hz the motion is unchanged; at 120Hz+ particles no longer fly twice as far and at 30Hz they no longer stall. `dt` is capped at 50ms so a hitch cannot fling particles away.
 - [x] Fireball timing: the client's server-time estimate lives in a small pure module (`client/src/sim-clock.js`) that unwraps the u16 snapshot tick, so fireballs no longer freeze at their spawn point for about 1.5s each time the server tick wraps (every 65536 ticks, about 18 minutes of room life), and the first snapshot of a room adopts the server time at once instead of easing toward it from zero (which hid fireballs for the first 1.5s after joining a long-lived room). A stall of more than 0.25s snaps instead of crawling. The duplicated `DT` constants are gone, and the client has its first unit tests (`npm test`, plain `node --test`, 8 cases incl. the wrap). Client only, no wire change.
+- [x] Ping readout: formatting and colour bands live in a small pure module (`client/src/ping-display.js`, unit tested), the two DOM elements are looked up once, and text/colour are written only when the rounded value changes instead of every frame; the colour band is now decided on the rounded number so it always agrees with the text. `onSnap()` also stopped allocating a `names` object, two cooldown arrays and a `find` closure per snapshot.
 
 ## Shaders / VFX
 
@@ -57,9 +58,6 @@ One item is implemented per iteration, and new ideas are appended as they come u
 
 ## Performance / Smoothness
 
-- [ ] `game.js` `onSnap()`: stop allocating the `names` object and the two cooldown arrays passed to `ui.update()` per snapshot.
-- [ ] `game.js` `onSnap()`: `players.find(...)` closure per snapshot; fold the local-player lookup into the existing player loop.
-- [ ] `game.js` `updatePingDisplay()`: cache the DOM elements and only write text/colour when the value changes.
 - [ ] Audit `effects.js` for per-spawn material/mesh creation that is never destroyed (explosions, dash trails, slashes, sparks).
 - [ ] Cap the number of simultaneously active dynamic point lights (players + projectiles).
 - [ ] `ui.js` `_updateHealthBars` / name labels: stop allocating an `activeIds` `Set` per snapshot (mark-and-sweep with a generation counter instead).
@@ -147,3 +145,8 @@ One item is implemented per iteration, and new ideas are appended as they come u
 - [ ] Add `client/test` cases for `protocol.js` (`decodeStateSnapshot`, `encodePlayerInput`) using the byte layouts pinned by the server's `protocol_test.go`, so both ends are tested against the same bytes.
 - [ ] Document `npm test` (client unit tests) in AGENTS.md next to the server test command.
 - [ ] Local cooldown countdown in `game.js` (`myCooldown -= dt`) and `SimClock` both extrapolate server time; check whether the HUD could read cooldowns from one place.
+- [ ] Verify the ping readout in a browser (shows `--` in grey before the first PONG and after a disconnect, opponent line empty until the opponent's ping arrives).
+- [ ] `ui.js` `_updateNameLabels`: writes `left`/`top`/`color`/`textContent`/`display` every snapshot and allocates two `Vec3` plus a `Set`; hoist the scratch vectors, use `transform: translate3d` and skip unchanged text/colour writes.
+- [ ] `game.js` `onStatus()`: builds a labels object per call and hard-codes colours; move to a constant table shared with the ping colours.
+- [ ] `game.js`: `COOLDOWN_MAX`/`COOLDOWN_CIRCUMFERENCE` are passed to `UI` in two places (constructor and a second `new UI(...)`); check whether the second construction leaks the first UI's DOM/entities.
+- [ ] `HUD_COOLDOWN_MAX` in `game.js` and the slash maximum in `ui.js` should live in one client constants table.

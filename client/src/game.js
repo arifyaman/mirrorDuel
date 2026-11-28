@@ -18,6 +18,7 @@ import { Scene } from './scene.js';
 import { Network } from './network.js';
 import { Physics } from './physics/index.js';
 import { Input } from './input.js';
+import { PingReadout } from './ping-display.js';
 import { UI } from './ui.js';
 import { GameTitle } from './game-title.js';
 import { HelpModal } from './help-modal.js';
@@ -27,6 +28,8 @@ import { AudioButton } from './audio-button.js';
 
 const COOLDOWN_CIRCUMFERENCE = 2 * Math.PI * 32;
 const COOLDOWN_MAX = 3;
+// HUD ring maxima for fire, dash and shield (display only, mirrors the server cooldowns).
+const HUD_COOLDOWN_MAX = [3, 7, 7];
 const PITCH_BY_PLAYER = { 1: 1.0, 2: 0.92 };
 // Scratch position for slash VFX spawns (setPosition copies it).
 const SLASH_SPAWN_POS = new Vec3();
@@ -78,6 +81,11 @@ export class Game {
     this._myPlayerPos = { x: 0, z: 0 };
     this._myPlayerAngle = 0;
     this._cameraTarget = { x: 0, z: 0 };
+    // Reused every snapshot when calling ui.update() (no per-snapshot allocation).
+    this._hudCooldowns = [0, 0, 0];
+    this._names = {};
+    this._pingReadout = new PingReadout(document.getElementById('ping'));
+    this._oppPingReadout = new PingReadout(document.getElementById('opponent-ping'), 'opp: ', '');
     this.gameTitle = new GameTitle();
     this.helpModal = new HelpModal(this.audio);
     this.nicknameModal = new NicknameModal(this.audio);
@@ -121,7 +129,11 @@ export class Game {
   onSnap(tick, players, projectiles, events) {
     this.physics.clock.sync(tick);
 
-    const myPlayer = players.find(p => p.id === this.network.myPlayerId);
+    const myId = this.network.myPlayerId;
+    let myPlayer = null;
+    for (const p of players) {
+      if (p.id === myId) { myPlayer = p; break; }
+    }
     if (myPlayer) {
       this.myCooldown = Math.max(0, myPlayer.cooldown);
       this.myDashCooldown = Math.max(0, myPlayer.dashCooldown);
@@ -201,13 +213,19 @@ export class Game {
     this.scene.setPlayerPositions(players);
 
     this.physics.applySnapshot(players, projectiles);
-    const names = {};
-    if (this.network.myPlayerId) {
-      names[this.network.myPlayerId] = this.myNickname || 'You';
-      const opponentId = this.network.myPlayerId === 1 ? 2 : 1;
-      if (this.network.opponentName) names[opponentId] = this.network.opponentName;
+    // Slots 1 and 2 are the only player ids; an unset slot falls back to 'P<id>' in the UI.
+    const names = this._names;
+    names[1] = undefined;
+    names[2] = undefined;
+    if (myId) {
+      names[myId] = this.myNickname || 'You';
+      if (this.network.opponentName) names[myId === 1 ? 2 : 1] = this.network.opponentName;
     }
-    this.ui.update(players, [this.myCooldown, this.myDashCooldown, this.myShieldCooldown], [3, 7, 7], this.network.myPlayerId, names);
+    const hudCooldowns = this._hudCooldowns;
+    hudCooldowns[0] = this.myCooldown;
+    hudCooldowns[1] = this.myDashCooldown;
+    hudCooldowns[2] = this.myShieldCooldown;
+    this.ui.update(players, hudCooldowns, HUD_COOLDOWN_MAX, myId, names);
 
     // Process game events from snapshot
     if (events) {
@@ -306,27 +324,8 @@ export class Game {
   }
 
   updatePingDisplay() {
-    const pingEl = document.getElementById('ping');
-    if (pingEl) {
-      const ping = this.networkClient.ping;
-      if (this.networkClient.state !== 'connected' || ping === null) {
-        pingEl.textContent = '--';
-        pingEl.style.color = '#888';
-      } else {
-        pingEl.textContent = `${Math.round(ping)}ms`;
-        pingEl.style.color = ping <= 60 ? '#0f0' : ping <= 120 ? '#ff0' : '#f00';
-      }
-    }
-
-    const oppPingEl = document.getElementById('opponent-ping');
-    if (oppPingEl) {
-      const oppPing = this.networkClient.opponentPing;
-      if (this.networkClient.state !== 'connected' || oppPing === null) {
-        oppPingEl.textContent = '';
-      } else {
-        oppPingEl.textContent = `opp: ${Math.round(oppPing)}ms`;
-        oppPingEl.style.color = oppPing <= 60 ? '#0f0' : oppPing <= 120 ? '#ff0' : '#f00';
-      }
-    }
+    const connected = this.networkClient.state === 'connected';
+    this._pingReadout.set(this.networkClient.ping, connected);
+    this._oppPingReadout.set(this.networkClient.opponentPing, connected);
   }
 }
