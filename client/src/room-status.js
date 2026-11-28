@@ -42,6 +42,13 @@ export function nextOpponentState(prev, opponentInSnapshot) {
   return OPPONENT_WAITING;
 }
 
+// True on the one snapshot where an opponent who was in the room is first missing.
+// The caller forgets their name then, so a replacement who shows up in a snapshot
+// before the ROOM_CREATED carrying their own name is not labelled with the old one.
+export function opponentJustLeft(prev, next) {
+  return prev === OPPONENT_PRESENT && next === OPPONENT_LEFT;
+}
+
 // The { text, color } to show. The room part only applies while connected; an
 // unknown connection state is shown as is, in the "down" colour.
 export function statusLine(connection, opponent) {

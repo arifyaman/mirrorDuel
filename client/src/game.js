@@ -30,7 +30,7 @@ import { hitShakeStrength } from './camera-shake.js';
 import { hitFlashStrength } from './hit-flash.js';
 import { shouldPlayDeathSound } from './round-result.js';
 import { forgetAbsentPlayers, deadPlayerLeft } from './snapshot-memory.js';
-import { OPPONENT_UNKNOWN, hasOpponent, nextOpponentState, statusLine } from './room-status.js';
+import { OPPONENT_UNKNOWN, hasOpponent, nextOpponentState, opponentJustLeft, statusLine } from './room-status.js';
 
 const COOLDOWN_CIRCUMFERENCE = 2 * Math.PI * 32;
 const PITCH_BY_PLAYER = { 1: 1.0, 2: 0.92 };
@@ -144,6 +144,7 @@ export class Game {
 
     const opponentState = nextOpponentState(this._opponentState, hasOpponent(players, myId));
     if (opponentState !== this._opponentState) {
+      if (opponentJustLeft(this._opponentState, opponentState)) this.network.forgetOpponent();
       this._opponentState = opponentState;
       this._showStatus();
     }

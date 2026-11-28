@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   OPPONENT_UNKNOWN, OPPONENT_WAITING, OPPONENT_PRESENT, OPPONENT_LEFT,
-  hasOpponent, nextOpponentState, statusLine,
+  hasOpponent, nextOpponentState, opponentJustLeft, statusLine,
 } from '../src/room-status.js';
 
 test('only a player with another id counts as an opponent', () => {
@@ -49,4 +49,12 @@ test('while connected the room state is shown in the pending colour', () => {
 test('the room state never hides a lost connection', () => {
   assert.equal(statusLine('reconnecting', OPPONENT_LEFT).text, 'Reconnecting...');
   assert.equal(statusLine('disconnected', OPPONENT_WAITING).text, 'Disconnected');
+});
+
+test('an opponent has just left only on the first snapshot without them', () => {
+  assert.equal(opponentJustLeft(OPPONENT_PRESENT, OPPONENT_LEFT), true);
+  assert.equal(opponentJustLeft(OPPONENT_LEFT, OPPONENT_LEFT), false);
+  assert.equal(opponentJustLeft(OPPONENT_UNKNOWN, OPPONENT_WAITING), false);
+  assert.equal(opponentJustLeft(OPPONENT_WAITING, OPPONENT_WAITING), false);
+  assert.equal(opponentJustLeft(OPPONENT_LEFT, OPPONENT_PRESENT), false);
 });

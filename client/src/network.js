@@ -17,7 +17,14 @@ export class Network {
     this.game.ui.clearDeathLabels();
   }
 
+  // The opponent is gone (left the room, or the connection dropped). Their name
+  // goes with them; the next ROOM_CREATED brings the name of whoever comes next.
+  forgetOpponent() {
+    this.opponentName = null;
+  }
+
   onDisconnect() {
+    this.forgetOpponent();
     this.game.resetSnapshotTracking();
     this.game.physics.cleanupPlayerEntities();
     this.game.ui.clearDeathLabels();
