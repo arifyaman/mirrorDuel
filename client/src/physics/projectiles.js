@@ -31,11 +31,12 @@ export function applyProjectilesLogic(physics, projectiles) {
     let data = physics.projectileEntities.get(proj.id);
     if (!data) {
       const ownerId = proj.ownerId || 1;
-      const { entity, lightEntity, mat, seed } = createFireballCore(physics, proj.id, ownerId);
+      const { entity, lightEntity, mat, auraMat, seed } = createFireballCore(physics, proj.id, ownerId);
       data = {
         entity,
         lightEntity,
         mat,
+        auraMat,
         seed,
         ownerId,
         spawnTime: proj.spawnTick * DT,
@@ -110,6 +111,7 @@ export function destroyProjectile(physics, id) {
     if (data.entity.parent) data.entity.parent.removeChild(data.entity);
     data.entity.destroy();
     if (data.mat) data.mat.destroy();
+    if (data.auraMat) data.auraMat.destroy();
     physics.projectileEntities.delete(id);
   }
 }
@@ -160,7 +162,7 @@ function createFireballCore(physics, id, ownerId) {
   entity.addChild(lightEntity);
 
   physics.app.root.addChild(entity);
-  return { entity, lightEntity, mat, seed };
+  return { entity, lightEntity, mat, auraMat, seed };
 }
 
 function createFireballShaderMaterial(coreColor, edgeColor, seed) {

@@ -110,36 +110,56 @@ export function applyPlayersLogic(physics, players) {
   }
 }
 
+// The body, glow, edge and indicator materials are created per player, and
+// entity.destroy() does not free materials, so collect them before the entity goes.
+function destroyEntityWithMaterials(entity) {
+  const materials = [];
+  for (const render of entity.findComponents('render')) {
+    for (const mi of render.meshInstances) {
+      if (mi.material && !materials.includes(mi.material)) materials.push(mi.material);
+    }
+  }
+  if (entity.parent) entity.parent.removeChild(entity);
+  entity.destroy();
+  for (const mat of materials) mat.destroy();
+}
+
+// Forget everything remembered about a player id, so nothing (a hit flash, a
+// hurt bounce, a dash ghost from the last known position) replays on the next
+// entity created for that id.
+function clearPlayerState(physics, id) {
+  physics._prevPlayerPos.delete(id);
+  physics._playerFlash.delete(id);
+  physics._playerPerfectFlash.delete(id);
+  physics._hurtBounces.delete(id);
+}
+
 export function destroyPlayerEntity(physics, id) {
   const entity = physics.playerEntities.get(id);
   if (entity) {
-    if (entity.parent) entity.parent.removeChild(entity);
-    entity.destroy();
+    // The indicator and the point light are children, so they go with it.
+    destroyEntityWithMaterials(entity);
     physics.playerEntities.delete(id);
   }
-  const indicator = physics.indicatorEntities.get(id);
-  if (indicator) {
-    if (indicator.parent) indicator.parent.removeChild(indicator);
-    physics.indicatorEntities.delete(id);
-  }
-  const light = physics.playerLights.get(id);
-  if (light) {
-    if (light.parent) light.parent.removeChild(light);
-    physics.playerLights.delete(id);
-  }
+  physics.indicatorEntities.delete(id);
+  physics.playerLights.delete(id);
   destroyShield(physics, id);
-  physics._prevPlayerPos.delete(id);
-  physics._playerFlash.delete(id);
+  clearPlayerState(physics, id);
 }
 
 export function cleanupPlayerEntities(physics) {
-  for (const [, entity] of physics.playerEntities) {
-    if (entity.parent) entity.parent.removeChild(entity);
-    entity.destroy();
+  for (const id of [...physics.playerEntities.keys()]) {
+    destroyPlayerEntity(physics, id);
   }
-  physics.playerEntities.clear();
-  physics.indicatorEntities.clear();
-  physics.playerLights.clear();
+  // Shields are root entities tracked on their own; one left active at
+  // disconnect would otherwise stay frozen in the arena.
+  for (const id of [...physics._playerShields.keys()]) {
+    destroyShield(physics, id);
+  }
+  physics._prevPlayerPos.clear();
+  physics._playerFlash.clear();
+  physics._playerPerfectFlash.clear();
+  physics._hurtBounces.clear();
   cleanupProjectiles(physics);
 }
 

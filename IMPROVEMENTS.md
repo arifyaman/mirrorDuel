@@ -59,7 +59,7 @@ One item is implemented per iteration, and new ideas are appended as they come u
 - [ ] Cap the number of simultaneously active dynamic point lights (players + projectiles).
 - [ ] `ui.js` `_updateHealthBars` / name labels: stop allocating an `activeIds` `Set` per snapshot (mark-and-sweep with a generation counter instead).
 - [ ] `ui.js`: slash bar and other HUD world entities likely leak their materials on `destroy()` the same way health bars did; audit and free them.
-- [ ] `physics` module: check that `cleanupPlayerEntities()` also clears pending hurt bounces, hit flashes and shield state so they cannot replay on the next room's entities.
+- [x] `physics` module: `cleanupPlayerEntities()` (run on disconnect) now goes through the same teardown as a single player leaving and also destroys shields and forgets hurt bounces, hit flashes, perfect-block flashes and last known positions. Before, a shield that was up at disconnect stayed frozen in the arena, and the stale last position spawned a stray dash ghost across the map on the next join. Player body/glow/edge/indicator materials and the projectile aura material are now freed with their entities.
 - [ ] Health bars: share one background material across both players' bars.
 
 ## Feel / Juice
@@ -119,3 +119,9 @@ One item is implemented per iteration, and new ideas are appended as they come u
 - [ ] Victory / defeat screen effect.
 - [ ] Animated background behind the arena instead of a flat clear colour.
 - [ ] Effects quality toggle (low / high) for heavier cosmetics.
+- [ ] Verify in a browser that disconnecting with a shield up (or mid-dash) leaves no shield, ghost or light behind, and that the next join starts clean.
+- [ ] `applyPlayersLogic` rebuilds the `colors` table (8 `Color` objects) and allocates a `_prevPlayerPos` object, an `activeIds` `Set` and an indicator `Color` on every snapshot; hoist the table to module scope and mutate in place.
+- [ ] `applyPlayersLogic` looks up the edge overlay with `entity.children.find(...)` and calls `material.update()` on three materials per player per snapshot even when nothing changed; cache the references and only update on a flash state change.
+- [ ] The perfect-block flash overwrites `mat.emissive` on the body and resets it from a hard-coded `[1, 0.2, 0.2]`/`[0.2, 0.2, 1]`, which is the diffuse colour, not the original emissive; restore the real emissive from the palette.
+- [ ] Explosions, dash ghosts and slashes still in flight at disconnect are left to expire on their own; add a `clearEffects()` that also frees them, and call it from `cleanupPlayerEntities()`.
+- [ ] `physics.indicatorEntities` / `physics.playerLights` only mirror children of the player entity; store them on one per-player record instead of three parallel maps.
