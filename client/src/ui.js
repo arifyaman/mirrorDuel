@@ -210,9 +210,10 @@ export class UI {
     }
   }
 
+  // Each bar's material goes in with its render component, so the box is built
+  // with it instead of with the default material that is then swapped out.
   _createHealthBar(id) {
     const bg = new Entity('hpBg' + id);
-    bg.addComponent('render', { type: 'box', ...NO_SHADOW });
     const bgMat = new StandardMaterial();
     bgMat.diffuse = new Color(0.15, 0.15, 0.15);
     bgMat.emissive = new Color(0.1, 0.1, 0.1);
@@ -220,18 +221,17 @@ export class UI {
     bgMat.blendType = BLEND_NORMAL;
     bgMat.alphaWrite = false;
     bgMat.update();
-    bg.render.material = bgMat;
+    bg.addComponent('render', { type: 'box', material: bgMat, ...NO_SHADOW });
     bg.setLocalScale(1.6, 0.08, 0.08);
     this.app.root.addChild(bg);
 
     const fill = new Entity('hpFill' + id);
-    fill.addComponent('render', { type: 'box', ...NO_SHADOW });
     const fillMat = new StandardMaterial();
     fillMat.emissiveIntensity = 1.8;
     fillMat.roughness = 0.2;
     fillMat.metalness = 0.8;
     fillMat.update();
-    fill.render.material = fillMat;
+    fill.addComponent('render', { type: 'box', material: fillMat, ...NO_SHADOW });
     fill.setLocalScale(1.6, 0.08, 0.08);
     this.app.root.addChild(fill);
 
@@ -249,7 +249,6 @@ export class UI {
 
   _createCooldownBar(def) {
     const bar = new Entity(def.name);
-    bar.addComponent('render', { type: 'box', ...NO_SHADOW });
     const mat = new StandardMaterial();
     mat.diffuse = new Color(0, 0, 0);
     mat.emissive = toColor(def.color);
@@ -257,7 +256,7 @@ export class UI {
     mat.blendType = BLEND_NORMAL;
     mat.alphaWrite = false;
     mat.update();
-    bar.render.material = mat;
+    bar.addComponent('render', { type: 'box', material: mat, ...NO_SHADOW });
     bar.setLocalScale(COOLDOWN_BAR_WIDTH, COOLDOWN_BAR_THICKNESS, COOLDOWN_BAR_THICKNESS);
     bar.enabled = false;
     this.app.root.addChild(bar);

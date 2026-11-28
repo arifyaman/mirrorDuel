@@ -37,7 +37,6 @@ export class Scene {
 
   createFloor() {
     const floor = new Entity('floor');
-    const floorRender = floor.addComponent('render', { type: 'box' });
     floor.setLocalScale(20, 0.05, 20);
     floor.setPosition(0, -0.5, 0);
     const floorMaterial = new StandardMaterial();
@@ -45,13 +44,14 @@ export class Scene {
     floorMaterial.roughness = 0.6;
     floorMaterial.metalness = 0.1;
     floorMaterial.update();
-    floorRender.material = floorMaterial;
+    // Every box in the scene gets its material with its render component, so
+    // it is built with it instead of with the default material and then swapped.
+    floor.addComponent('render', { type: 'box', material: floorMaterial });
     this.app.root.addChild(floor);
 
     // Grid lines using a large thin box as a grid plane. The lines lie flat on
     // the floor and glow, so they stay out of the sun's shadow pass (NO_SHADOW).
     const grid = new Entity('grid');
-    const gridRender = grid.addComponent('render', { type: 'box', ...NO_SHADOW });
     grid.setLocalScale(20, 0.01, 0.015);
     grid.setPosition(0, -0.47, 0);
     const gridMaterial = new StandardMaterial();
@@ -60,15 +60,14 @@ export class Scene {
     gridMaterial.emissiveIntensity = 0.5;
     gridMaterial.roughness = 0.5;
     gridMaterial.update();
-    gridRender.material = gridMaterial;
+    grid.addComponent('render', { type: 'box', material: gridMaterial, ...NO_SHADOW });
     this.app.root.addChild(grid);
 
     // Perpendicular grid lines
     const grid2 = new Entity('grid2');
-    const grid2Render = grid2.addComponent('render', { type: 'box', ...NO_SHADOW });
+    grid2.addComponent('render', { type: 'box', material: gridMaterial, ...NO_SHADOW });
     grid2.setLocalScale(0.015, 0.01, 20);
     grid2.setPosition(0, -0.47, 0);
-    grid2Render.material = gridMaterial;
     this.app.root.addChild(grid2);
 
     // One shared material for all minor grid lines (they are identical),
@@ -84,17 +83,15 @@ export class Scene {
       if (i === 0) continue;
 
       const gx = new Entity('gx' + i);
-      const gxRender = gx.addComponent('render', { type: 'box', ...NO_SHADOW });
+      gx.addComponent('render', { type: 'box', material: minorGridMaterial, ...NO_SHADOW });
       gx.setLocalScale(20, 0.01, 0.008);
       gx.setPosition(0, -0.47, i);
-      gxRender.material = minorGridMaterial;
       this.app.root.addChild(gx);
 
       const gz = new Entity('gz' + i);
-      const gzRender = gz.addComponent('render', { type: 'box', ...NO_SHADOW });
+      gz.addComponent('render', { type: 'box', material: minorGridMaterial, ...NO_SHADOW });
       gz.setLocalScale(0.008, 0.01, 20);
       gz.setPosition(i, -0.47, 0);
-      gzRender.material = minorGridMaterial;
       this.app.root.addChild(gz);
     }
   }
@@ -225,10 +222,9 @@ export class Scene {
 
     walls.forEach((w, i) => {
       const wall = new Entity('wall' + i);
-      const render = wall.addComponent('render', { type: 'box', ...NO_SHADOW });
+      wall.addComponent('render', { type: 'box', material: wallMat, ...NO_SHADOW });
       wall.setLocalScale(...w.scale);
       wall.setPosition(...w.pos);
-      render.material = wallMat;
       this.app.root.addChild(wall);
     });
   }
@@ -272,10 +268,9 @@ export class Scene {
         const z = row - halfH + 0.5;
 
         const cube = new Entity('obstacle' + index++);
-        const render = cube.addComponent('render', { type: 'box' });
+        cube.addComponent('render', { type: 'box', material: this.obstacleMaterial });
         cube.setLocalScale(cubeSize, cubeHeight, cubeSize);
         cube.setPosition(x, y, z);
-        render.material = this.obstacleMaterial;
         this.app.root.addChild(cube);
         this.obstacleEntities.push(cube);
       }
