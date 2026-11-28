@@ -30,6 +30,7 @@ import { hitShakeStrength } from './camera-shake.js';
 import { hitFlashStrength } from './hit-flash.js';
 import { shouldPlayDeathSound } from './round-result.js';
 import { forgetAbsentPlayers, deadPlayerLeft } from './snapshot-memory.js';
+import { OPPONENT_UNKNOWN, hasOpponent, nextOpponentState, statusLine } from './room-status.js';
 
 const COOLDOWN_CIRCUMFERENCE = 2 * Math.PI * 32;
 const PITCH_BY_PLAYER = { 1: 1.0, 2: 0.92 };
@@ -73,6 +74,9 @@ export class Game {
     // Reused every snapshot when calling ui.update() (no per-snapshot allocation).
     this._hudCooldowns = [0, 0, 0];
     this._names = {};
+    this._connectionState = 'disconnected';
+    this._opponentState = OPPONENT_UNKNOWN;
+    this._statusEl = document.getElementById('status');
     this._pingReadout = new PingReadout(document.getElementById('ping'));
     this._oppPingReadout = new PingReadout(document.getElementById('opponent-ping'), 'opp: ', '');
     this.gameTitle = new GameTitle();
@@ -110,10 +114,16 @@ export class Game {
   }
 
   onStatus(state) {
-    const statusEl = document.getElementById('status');
-    const labels = { disconnected: 'Disconnected', connecting: 'Connecting...', connected: 'Connected', reconnecting: 'Reconnecting...' };
-    statusEl.textContent = labels[state] || state;
-    statusEl.style.color = state === 'connected' ? '#0f0' : state === 'connecting' || state === 'reconnecting' ? '#ff0' : '#f00';
+    this._connectionState = state;
+    this._showStatus();
+  }
+
+  // Writes the status line from the connection state and, while connected, from
+  // whether an opponent is in the room. Called only when one of the two changes.
+  _showStatus() {
+    const line = statusLine(this._connectionState, this._opponentState);
+    this._statusEl.textContent = line.text;
+    this._statusEl.style.color = line.color;
   }
 
   onSnap(tick, players, projectiles, events) {
@@ -130,6 +140,12 @@ export class Game {
       this.myShieldCooldown = Math.max(0, myPlayer.shieldCooldown);
       this._myPlayerPos.x = myPlayer.x;
       this._myPlayerPos.z = myPlayer.z;
+    }
+
+    const opponentState = nextOpponentState(this._opponentState, hasOpponent(players, myId));
+    if (opponentState !== this._opponentState) {
+      this._opponentState = opponentState;
+      this._showStatus();
     }
 
     // A player who left the room is forgotten, so a replacement with the same id is
@@ -251,6 +267,10 @@ export class Game {
     this.myCooldown = 0;
     this.myDashCooldown = 0;
     this.myShieldCooldown = 0;
+    if (this._opponentState !== OPPONENT_UNKNOWN) {
+      this._opponentState = OPPONENT_UNKNOWN;
+      this._showStatus();
+    }
   }
 
   _createUI() {

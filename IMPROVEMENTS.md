@@ -75,9 +75,11 @@ One item is implemented per iteration, and new ideas are appended as they come u
 - [x] Entries in `Game._prevHealth` / `_prevCooldowns` for a player who left stayed until the next room reset. They are now dropped as soon as the id is absent from a snapshot (`client/src/snapshot-memory.js`, with tests), so a replacement opponent is always seeded fresh. If the player who left was the dead loser, the "WINNER!" banner is cleared at that moment, because their revival can no longer clear it; a local player who is dead too keeps their own banner.
 - [ ] Verify in a browser with a real server: kill the opponent, have them close the tab, and check that "WINNER!" goes away when they leave and that a new opponent joining plays no stray hit flash or skill sound.
 - [ ] When the opponent leaves, `network.opponentName` may still hold their name; check whether the name label and HUD keep showing it for an empty slot or for the replacement before the next `ROOM_CREATED`.
-- [ ] The death explosion and hurt bounce of a player who leaves mid-effect: check that `applyPlayers()` cleanup also drops the bounce entry for the removed id.
+- [x] The death explosion and hurt bounce of a player who leaves mid-effect: check that `applyPlayers()` cleanup also drops the bounce entry for the removed id.
+  Checked: `players.js` already deletes the `_hurtBounces` entry when it removes a player entity.
 - [ ] `deadPlayerLeft` and `forgetAbsentPlayers` each scan the record once per snapshot; with two fixed slots (see the `_names` item) both could become two direct comparisons.
-- [ ] Show a short "Opponent left" status line when the other player disappears from the snapshots, so an empty arena is not mistaken for a bug (cosmetic, client-side).
+- [x] Show a short "Opponent left" status line when the other player disappears from the snapshots, so an empty arena is not mistaken for a bug (cosmetic, client-side).
+  Done in `client/src/room-status.js`: while connected the status line reads "Waiting for opponent..." or "Opponent left - waiting..." (yellow) and returns to "Connected" when an opponent is in the room.
 - [ ] The webtransport `catch (err)` blocks log with mixed shapes (`err.message` in two, the whole `err` in three); pick one so console output is consistent.
 - [ ] The nickname modal's inline `style.cssText` blocks could move into the `<style>` block `ensureStyles()` already injects, so each element is styled in one place and hover/focus rules no longer need `!important`.
 - [ ] `AudioButton` fails the "at least 5 fields" sanity check in `class-fields.test.js` because it is small; lower the floor per file (or drop it for small classes) and add it to the list.
@@ -712,3 +714,8 @@ One item is implemented per iteration, and new ideas are appended as they come u
 - [ ] The player point light (`PLAYER_LIGHT_DEFAULT_INTENSITY`) does not react to a hit; check whether a matching brief light boost would read better than the body flash alone, without adding a light.
 - [ ] The flash state is only re-evaluated when a snapshot arrives; if snapshots stall (lag spike) a flash stays at full brightness until the next one. Check whether it should be evaluated in the per-frame effects update instead.
 - [ ] `flashIntensity` is an if-chain over five states; a small lookup array indexed by state would be shorter, check that it stays readable with the derived fade levels.
+- [ ] Verify in a browser with a real server that the status line reads "Waiting for opponent..." when alone, "Connected" during a duel, and "Opponent left - waiting..." after the other tab closes, and that it does not touch the ping readout at 360px width.
+- [ ] The status line stays on "Connected" for the whole duel; check whether it should fade out a few seconds after an opponent is present so the top of the screen is quieter (cosmetic only).
+- [ ] `statusLine` colours (`#0f0`, `#ff0`, `#f00`) are the same as the ping readout thresholds use; check whether both should read them from one place in `palette.js`.
+- [ ] `#status` has no `aria-live`; check whether `role="status"` on it would let a screen reader announce "Opponent left" without stealing focus.
+- [ ] When the opponent leaves, play the existing soft UI tick (or nothing) so the change is also heard; check that it does not fire on the local player's own reconnect.
