@@ -68,6 +68,15 @@ const LOW_HEALTH_MIN_OPACITY = 0.35;
 const LOW_HEALTH_PULSE_MS = 1100;
 const LOW_HEALTH_STEPS = 20;
 
+// True when the snapshot holds a player with this id. A plain loop, so the
+// per-snapshot clean-up scans build no closure and no Set.
+function hasPlayerId(players, id) {
+  for (let i = 0; i < players.length; i++) {
+    if (players[i].id === id) return true;
+  }
+  return false;
+}
+
 export class UI {
   constructor(app, circumference, cameraComponent) {
     this.app = app;
@@ -179,7 +188,7 @@ export class UI {
     // Drop the labels of players that left. At most two labels exist, so a scan of
     // the snapshot is cheaper than building a Set of ids every frame.
     for (const [id, label] of this.nameLabels) {
-      if (!players.some((p) => p.id === id)) {
+      if (!hasPlayerId(players, id)) {
         label.el.remove();
         this.nameLabels.delete(id);
       }
@@ -187,9 +196,7 @@ export class UI {
   }
 
   _updateHealthBars(players) {
-    const activeIds = new Set();
     for (const p of players) {
-      activeIds.add(p.id);
       let bar = this.healthBarEntities.get(p.id);
       if (!bar) {
         bar = this._createHealthBar(p.id);
@@ -201,9 +208,24 @@ export class UI {
       if (dead) continue;
       const ratio = Math.max(0, Math.min(1, p.health / MAX_HEALTH));
       const fullWidth = 1.6;
-      bar.fill.setLocalScale(fullWidth * ratio, 0.08, 0.08);
-      bar.bg.setPosition(p.x, p.y + 1.4, p.z);
-      bar.fill.setPosition(p.x + (ratio - 1) * fullWidth * 0.5, p.y + 1.4, p.z);
+      // A transform write makes the engine rebuild the entity's world matrix and
+      // the bar's bounding box on the next frame, so a bar is only moved or
+      // resized when the snapshot actually differs from what it already shows.
+      const resized = ratio !== bar.ratio;
+      const moved = p.x !== bar.x || p.y !== bar.y || p.z !== bar.z;
+      if (resized) {
+        bar.ratio = ratio;
+        bar.fill.setLocalScale(fullWidth * ratio, 0.08, 0.08);
+      }
+      if (moved) {
+        bar.x = p.x;
+        bar.y = p.y;
+        bar.z = p.z;
+        bar.bg.setPosition(p.x, p.y + 1.4, p.z);
+      }
+      if (moved || resized) {
+        bar.fill.setPosition(p.x + (ratio - 1) * fullWidth * 0.5, p.y + 1.4, p.z);
+      }
       // Only touch the material when the colour band actually changes;
       // material.update() per snapshot is wasted work at 60Hz.
       const band = ratio > HEALTH_BAND_HIGH ? 0 : ratio > HEALTH_BAND_MID ? 1 : 2;
@@ -216,8 +238,10 @@ export class UI {
         fillMat.update();
       }
     }
+    // At most two bars exist, so a scan of the snapshot is cheaper than building
+    // a Set of ids on every snapshot.
     for (const [id, bar] of this.healthBarEntities) {
-      if (!activeIds.has(id)) {
+      if (!hasPlayerId(players, id)) {
         this._destroyHealthBar(bar);
         this.healthBarEntities.delete(id);
       }
@@ -249,7 +273,9 @@ export class UI {
     fill.setLocalScale(1.6, 0.08, 0.08);
     this.app.root.addChild(fill);
 
-    return { bg, fill, band: -1 };
+    // What the bar currently shows; NaN until its first snapshot, so that one
+    // always writes.
+    return { bg, fill, band: -1, ratio: NaN, x: NaN, y: NaN, z: NaN };
   }
 
   _destroyHealthBar(bar) {
