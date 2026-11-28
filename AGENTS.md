@@ -113,7 +113,7 @@ A 3D arena-style 1v1 multiplayer game built with PlayCanvas (client) and Go WebT
 - **Source of truth**: Server loads a 20x20 PNG file at startup (`MAP_FILE` env var, default `assets/map.png`, relative to the server's working directory) — white pixels are empty floor tiles, black (or any pixel with luminance < 50%) are blocking tiles. Fully transparent pixels are always treated as empty.
 - **Tile grid**: Each pixel is a 1x1 world-unit tile; the 20x20 grid is centered on the origin, so tile centers land on half-integer coordinates (`x = col - 9.5`, `z = row - 9.5`).
 - **Server collision**: Blocking tiles become `config.Obstacle{X, Z, HalfWidth: 0.5, HalfDepth: 0.5}` entries, resolved against player movement/knockback/dash targets (`resolveObstacles()` in `types.go`) and destroy projectiles on contact (`game_session.go`). Slash attacks do not currently check obstacles.
-- **Client sync**: The server never assumes the client has its own copy of the map — it packs the boolean grid into a bitmask and sends it once per player, appended to the `ROOM_CREATED` message. The client unpacks it and renders matching 1x1 blocking cubes (`Scene.createObstacles()` in `scene.js`), using the identical tile-center formula.
+- **Client sync**: The server never assumes the client has its own copy of the map — it packs the boolean grid into a bitmask and sends it once per player, appended to the `ROOM_CREATED` message. The client unpacks it and renders the blocking cubes as one merged mesh on one entity (`Scene.createObstacles()` in `scene.js`, geometry from `obstacle-mesh.js`), using the identical tile-center formula.
 - **Fallback**: If the map file is missing, unreadable, or not exactly 20x20, the server logs a warning and starts with an empty arena instead of crashing.
 - **Default map**: `server/assets/map.png` ships a large "0"-shaped ring (rows 5–14, cols 6–13 outline) enclosing both spawn points, comfortably clear of both spawn positions (x=-2 and x=2).
 
@@ -319,6 +319,13 @@ cd client && npm run dev
 ```
 - Browser: `http://localhost:5174`
 
+### Test Client
+```bash
+cd client && npm test && npm run build
+```
+- `npm test` runs `node --test` over `client/test/` (pure logic plus the real scene on the engine's null device, no browser needed).
+- `npm run bench` prints draw calls and JavaScript time per frame for every quality preset on the null device.
+
 ### Test 1v1
 1. Start server
 2. Open two browser windows at `http://localhost:5174`
@@ -374,6 +381,42 @@ export $(grep -v '^#' .env.development | xargs) && ./main
 - All entities added to `app.root` (not children)
 - Materials must call `.update()` after property changes
 - Shadow materials need `castShadows` and `receiveShadows` set
+
+### Rendering Performance & Quality Presets
+The full history, numbers and rejected ideas are in `ROADMAP-FPS.md` in the repo root.
+
+- **Perf overlay**: add `?perf=1` to the URL.
+  It shows average FPS, frame ms (p50/p95), draw calls, triangles, lights, render resolution and a slow-frame count.
+  The overlay is a separate chunk loaded with a dynamic import, so a session without the param runs none of its code.
+- **Quality presets**: `?quality=low|medium|high` (`client/src/quality.js`), default `high`.
+  An unknown or missing value falls back to `high`.
+
+| Preset | Max pixel ratio | Pixel budget | TAA | Bloom | Shadow map | Shadow distance | Shadow filter | Fireball lights |
+|--------|-----------------|--------------|-----|-------|------------|-----------------|---------------|-----------------|
+| low | 0.75 | 1920x1080 | off | off | 512 | 30 | pcf1 | off |
+| medium | 1 | 2560x1440 | on | off | 1024 | 30 | pcf3 | on |
+| high | 1 | none | on | on | 1024 | 30 | pcf3 | on |
+
+- **Pixel budget** (`pixel-budget.js`): `low` and `medium` lower their pixel ratio in windows that would otherwise render more pixels than the budget.
+- **Bloom stand-in** (`bloom-brightness.js`): presets without bloom multiply the scene by the brightness bloom adds on `high`, so they are not darker.
+- **Aiming and labels** use the CSS size of the canvas (`css-size.js`), never `canvas.width/height`, so they are independent of the pixel ratio.
+
+Rules that keep the frame cheap (each one is pinned by a test under `client/test/`):
+
+- **Static geometry is merged**: obstacles are 1 mesh, grid lines are 2 meshes (one per material).
+  An idle 1v1 frame is 17 / 26 / 44 draw calls on low / medium / high, pinned pass by pass in `frame-budget.test.js`.
+  A change that adds a draw to every frame fails that test on purpose: update the numbers only when the extra draw is intended.
+- **Effects are pooled**: trail puffs, embers, impact sparks and dash ghosts come from `pool.js` pools, fireball rigs and slash crescents are parked disabled and reused.
+  Never build an entity, mesh or material per spawn for a frequent effect.
+- **Particles share materials**: one material per particle kind, with colour, opacity and glow set as mesh instance parameters (`particle-params.js`).
+  Do not call `material.update()` per particle per frame.
+- **No effect casts a shadow**: spread `NO_SHADOW` (`no-shadow.js`) into the render component of anything that is not the floor, an obstacle or a player body.
+  No omni light casts shadows.
+- **New effects join the warm-up**: add one instance to `physics/warm-up.js` so its shader is compiled at app start and not in the middle of a fight.
+- **DOM is written on change only**: HUD, labels, title and ping compare with the last written value first, and nothing reads layout (`clientWidth`, `getBoundingClientRect`, `offsetHeight`) per frame or per snapshot.
+- **Clustered lighting** runs with 16 light slots per cell and no shadow atlas (`light-clusters.js`); raise the slot count if a feature ever puts more lights on screen.
+- **Canvas context** has no depth, stencil or alpha buffer (`device-options.js`), because every preset renders through `CameraFrame`.
+  Rendering straight to the canvas would need the depth buffer back.
 
 ### Protocol Design
 - Length-prefixed framing handles QUIC stream coalescing and partial reads
