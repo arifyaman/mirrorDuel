@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { FIREBALL_CORE_VS, FIREBALL_CORE_FS, FIREBALL_CORE_UNIFORMS } from '../src/fireball-shader.js';
 
 // Names declared with the given qualifier ("uniform", "varying", "attribute").
@@ -19,6 +20,20 @@ test('the custom uniforms of both stages are exactly the ones set per fireball',
       .filter((name) => name.startsWith('u'))
   );
   assert.deepEqual([...custom].sort(), [...FIREBALL_CORE_UNIFORMS].sort());
+});
+
+test('projectiles.js writes every fireball core uniform on the mesh instance', () => {
+  const src = readFileSync(new URL('../src/physics/projectiles.js', import.meta.url), 'utf8');
+  assert.equal(new Set(FIREBALL_CORE_UNIFORMS).size, FIREBALL_CORE_UNIFORMS.length);
+  for (const name of FIREBALL_CORE_UNIFORMS) {
+    assert.ok(src.includes(`core.setParameter('${name}'`), `${name} is never set`);
+  }
+  // The material is shared by every fireball, so nothing may be written on it
+  // or on a mesh instance under a name the shader does not declare.
+  const written = [...src.matchAll(/\.setParameter\('(\w+)'/g)].map((m) => m[1]);
+  for (const name of written) {
+    assert.ok(FIREBALL_CORE_UNIFORMS.includes(name), `${name} is set but not a core uniform`);
+  }
 });
 
 test('both stages declare the same varyings', () => {
