@@ -30,9 +30,12 @@ One item is implemented per iteration, and new ideas are appended as they come u
 - [ ] Move the fireball colours (`FIRE_CORE_PALETTE` in `projectiles.js`) into `palette.js` too, keeping the `Color` objects for aura and light built once at module load.
 - [ ] `help-modal.js` and `ui.js` `SKILL_COLORS` repeat the `#ff4444` / `#ffaa00` / `#4488ff` skill hexes; share one skill colour table (these are skill colours, not player colours, so keep them separate from `PLAYER_PALETTE`).
 - [ ] `createExplosion` takes a hex string and parses it per death; pass the palette RGB triple instead and drop the hex parsing.
-- [ ] `players.js` looks up the edge overlay with `entity.children.find(c => c.name.startsWith('edges'))` every snapshot (closure allocation per player per frame); store the edge material in a map at creation like `playerLights`.
-- [ ] `players.js` calls `mat.update()` on the player material every snapshot even when neither flash is active and nothing changed; track the last flash state and only update on a change.
-- [ ] `players.js` stores `_prevPlayerPos` as a fresh `{x, y, z}` object per player per snapshot; reuse one object per player.
+- [x] `applyPlayersLogic` no longer does per-snapshot busywork: the body material is rewritten and `update()`d only when the flash state changes (pure `flashState()` in `client/src/physics/player-flash.js`, unit tested), the edge overlay and forward indicator materials are no longer re-set to their creation values every snapshot (no `children.find` closure, no `new Color`, two fewer `update()` calls per player), `_prevPlayerPos` reuses one object per player, and the stale-entity sweep no longer builds a `Set` and an id array. Flash timings and intensities are named constants.
+- [ ] Verify in a browser that the hit flash (250ms), the perfect block flash (400ms, teal) and the return to the body colour still show on the player box now that the material is only updated on a state change.
+- [ ] `players.js`: a hit flash that follows a perfect block flash keeps the teal emissive colour (only the intensity is changed); decide whether the hit flash should restore the body colour first.
+- [ ] `players.js`: `createGlowingPlayer` still has unnamed look constants (glow 3.0 / 0.6 opacity, edge 2.0, indicator colours, light range 6, +0.8 light height that is also repeated in `applyPlayersLogic`); the light is a child of the player entity, so the per-snapshot `light.setPosition` is likely redundant - confirm and drop it.
+- [ ] `players.js`: the player position is set twice per snapshot while a hurt bounce is active; compute the Y once.
+- [ ] `players.js`: the dash ghost threshold `0.28` (units moved per snapshot) is frame-rate dependent in spirit (snapshot-rate); name it and derive it from dash speed vs. walk speed.
 - [ ] Improve red/blue contrast for colour-blind readability (shift blue toward cyan, red toward orange in emissive only).
 - [ ] Replace the 36 grid-line box entities with a single floor material that draws the grid procedurally.
 - [ ] Give the boundary walls an animated energy shimmer.

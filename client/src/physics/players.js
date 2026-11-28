@@ -3,6 +3,16 @@ import { createShieldEntity, destroyShield } from './shields.js';
 import { createDashGhost } from './effects.js';
 import { cleanupProjectiles } from './projectiles.js';
 import { playerPalette } from '../palette.js';
+import { flashState, hasPlayer, FLASH_IDLE, FLASH_HIT, FLASH_PERFECT } from './player-flash.js';
+
+const BODY_EMISSIVE_INTENSITY = 1.5;
+const HIT_FLASH_INTENSITY = 5.0;
+const PERFECT_FLASH_INTENSITY = 8.0;
+const PERFECT_FLASH_EMISSIVE = [0.2, 1.0, 0.8];
+
+// Flash state last written to each player entity's body material. A new entity
+// has no entry, so its first snapshot always applies the idle look.
+const appliedFlash = new WeakMap();
 
 export function applyPlayersLogic(physics, players) {
   for (const p of players) {
@@ -14,29 +24,27 @@ export function applyPlayersLogic(physics, players) {
       entity.enabled = false;
     }
 
-    // Player hit flash
-    const mat = entity.render.material;
-    const flashStart = physics._playerFlash.get(p.id);
-    const perfectFlashStart = physics._playerPerfectFlash.get(p.id);
-    if (perfectFlashStart && (performance.now() - perfectFlashStart) < 400) {
-      mat.emissive.set(0.2, 1.0, 0.8);
-      mat.emissiveIntensity = 8.0;
-    } else if (flashStart && (performance.now() - flashStart) < 250) {
-      mat.emissiveIntensity = 5.0;
-    } else {
-      mat.emissiveIntensity = 1.5;
-      const col = playerPalette(p.id).body;
-      mat.emissive.set(col[0], col[1], col[2]);
+    // Player hit flash. The material is only rewritten (and re-uploaded with
+    // update()) when the flash state changes, not on every snapshot.
+    const state = flashState(performance.now(), physics._playerFlash.get(p.id), physics._playerPerfectFlash.get(p.id));
+    if (state === FLASH_IDLE) {
       physics._playerFlash.delete(p.id);
       physics._playerPerfectFlash.delete(p.id);
     }
-    mat.update();
-
-    // Edge overlay even brighter
-    const edges = entity.children.find(c => c.name.startsWith('edges'));
-    if (edges && edges.render) {
-      edges.render.material.emissiveIntensity = 2.0;
-      edges.render.material.update();
+    if (appliedFlash.get(entity) !== state) {
+      appliedFlash.set(entity, state);
+      const mat = entity.render.material;
+      if (state === FLASH_PERFECT) {
+        mat.emissive.set(PERFECT_FLASH_EMISSIVE[0], PERFECT_FLASH_EMISSIVE[1], PERFECT_FLASH_EMISSIVE[2]);
+        mat.emissiveIntensity = PERFECT_FLASH_INTENSITY;
+      } else if (state === FLASH_HIT) {
+        mat.emissiveIntensity = HIT_FLASH_INTENSITY;
+      } else {
+        const col = playerPalette(p.id).body;
+        mat.emissive.set(col[0], col[1], col[2]);
+        mat.emissiveIntensity = BODY_EMISSIVE_INTENSITY;
+      }
+      mat.update();
     }
 
     entity.setPosition(p.x, p.y, p.z);
@@ -58,14 +66,10 @@ export function applyPlayersLogic(physics, players) {
     const indicator = physics.indicatorEntities.get(p.id);
     if (indicator) {
       indicator.enabled = true;
-      const indMat = indicator.render.material;
-      indMat.emissive = new Color(0.0, 1.0, 0.4);
-      indMat.emissiveIntensity = 1.5;
-      indMat.update();
     }
 
     // Dash ghost trail
-    const prevPos = physics._prevPlayerPos.get(p.id);
+    let prevPos = physics._prevPlayerPos.get(p.id);
     if (prevPos) {
       const dx = p.x - prevPos.x;
       const dz = p.z - prevPos.z;
@@ -74,7 +78,13 @@ export function applyPlayersLogic(physics, players) {
         createDashGhost(physics, p.id, prevPos.x, prevPos.y, prevPos.z, p.angle);
       }
     }
-    physics._prevPlayerPos.set(p.id, { x: p.x, y: p.y, z: p.z });
+    if (!prevPos) {
+      prevPos = { x: 0, y: 0, z: 0 };
+      physics._prevPlayerPos.set(p.id, prevPos);
+    }
+    prevPos.x = p.x;
+    prevPos.y = p.y;
+    prevPos.z = p.z;
 
     // Shield visual per player
     const shieldColor = playerPalette(p.id).shield;
@@ -99,9 +109,8 @@ export function applyPlayersLogic(physics, players) {
   }
 
   // Destroy entities for players no longer in snapshot
-  const activeIds = new Set(players.map(p => p.id));
-  for (const [id] of physics.playerEntities) {
-    if (!activeIds.has(id)) {
+  for (const id of physics.playerEntities.keys()) {
+    if (!hasPlayer(players, id)) {
       destroyPlayerEntity(physics, id);
     }
   }
@@ -166,7 +175,7 @@ function createGlowingPlayer(physics, id, color, emissiveColor, lightColor, ligh
   const material = new StandardMaterial();
   material.diffuse = color;
   material.emissive = emissiveColor;
-  material.emissiveIntensity = 1.5;
+  material.emissiveIntensity = BODY_EMISSIVE_INTENSITY;
   material.roughness = 0.2;
   material.metalness = 0.8;
   material.castShadows = true;
