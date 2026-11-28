@@ -91,7 +91,12 @@ One item is implemented per iteration, and new ideas are appended as they come u
 - [ ] Verify in a browser that the "?" help button and the close "x" look the same as the old `div`s (size, glyph centring, glow) and show a focus ring only on keyboard focus.
 - [x] The help dialog uses the same `trapFocus` helper: Tab stays on the close button while the help is open (iteration 104). The wrap decision is the pure, unit-tested `focusTrapTarget`.
 - [ ] Verify in a browser that Tab and Shift+Tab cycle inside the nickname and help dialogs, and that the help text can still be scrolled with the arrow keys and Page Up/Down while focus is on the close button.
-- [ ] The page behind an open dialog is still reachable by a screen reader's browse mode; set `inert` on the canvas and HUD roots while a dialog is open and remove it on close.
+- [x] While the nickname or help dialog is open, every other child of `body` (canvas, HUD, the "?" button) is now `inert`, so a screen reader's browse mode and Tab cannot reach the page behind; it is restored the moment the dialog closes (iteration 105, `client/src/background-inert.js`, 5 unit tests plus one per modal).
+- [ ] Verify in a browser that the game keeps rendering and the HUD looks unchanged behind an open help dialog, that aiming and all keys work again right after it closes, and that the canvas has no `inert` attribute left after joining.
+- [ ] `inert` also silences the `#status` text for screen readers while a dialog is open; decide whether a connection loss should be announced inside the open dialog instead.
+- [ ] The title screen and the round result overlay are not dialogs but cover the arena; check whether the HUD skill icons behind them should be `aria-hidden` while they show.
+- [ ] The HUD has no text alternative: add visually hidden text (or `aria-label`) for each skill icon's key and ready state, without changing the visuals.
+- [ ] Browsers without `inert` support (before 2023) just ignore the property; the focus trap still covers Tab there - note this in `background-inert.js` if older browsers ever matter.
 - [ ] `trapFocus` takes a fixed list of controls; if a dialog ever gets controls that can be disabled or hidden, filter the list at key time (`!el.disabled`).
 - [ ] The help dialog closes by dropping focus; when it was opened from the keyboard outside a round (before joining), returning focus to the "?" button would be the expected behaviour - decide whether that is safe given Space is dash.
 - [ ] The help and nickname modals each add their own `keydown` listener on `window` (Escape, Tab trap x2); one shared dialog base (`open`, `close`, fade timer, trap, Escape) would remove the duplicated show/hide code.

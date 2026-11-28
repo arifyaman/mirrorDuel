@@ -94,3 +94,18 @@ test('Tab is not touched once the nickname modal is closed or destroyed', () => 
   modal.destroy();
   assert.equal(pressTab().prevented, false);
 });
+
+test('the page behind is inert while the modal is open and restored after joining', () => {
+  const page = fakeElement('canvas');
+  globalThis.document.body.appendChild(page);
+  const modal = new NicknameModal(null);
+
+  modal.show(() => {});
+  modal.show(() => {}); // shown again while open: still released by one close
+  assert.equal(page.inert, true);
+  assert.ok(!modal.backdrop.inert);
+
+  modal.input.value = 'Ada';
+  modal.submitBtn.dispatch('click');
+  assert.equal(page.inert, false);
+});

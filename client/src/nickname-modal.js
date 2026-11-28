@@ -1,5 +1,6 @@
 import { REDUCED_MOTION_QUERY } from './reduced-motion.js';
 import { trapFocus } from './focus-trap.js';
+import { inertBackground } from './background-inert.js';
 import { cleanNickname, limitNicknameInput, MAX_NICKNAME_LENGTH } from './nickname.js';
 
 const STYLE_ID = 'nickname-modal-styles';
@@ -85,6 +86,7 @@ export class NicknameModal {
     this.audio = audio;
     this.isOpen = false;
     this._onSubmit = null;
+    this._releaseBackground = () => {};
     this._createModal();
     // Tab and Shift+Tab wrap between the name field and the button instead of reaching the page behind.
     this._releaseFocusTrap = trapFocus([this.input, this.submitBtn], () => this.isOpen);
@@ -292,7 +294,11 @@ export class NicknameModal {
     // A stored name is cleaned like a typed one, so a hand-edited value cannot prefill an over-long name.
     this.input.value = cleanNickname(suggested) || randomNickname();
 
+    // A second show() while open must not lose the first release function.
+    this._releaseBackground();
     this.isOpen = true;
+    // The page behind (canvas, HUD, help button) is out of reach of Tab and a screen reader while open.
+    this._releaseBackground = inertBackground(this.backdrop);
     this.backdrop.style.display = 'flex';
     void this.backdrop.offsetHeight;
     this.backdrop.classList.add('visible');
@@ -306,6 +312,7 @@ export class NicknameModal {
 
   close() {
     this.isOpen = false;
+    this._releaseBackground();
     // Drop focus, so game keys (Space, Enter) no longer reach the input or the button.
     this.input.blur();
     this.submitBtn.blur();
@@ -317,6 +324,7 @@ export class NicknameModal {
 
   destroy() {
     this._releaseFocusTrap();
+    this._releaseBackground();
     if (this.backdrop && this.backdrop.parentNode) this.backdrop.parentNode.removeChild(this.backdrop);
   }
 }

@@ -85,3 +85,18 @@ test('Tab stays on the close button while the help is open, and is left alone wh
   modal.close();
   assert.equal(press().prevented, false);
 });
+
+test('the page behind is inert while the help is open and restored on close', () => {
+  const page = fakeElement('canvas');
+  globalThis.document.body.appendChild(page);
+  const modal = new HelpModal(null);
+
+  modal.open();
+  assert.equal(page.inert, true);
+  assert.equal(modal.button.inert, true);
+  assert.ok(!modal.backdrop.inert);
+
+  modal.close();
+  assert.equal(page.inert, false);
+  assert.equal(modal.button.inert, false);
+});

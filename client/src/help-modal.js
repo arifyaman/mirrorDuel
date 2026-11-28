@@ -1,6 +1,7 @@
 import { SKILLS } from './skills.js';
 import { REDUCED_MOTION_QUERY } from './reduced-motion.js';
 import { trapFocus } from './focus-trap.js';
+import { inertBackground } from './background-inert.js';
 
 const STYLE_ID = 'help-modal-styles';
 const HEADING_ID = 'help-heading';
@@ -77,6 +78,7 @@ export class HelpModal {
     ensureStyles();
     this.audio = audio;
     this.isOpen = false;
+    this._releaseBackground = () => {};
     this._createButton();
     this._createModal();
     this._onKeyDown = e => {
@@ -299,6 +301,8 @@ export class HelpModal {
     // The "?" button can hold focus; a Space or Enter press while open must not replay the click sound.
     if (this.isOpen) return;
     this.isOpen = true;
+    // The page behind (canvas, HUD, the "?" button) is out of reach of Tab and a screen reader while open.
+    this._releaseBackground = inertBackground(this.backdrop);
     this.backdrop.style.display = 'flex';
     // force reflow so the transition triggers
     void this.backdrop.offsetHeight;
@@ -311,6 +315,7 @@ export class HelpModal {
   close() {
     if (!this.isOpen) return;
     this.isOpen = false;
+    this._releaseBackground();
     // Drop focus from both buttons, so game keys (Space is dash) cannot reopen or re-close the help.
     this.closeBtn.blur();
     this.button.blur();
@@ -324,6 +329,7 @@ export class HelpModal {
   destroy() {
     window.removeEventListener('keydown', this._onKeyDown);
     this._releaseFocusTrap();
+    this._releaseBackground();
     if (this.button && this.button.parentNode) this.button.parentNode.removeChild(this.button);
     if (this.backdrop && this.backdrop.parentNode) this.backdrop.parentNode.removeChild(this.backdrop);
   }
