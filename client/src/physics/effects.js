@@ -153,8 +153,7 @@ export function createExplosion(physics, x, y, z, rgb) {
   const particles = [];
   for (let i = 0; i < EXPLOSION_PARTICLES; i++) {
     const e = new Entity('explode');
-    e.addComponent('render', { type: 'sphere', ...NO_SHADOW });
-    e.render.material = material;
+    e.addComponent('render', { type: 'sphere', material, ...NO_SHADOW });
     const scale = randomRange(EXPLOSION_SCALE_MIN, EXPLOSION_SCALE_RANGE);
     e.setLocalScale(scale, scale, scale);
     e.setPosition(x + randomSpread(EXPLOSION_SPAWN_JITTER), y + randomSpread(EXPLOSION_SPAWN_JITTER), z + randomSpread(EXPLOSION_SPAWN_JITTER));
@@ -243,8 +242,8 @@ function fireTrailPool(physics) {
   if (!physics._fireTrailPool) {
     physics._fireTrailPool = createPool(() => {
       const entity = new Entity('fireTrail');
-      entity.addComponent('render', { type: 'sphere', ...NO_SHADOW });
-      entity.render.material = makeFireParticleMaterial(FIRE_PALETTE[1].trail[0], FIRE_TRAIL_EMISSIVE_INTENSITY, FIRE_TRAIL_OPACITY);
+      const material = makeFireParticleMaterial(FIRE_PALETTE[1].trail[0], FIRE_TRAIL_EMISSIVE_INTENSITY, FIRE_TRAIL_OPACITY);
+      entity.addComponent('render', { type: 'sphere', material, ...NO_SHADOW });
       physics.app.root.addChild(entity);
       return entity;
     }, FIRE_TRAIL_POOL_MAX);
@@ -268,8 +267,8 @@ function fireSparkPool(physics) {
   if (!physics._fireSparkPool) {
     physics._fireSparkPool = createPool(() => {
       const entity = new Entity('fireSpark');
-      entity.addComponent('render', { type: 'sphere', ...NO_SHADOW });
-      entity.render.material = makeFireParticleMaterial(FIRE_PALETTE[1].sparks[0], FIRE_SPARK_EMISSIVE_INTENSITY, 1);
+      const material = makeFireParticleMaterial(FIRE_PALETTE[1].sparks[0], FIRE_SPARK_EMISSIVE_INTENSITY, 1);
+      entity.addComponent('render', { type: 'sphere', material, ...NO_SHADOW });
       physics.app.root.addChild(entity);
       return entity;
     }, FIRE_SPARK_POOL_MAX);
@@ -565,7 +564,6 @@ export function createDashGhost(physics, playerId, x, y, z, angle) {
   const col = dashGhostColorsFor(playerId);
 
   const ghost = new Entity('dashGhost');
-  ghost.addComponent('render', { type: 'box', ...NO_SHADOW });
   const mat = new StandardMaterial();
   mat.diffuse = col.diffuse;
   mat.emissive = col.emissive;
@@ -574,7 +572,9 @@ export function createDashGhost(physics, playerId, x, y, z, angle) {
   mat.blendType = BLEND_NORMAL;
   mat.alphaWrite = false;
   mat.update();
-  ghost.render.material = mat;
+  // The material goes in with the component, so the box is built with it
+  // instead of with the default material that is then swapped out.
+  ghost.addComponent('render', { type: 'box', material: mat, ...NO_SHADOW });
   ghost.setLocalScale(DASH_GHOST_SCALE, DASH_GHOST_SCALE, DASH_GHOST_SCALE);
   ghost.setPosition(x, y, z);
   ghost.setEulerAngles(0, facingYawDeg(angle), 0);
