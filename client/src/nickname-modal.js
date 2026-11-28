@@ -3,6 +3,12 @@ import { cleanNickname, limitNicknameInput, MAX_NICKNAME_LENGTH } from './nickna
 
 const STYLE_ID = 'nickname-modal-styles';
 const STORAGE_KEY = 'mirrorDuel.nickname';
+const HEADING_ID = 'nickname-heading';
+const HINT_ID = 'nickname-hint';
+const HINT_TEXT = `Max ${MAX_NICKNAME_LENGTH} characters`;
+const HINT_EMPTY_TEXT = 'Please enter a name';
+const HINT_COLOR = '#888';
+const HINT_ERROR_COLOR = '#ff6666';
 
 function ensureStyles() {
   if (document.getElementById(STYLE_ID)) return;
@@ -60,6 +66,10 @@ function ensureStyles() {
     #nickname-submit:active {
       transform: scale(0.96);
     }
+    #nickname-submit:focus-visible {
+      outline: 2px solid #fff;
+      outline-offset: 2px;
+    }
   `;
   document.head.appendChild(style);
 }
@@ -94,6 +104,9 @@ export class NicknameModal {
 
     this.panel = document.createElement('div');
     this.panel.id = 'nickname-panel';
+    this.panel.setAttribute('role', 'dialog');
+    this.panel.setAttribute('aria-modal', 'true');
+    this.panel.setAttribute('aria-labelledby', HEADING_ID);
     this.panel.style.cssText = `
       position: relative;
       width: 380px;
@@ -120,6 +133,7 @@ export class NicknameModal {
       -webkit-text-fill-color: transparent;
       background-clip: text;
     `;
+    heading.id = HEADING_ID;
     heading.textContent = 'Mirror Duel';
     this.panel.appendChild(heading);
 
@@ -140,6 +154,9 @@ export class NicknameModal {
     this.input.type = 'text';
     this.input.autocomplete = 'off';
     this.input.spellcheck = false;
+    // Announced by a screen reader as the field name, followed by the hint below it.
+    this.input.setAttribute('aria-label', 'Nickname');
+    this.input.setAttribute('aria-describedby', HINT_ID);
     this.input.style.cssText = `
       display: block;
       width: 100%;
@@ -158,20 +175,27 @@ export class NicknameModal {
     this.panel.appendChild(this.input);
 
     this.hint = document.createElement('div');
+    this.hint.id = HINT_ID;
+    // Polite live region, so the "Please enter a name" error is read out when it appears.
+    this.hint.setAttribute('aria-live', 'polite');
     this.hint.style.cssText = `
       font-family: 'Courier New', monospace;
       font-size: 11px;
-      color: #888;
       text-align: center;
       margin-bottom: 18px;
       min-height: 14px;
     `;
-    this.hint.textContent = `Max ${MAX_NICKNAME_LENGTH} characters`;
+    this._setHint(false);
     this.panel.appendChild(this.hint);
 
-    this.submitBtn = document.createElement('div');
+    // A real button, so it is reachable with Tab and reacts to Enter and Space.
+    this.submitBtn = document.createElement('button');
     this.submitBtn.id = 'nickname-submit';
+    this.submitBtn.type = 'button';
     this.submitBtn.style.cssText = `
+      display: block;
+      width: 100%;
+      box-sizing: border-box;
       font-family: 'Orbitron', 'Segoe UI', sans-serif;
       font-size: 15px;
       font-weight: 900;
@@ -198,6 +222,8 @@ export class NicknameModal {
     // Skipped during IME composition, where rewriting the value would break the
     // composition; the `compositionend` pass and the submit cleanup catch it after.
     const limitInput = e => {
+      // Typing again clears a previous "Please enter a name" error.
+      if (this._hintIsError) this._setHint(false);
       if (e.isComposing) return;
       const limited = limitNicknameInput(this.input.value);
       if (limited !== this.input.value) this.input.value = limited;
@@ -209,7 +235,18 @@ export class NicknameModal {
     document.body.appendChild(this.backdrop);
   }
 
+  /** Shows the length hint, or the empty-name error, and marks the input to match. */
+  _setHint(isError) {
+    this._hintIsError = isError;
+    this.hint.textContent = isError ? HINT_EMPTY_TEXT : HINT_TEXT;
+    this.hint.style.color = isError ? HINT_ERROR_COLOR : HINT_COLOR;
+    if (isError) this.input.setAttribute('aria-invalid', 'true');
+    else this.input.removeAttribute('aria-invalid');
+  }
+
   _trySubmit() {
+    // The button can keep focus while the modal fades out; a Space press (dash) must not submit twice.
+    if (!this.isOpen) return;
     const raw = this.input.value;
     // Strip control characters and surrounding whitespace, cap the length.
     const cleaned = cleanNickname(raw);
@@ -219,8 +256,8 @@ export class NicknameModal {
       // force reflow so the animation can retrigger
       void this.input.offsetWidth;
       this.input.classList.add('shake');
-      this.hint.textContent = 'Please enter a name';
-      this.hint.style.color = '#ff6666';
+      this._setHint(true);
+      this.input.focus();
       return;
     }
 
@@ -241,6 +278,7 @@ export class NicknameModal {
    */
   show(onSubmit) {
     this._onSubmit = onSubmit;
+    this._setHint(false);
 
     let suggested = null;
     try {
@@ -265,6 +303,9 @@ export class NicknameModal {
 
   close() {
     this.isOpen = false;
+    // Drop focus, so game keys (Space, Enter) no longer reach the input or the button.
+    this.input.blur();
+    this.submitBtn.blur();
     this.backdrop.classList.remove('visible');
     setTimeout(() => {
       if (!this.isOpen) this.backdrop.style.display = 'none';

@@ -81,8 +81,14 @@ One item is implemented per iteration, and new ideas are appended as they come u
 - [ ] Verify in a browser that typing, pasting an over-long name and IME input (for example Japanese) in the nickname field cap at 12 characters without the caret jumping.
 - [ ] When the live cap rewrites the field after an edit in the middle of a full name, the caret moves to the end; keep the caret position with `setSelectionRange` if that turns out to be noticeable.
 - [ ] The hint says "Max 12 characters" but gives no feedback when the cap swallows a keystroke; briefly tint the hint (no shake) when a character is dropped.
-- [ ] The nickname input has no `aria-label` and the hint is not linked with `aria-describedby`; add both so a screen reader announces the field and its limit.
-- [ ] The "Join Battle" control is a `div`, so it is not reachable with Tab and does not react to Enter or Space on its own; make it a `button`.
+- [x] The nickname input now has `aria-label="Nickname"` and is linked to its hint with `aria-describedby`; the hint is a polite live region, the panel is a labelled `role="dialog"`, and the empty-name error sets `aria-invalid` (iteration 102).
+- [x] The "Join Battle" control is now a real `button` (Tab, Enter and Space work, with a visible focus ring). A submit while the modal is already closing is ignored and focus is dropped on close, so a Space press (dash) right after joining cannot submit a second time (iteration 102).
+- [x] The "Please enter a name" error no longer stays on screen: typing clears it, and reopening the modal starts with the plain length hint (iteration 102). Pinned with a fake-DOM test in `client/test/nickname-modal.test.js`.
+- [ ] Verify in a browser that the "Join Battle" button looks the same as the old `div` (font, width, border, hover glow) and that Tab moves from the name field to the button with a visible focus ring.
+- [ ] The nickname dialog does not trap focus: Tab after the button leaves the dialog for the page behind it; wrap Tab and Shift+Tab between the input and the button.
+- [ ] The help modal (`help-modal.js`) should get the same pass: `role="dialog"`, a label, a real close `button`, and focus returned to the canvas on close.
+- [ ] The fake-DOM element in `nickname-modal.test.js` could move to a shared `test/fake-dom.js` so the help modal, the HUD and the round result label can be tested the same way.
+- [ ] The HUD skill icons and the ping indicator are decorative for a screen reader; mark the HUD root `aria-hidden` so it is not read out 60 times a second.
 - [ ] `cleanNickname` keeps zero-width and bidi control characters (category Cf), so a name can look empty or flip the label direction; the server keeps them too, so decide on both sides together or strip them for display only.
 - [ ] The name label has no `max-width` or `text-overflow`; add an ellipsis fallback so wide glyphs (12 full-width CJK characters or emoji) cannot overlap the health bar of a nearby player.
 - [ ] `decodeRoomCreated` builds a new `TextDecoder` per call; it runs once per join, so this is fine, but share one module-level decoder if another decode path needs it.
