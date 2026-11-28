@@ -1,6 +1,8 @@
 import { encodeJoinRoom, encodePlayerInput, encodePing, decodePong, MSG_JOIN_ROOM, MSG_PLAYER_INPUT, MSG_PING, MSG_STATE_SNAPSHOT, MSG_ROOM_CREATED, MSG_PONG, MSG_DISCONNECT, decodeStateSnapshot, decodeRoomCreated } from './protocol.js';
 import { createDropWarner } from './drop-warning.js';
 
+export const RECONNECT_DELAY_MS = 2000;
+
 export class NetworkClient {
   constructor(serverUrl = 'localhost:4433') {
     this.serverUrl = serverUrl;
@@ -29,6 +31,9 @@ export class NetworkClient {
     // (rate-limited, so a broken 60 Hz snapshot stream does not flood it).
     this._noteSnapshotDrop = createDropWarner('STATE_SNAPSHOT', console.warn);
     this._noteRoomCreatedDrop = createDropWarner('ROOM_CREATED', console.warn);
+    // True from connect() until disconnect(): while set, a lost or failed
+    // connection is retried every RECONNECT_DELAY_MS.
+    this._wanted = false;
   }
 
   setStatus(state) {
@@ -77,8 +82,12 @@ export class NetworkClient {
   }
 
   async connect(nickname = null) {
-    if (this.state === 'connected') return;
+    if (this.state === 'connected' || this.state === 'connecting') return;
+    this._wanted = true;
     this.setStatus('connecting');
+    // A frame cut short by the previous connection must not prefix the new stream.
+    this._readBuf = new Uint8Array();
+    this.inputQueue = [];
 
     const host = this.serverUrl.includes(':') ? this.serverUrl : `${this.serverUrl}:4433`;
 
@@ -91,7 +100,7 @@ export class NetworkClient {
       this.reader = this.stream.readable.getReader();
       this.writer = this.stream.writable.getWriter();
 
-      this.readLoop();
+      this.readLoop(this.reader);
       const name = nickname || this._nickname || 'Player' + Math.floor(Math.random() * 1000);
       this._nickname = name;
       await this.sendJoin(name);
@@ -100,19 +109,49 @@ export class NetworkClient {
       this.sendPing();
     } catch (err) {
       console.error('[WT] Connection error:', err.message);
-      if (this.state === 'connected') {
-        this.setStatus('reconnecting');
-        this.reconnect();
-      } else {
-        this.setStatus('disconnected');
-      }
+      this.dropTransport();
+      this.retryOrGiveUp();
     }
   }
 
-  async readLoop() {
+  // Closes and forgets the current transport, if any. Safe to call twice.
+  dropTransport() {
+    const { wt, writer } = this;
+    this.wt = null;
+    this.stream = null;
+    this.reader = null;
+    this.writer = null;
+    if (writer) writer.close().catch(() => {});
+    // WebTransport.close() returns nothing and throws on a failed session.
+    if (wt) { try { wt.close(); } catch { /* already closed */ } }
+  }
+
+  // After a failed or lost connection: retry while the caller still wants one.
+  retryOrGiveUp() {
+    if (this._wanted) {
+      this.setStatus('reconnecting');
+      this.reconnect();
+    } else {
+      this.setStatus('disconnected');
+    }
+  }
+
+  // The stream behind `reader` ended, errored or was closed by the server.
+  // Ignored when that reader is no longer the current one (disconnect() or a
+  // newer connection already replaced it), so a late end cannot tear down a
+  // fresh connection.
+  connectionLost(reader, reason) {
+    if (!reader || reader !== this.reader) return;
+    this.dropTransport();
+    if (this.disconnectHandler) this.disconnectHandler(reason);
+    this.retryOrGiveUp();
+  }
+
+  async readLoop(reader) {
+    let reason = 'Connection closed';
     try {
       while (true) {
-        const { value, done } = await this.reader.read();
+        const { value, done } = await reader.read();
         if (done) break;
 
         // Append incoming data to read buffer
@@ -146,20 +185,21 @@ export class NetworkClient {
               this.handlePong(payload);
               break;
             case MSG_DISCONNECT:
-              this.setStatus('disconnected');
-              if (this.disconnectHandler) this.disconnectHandler('Server disconnected');
-              break;
+              this.connectionLost(reader, 'Server disconnected');
+              return;
           }
         }
       }
     } catch (err) {
       console.error('[WT] Read error:', err);
+      reason = 'Connection error';
     }
+    this.connectionLost(reader, reason);
   }
 
   disconnect() {
-    if (this.writer) { this.writer.close().catch(() => {}); }
-    if (this.wt) { this.wt.close().catch(() => {}); }
+    this._wanted = false;
+    this.dropTransport();
     if (this.reconnectTimer) {
       clearTimeout(this.reconnectTimer);
       this.reconnectTimer = null;
@@ -172,7 +212,7 @@ export class NetworkClient {
     this.reconnectTimer = setTimeout(async () => {
       this.reconnectTimer = null;
       await this.connect(this._nickname);
-    }, 2000);
+    }, RECONNECT_DELAY_MS);
   }
 
   async wrapAndWrite(msgType, data) {
@@ -256,11 +296,13 @@ export class NetworkClient {
     const latest = this.inputQueue[this.inputQueue.length - 1];
     this.inputQueue = [];
     const data = encodePlayerInput(this.tick, latest.moveX, latest.moveZ, latest.mouseX, latest.mouseY, latest.flags);
+    // Captured before the await: a write that fails late must not tear down a newer connection.
+    const reader = this.reader;
     try {
       await this.wrapAndWrite(MSG_PLAYER_INPUT, data);
     } catch (err) {
       console.error('[WT] Write error:', err);
-      this.setStatus('disconnected');
+      this.connectionLost(reader, 'Connection error');
     }
   }
 }
