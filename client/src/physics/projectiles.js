@@ -60,10 +60,11 @@ function spawnProjectile(physics, proj) {
   };
 }
 
-// A fireball the server dropped bursts where it was last drawn.
+// A fireball the server dropped bursts where it was last drawn, with the
+// sparks leaning along its travel direction.
 function burstProjectile(physics, id, data) {
   const pos = data.entity.getPosition();
-  spawnFireImpactBurst(physics, data.ownerId, pos.x, pos.y, pos.z);
+  spawnFireImpactBurst(physics, data.ownerId, pos.x, pos.y, pos.z, data.dirX, data.dirZ);
   destroyProjectile(physics, id);
 }
 

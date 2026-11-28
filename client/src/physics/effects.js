@@ -9,6 +9,7 @@ import { slashExpired, slashSweep, slashAlpha } from '../slash-timing.js';
 import { SLASH_HEIGHT, SLASH_SCALE_X, SLASH_SCALE_Z, slashSpawnX, slashSpawnZ, buildCrescentGeometry } from '../slash-placement.js';
 import { facingYawDeg } from '../facing.js';
 import { randomDirection } from '../random-dir.js';
+import { impactCarry } from '../impact-carry.js';
 
 // Each particle owns its material, and entity.destroy() does not free
 // materials, so both go together or the materials pile up over a session.
@@ -303,8 +304,13 @@ export function updateFireSparks(physics, dt) {
   }
 }
 
-export function spawnFireImpactBurst(physics, ownerId, x, y, z) {
+// (dirX, dirZ) is the fireball's travel direction: the whole burst leans that
+// way (see impact-carry.js). Leave it out for an even burst.
+export function spawnFireImpactBurst(physics, ownerId, x, y, z, dirX = 0, dirZ = 0) {
   const pal = firePalette(ownerId);
+  const carry = impactCarry(dirX, dirZ);
+  const carryX = carry.x;
+  const carryZ = carry.z;
   const count = 9;
   const particles = [];
   for (let i = 0; i < count; i++) {
@@ -322,9 +328,9 @@ export function spawnFireImpactBurst(physics, ownerId, x, y, z) {
     particles.push({
       entity: e,
       initialScale: scale,
-      vx: dir.x * speed,
+      vx: dir.x * speed + carryX,
       vy: dir.y * speed,
-      vz: dir.z * speed
+      vz: dir.z * speed + carryZ
     });
   }
   physics._fireImpacts.push({ particles, elapsed: 0, duration: 420 });
