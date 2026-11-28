@@ -255,6 +255,31 @@ func TestDecodePlayerInput(t *testing.T) {
 	}
 }
 
+// The movement bytes are reduced to their sign, so an out-of-range byte can
+// not steer off the 8 key directions and -128 (whose int8 negation is itself)
+// can not move the player the wrong way.
+func TestDecodePlayerInputClampsMovementToSign(t *testing.T) {
+	cases := []struct {
+		wire byte
+		want int8
+	}{
+		{0x00, 0}, {0x01, 1}, {0xFF, -1},
+		{0x02, 1}, {0x7F, 1}, {0xFE, -1}, {0x81, -1}, {0x80, -1},
+	}
+	for _, c := range cases {
+		buf := make([]byte, InputSize)
+		buf[2] = c.wire
+		buf[3] = c.wire
+		in := DecodePlayerInput(buf)
+		if in == nil {
+			t.Fatalf("byte 0x%02X: valid input rejected", c.wire)
+		}
+		if in.MoveX != c.want || in.MoveZ != c.want {
+			t.Errorf("byte 0x%02X: move = (%d, %d), want (%d, %d)", c.wire, in.MoveX, in.MoveZ, c.want, c.want)
+		}
+	}
+}
+
 func TestDecodeJoinRoom(t *testing.T) {
 	cases := []struct {
 		name string

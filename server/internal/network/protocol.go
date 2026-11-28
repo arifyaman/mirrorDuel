@@ -231,15 +231,32 @@ func DecodePing(data []byte) *PingData {
 	return result
 }
 
+// moveAxis reduces a movement byte from the wire to its sign: -1, 0 or 1.
+// The real client only ever sends those three values, so this changes nothing
+// for it. It keeps an out-of-range byte from a broken or hostile client from
+// steering off the 8 key directions, and in particular keeps -128 (the one
+// int8 whose negation is itself) from moving the player the wrong way.
+func moveAxis(b byte) int8 {
+	switch v := int8(b); {
+	case v > 0:
+		return 1
+	case v < 0:
+		return -1
+	default:
+		return 0
+	}
+}
+
 // DecodePlayerInput parses a 13-byte input payload. Returns nil if too short.
+// The two movement bytes are reduced to their sign (see moveAxis).
 func DecodePlayerInput(data []byte) *PlayerInput {
 	if len(data) < InputSize {
 		return nil
 	}
 	return &PlayerInput{
 		Tick:   binary.LittleEndian.Uint16(data[0:2]),
-		MoveX:  int8(data[2]),
-		MoveZ:  int8(data[3]),
+		MoveX:  moveAxis(data[2]),
+		MoveZ:  moveAxis(data[3]),
 		MouseX: math.Float32frombits(binary.LittleEndian.Uint32(data[4:8])),
 		MouseY: math.Float32frombits(binary.LittleEndian.Uint32(data[8:12])),
 		Flags:  data[12],
