@@ -4,6 +4,7 @@ import { HUD_SKILLS } from './skills.js';
 import { MAX_HEALTH, FIRE_COOLDOWN, DASH_COOLDOWN, SHIELD_COOLDOWN, SLASH_COOLDOWN, shieldActiveRemaining } from './game-constants.js';
 import { prefersReducedMotion } from './reduced-motion.js';
 import { nameLabelTransform } from './name-label.js';
+import { keepsShownResult } from './round-result.js';
 
 // Height of the name tag above the player's position, in world units.
 const NAME_LABEL_HEIGHT = 1.6;
@@ -639,6 +640,8 @@ export class UI {
 
   // One reusable end-of-round banner: created on first use, then only restyled.
   showDeathLabel(isMe) {
+    // Both players died: keep my own result on screen.
+    if (keepsShownResult(this._bannerShown, this._bannerIsMe, isMe)) return;
     let label = this._banner;
     if (!label) {
       label = this._banner = document.createElement('div');
@@ -650,9 +653,6 @@ export class UI {
         font-family:'Impact','Arial Black',sans-serif;font-size:${BANNER_FONT_SIZE};font-weight:900;white-space:nowrap;
         letter-spacing:${BANNER_LETTER_SPACING};text-transform:uppercase;pointer-events:none;z-index:200;
       `;
-    } else if (this._bannerIsMe && !isMe && this._bannerShown) {
-      // Both players died in the same snapshot: keep my own result on screen.
-      return;
     }
     this._bannerIsMe = isMe;
     this._bannerShown = true;

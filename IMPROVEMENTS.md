@@ -60,8 +60,8 @@ One item is implemented per iteration, and new ideas are appended as they come u
 - [x] Help and nickname modals: under `prefers-reduced-motion` the panel no longer zooms in, it only fades with the backdrop.
 - [ ] Add an in-game "reduce effects" toggle (stored like the volume) that ORs with the OS preference in `prefersReducedMotion()`, for players who want no shake without changing OS settings.
 - [x] Hit flash overlay: colour and fade are named (`HIT_FLASH_COLOR`, `HIT_FLASH_FADE`); the tint is set once at creation with opacity 0, so `showHitIndicator` only toggles transition and opacity, and the unused 0.15s creation transition is gone.
-- [ ] Banner show/clear state logic is untestable because it lives in the DOM-bound UI class; extract the "which result wins on a double knockout" decision into a pure function with a unit test.
-- [ ] `game.js` hit loop: a double knockout plays `playDeath()` and `createExplosion` twice in one frame; check whether the doubled death sound clips and cap it to one per snapshot if so.
+- [x] Banner: the "which result stays on a double knockout" rule is a pure `keepsShownResult()` in `round-result.js` with unit tests for both report orders; `showDeathLabel` uses it before touching the DOM.
+- [x] `game.js` hit loop: a double knockout started two identical death sounds on the same audio frame (summed peak gain about 1.26 before the master volume, no limiter); the sound now plays once per snapshot, both explosions still spawn.
 - [x] `ui.js` `destroy()`: checked every `document.body.appendChild` in the file (name labels, HUD container with its key labels, flash overlay, vignette, banner); all are removed, nothing leaks.
 - [ ] Verify in a browser that the red hit flash still appears at full strength on a hit and fades over 0.25s, and that nothing is tinted before the first hit.
 - [x] Name labels (`_updateNameLabels`): the two `Vec3` are instance fields and the per-frame `Set` is gone (the two labels are checked against the snapshot directly).
@@ -318,3 +318,8 @@ One item is implemented per iteration, and new ideas are appended as they come u
 - [ ] Once no effect reads `performance.now()`, extract the "age an effect by a clamped frame" step into a small pure module with a unit test (clamp at 0.05s, 60 reference frames per second).
 - [ ] The first `updateExplosions` call after `createExplosion` already ages the explosion by one frame; check the order of hit handling and `update(dt)` in `game.js` and decide whether effects should skip aging on their spawn frame.
 - [ ] Explosion direction jitter uses `Math.random()` three times per change per particle; check whether a cheaper single-angle kick reads the same.
+- [ ] Double knockout: the banner shows the local defeat on both clients; consider a neutral "DRAW!" result (new banner colour) when both deaths arrive in the same snapshot.
+- [ ] Hit sound: a double hit in one snapshot (both players damaged) also starts two `playHit` sounds on the same frame; check the summed gain and stagger or cap them like the death sound.
+- [ ] Audio: there is no limiter after the master gain; check whether a `DynamicsCompressorNode` with gentle settings is worth adding to stop clipping when a fireball, impact and death land together at full volume.
+- [ ] `game.js` hit loop: the camera shake is also added once per damaged player in a snapshot; check that `addCameraShake` takes the stronger of the two instead of summing them.
+- [ ] Verify in a browser (two tabs, mutual fireball kill) that a double knockout plays one death sound, spawns both explosions and shows the defeat banner on both sides.
