@@ -103,7 +103,10 @@ One item is implemented per iteration, and new ideas are appended as they come u
 - [ ] `audio.js`: the mute state is only read from `localStorage` at construction; if two tabs are open, the second tab's mute button can show a stale state. Listen for the `storage` event or accept it and document it.
 - [ ] `audio.js`: `_getNoiseBuffer` fills 1s of noise on the first whoosh, in the middle of a fight; build it at construction (or on the first user gesture) so the first dash has no hitch.
 - [ ] `audio-button.js`: check that the button's icon and `aria-pressed`/title reflect the muted state on load, and add a keyboard shortcut hint if one exists.
-- [ ] `audio.js`: `setVolume`/`setMuted` jump `masterGain.gain.value` instantly, which can click; ramp it over about 20ms with `setTargetAtTime`.
+- [x] `audio.js`: `setVolume`/`setMuted` jumped `masterGain.gain.value` instantly, which can click; they now glide it with `setTargetAtTime` (`MASTER_GAIN_SMOOTHING`, settles in about 20ms), covered by 2 unit tests.
+- [ ] Verify in a browser that muting in the middle of a long sound (death, perfect block) fades without a click, and that the unmute click sound is still clearly heard through the 20ms glide.
+- [ ] `audio-button.js`: if a volume slider is ever added, `setVolume` writes `localStorage` on every input event; debounce the write.
+- [ ] `audio.js`: stored volume is not clamped on load (`parseFloat` of a tampered or stale value can exceed 1 or be negative); clamp it to 0..1 in the constructor.
 - [ ] Ready tick: a room reset zeroes all cooldowns and currently plays up to three ticks at once; decide whether to suppress the cue on reset or replace it with one "round start" chime.
 - [ ] `ui.js`: unit test `_updateCooldowns` edge detection (first draw never counts as ready, ready fires once per cooldown) with a small DOM stub.
 - [ ] `audio.js`: `_tone` and `_noiseBurst` duplicate the gain envelope and cleanup code; share one envelope helper.

@@ -11,6 +11,10 @@ export const READY_TICK_DURATION = 0.09;
 // the same snapshot (a room reset zeroes every cooldown) are spread out by this
 // much, so they are heard as separate cues instead of one chord.
 export const READY_TICK_STAGGER = 0.04;
+// Time constant of the master gain glide on mute, unmute and volume changes. A
+// hard jump of the gain cuts a playing waveform mid-cycle, which is heard as a
+// click; with this constant the gain settles (95%) in about 20ms.
+export const MASTER_GAIN_SMOOTHING = 0.007;
 
 // Procedural sci-fi SFX synth. No audio files — everything is generated on the
 // fly with oscillators + filtered noise + gain envelopes, reusing PlayCanvas's
@@ -36,9 +40,7 @@ export class AudioEngine {
   setMuted(muted) {
     this.muted = muted;
     localStorage.setItem(STORAGE_MUTED_KEY, muted ? '1' : '0');
-    if (this.masterGain) {
-      this.masterGain.gain.value = muted ? 0 : this.volume;
-    }
+    this._glideMasterGain(muted ? 0 : this.volume);
   }
 
   toggleMuted() {
@@ -49,9 +51,16 @@ export class AudioEngine {
   setVolume(v) {
     this.volume = Math.max(0, Math.min(1, v));
     localStorage.setItem(STORAGE_VOLUME_KEY, String(this.volume));
-    if (this.masterGain && !this.muted) {
-      this.masterGain.gain.value = this.volume;
-    }
+    if (!this.muted) this._glideMasterGain(this.volume);
+  }
+
+  // Moves the master gain to `target` smoothly instead of stepping it.
+  _glideMasterGain(target) {
+    if (!this.masterGain) return;
+    const gain = this.masterGain.gain;
+    const now = this._now();
+    gain.cancelScheduledValues(now);
+    gain.setTargetAtTime(target, now, MASTER_GAIN_SMOOTHING);
   }
 
   _now() {

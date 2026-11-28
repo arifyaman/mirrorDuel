@@ -2,13 +2,15 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 globalThis.localStorage = { getItem: () => null, setItem: () => {} };
-const { AudioEngine, READY_TICK_FREQS, READY_TICK_GAIN, READY_TICK_STAGGER } = await import('../src/audio.js');
+const { AudioEngine, READY_TICK_FREQS, READY_TICK_GAIN, READY_TICK_STAGGER, MASTER_GAIN_SMOOTHING } = await import('../src/audio.js');
 
 // Minimal Web Audio stub that records what gets scheduled.
 function fakeApp() {
   const log = { oscillators: [], gains: [], sources: [], disconnects: 0 };
   const param = () => {
-    const p = { value: 0, ramps: [] };
+    const p = { value: 0, ramps: [], targets: [], cancels: [] };
+    p.cancelScheduledValues = (t) => { p.cancels.push(t); };
+    p.setTargetAtTime = (v, t, tc) => { p.targets.push({ v, t, tc }); };
     p.setValueAtTime = (v) => { p.ramps.push(v); };
     p.linearRampToValueAtTime = (v) => { p.ramps.push(v); };
     p.exponentialRampToValueAtTime = (v) => { p.ramps.push(v); };
@@ -134,4 +136,36 @@ test('a finished tone and noise burst disconnect all of their nodes', () => {
   audio.playSlash();
   log.sources[0].onended();
   assert.equal(log.disconnects, 3, 'source, filter and envelope gain');
+});
+
+test('mute, unmute and volume changes glide the master gain instead of stepping it', () => {
+  const { app, log, context } = fakeApp();
+  context.currentTime = 2;
+  const audio = new AudioEngine(app);
+  const master = log.gains[0].gain;
+  const initial = master.value;
+  audio.setMuted(true);
+  audio.setMuted(false);
+  audio.setVolume(0.25);
+  assert.equal(master.value, initial, 'the gain value is never written directly');
+  assert.deepEqual(master.targets, [
+    { v: 0, t: 2, tc: MASTER_GAIN_SMOOTHING },
+    { v: initial, t: 2, tc: MASTER_GAIN_SMOOTHING },
+    { v: 0.25, t: 2, tc: MASTER_GAIN_SMOOTHING }
+  ]);
+  assert.equal(master.cancels.length, 3, 'each change drops the glide it replaces');
+  assert.ok(MASTER_GAIN_SMOOTHING * 3 <= 0.03, 'the glide must settle within about 20-30ms');
+});
+
+test('a volume change while muted is stored but leaves the master gain silent', () => {
+  const { app, log } = fakeApp();
+  const audio = new AudioEngine(app);
+  const master = log.gains[0].gain;
+  audio.setMuted(true);
+  audio.setVolume(0.9);
+  assert.equal(audio.volume, 0.9);
+  assert.equal(master.targets.length, 1);
+  audio.setMuted(false);
+  assert.equal(master.targets[1].v, 0.9);
+  assert.doesNotThrow(() => { const a = new AudioEngine(null); a.setMuted(true); a.setVolume(0.5); });
 });
