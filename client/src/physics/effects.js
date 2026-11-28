@@ -12,6 +12,12 @@ import { facingYawDeg } from '../facing.js';
 import { randomDirection, randomPick, randomRange, randomSpread } from '../random-dir.js';
 import { impactCarry } from '../impact-carry.js';
 
+// Every effect in this file is a glow or a see-through shape, so none of them
+// may darken the floor: a render component casts shadows by default, and the
+// sun's shadow pass does not skip blended materials. Turning it off also keeps
+// the particles out of the shadow pass altogether.
+const NO_SHADOW = { castShadows: false };
+
 // Each particle owns its material, and entity.destroy() does not free
 // materials, so both go together or the materials pile up over a session.
 function destroyParticle(entity) {
@@ -142,7 +148,7 @@ export function createExplosion(physics, x, y, z, rgb) {
   const particles = [];
   for (let i = 0; i < EXPLOSION_PARTICLES; i++) {
     const e = new Entity('explode');
-    e.addComponent('render', { type: 'sphere' });
+    e.addComponent('render', { type: 'sphere', ...NO_SHADOW });
     e.render.material = material;
     const scale = randomRange(EXPLOSION_SCALE_MIN, EXPLOSION_SCALE_RANGE);
     e.setLocalScale(scale, scale, scale);
@@ -232,7 +238,7 @@ function fireTrailPool(physics) {
   if (!physics._fireTrailPool) {
     physics._fireTrailPool = createPool(() => {
       const entity = new Entity('fireTrail');
-      entity.addComponent('render', { type: 'sphere' });
+      entity.addComponent('render', { type: 'sphere', ...NO_SHADOW });
       entity.render.material = makeFireParticleMaterial(FIRE_PALETTE[1].trail[0], FIRE_TRAIL_EMISSIVE_INTENSITY, FIRE_TRAIL_OPACITY);
       physics.app.root.addChild(entity);
       return entity;
@@ -257,7 +263,7 @@ function fireSparkPool(physics) {
   if (!physics._fireSparkPool) {
     physics._fireSparkPool = createPool(() => {
       const entity = new Entity('fireSpark');
-      entity.addComponent('render', { type: 'sphere' });
+      entity.addComponent('render', { type: 'sphere', ...NO_SHADOW });
       entity.render.material = makeFireParticleMaterial(FIRE_PALETTE[1].sparks[0], FIRE_SPARK_EMISSIVE_INTENSITY, 1);
       physics.app.root.addChild(entity);
       return entity;
@@ -534,7 +540,7 @@ export function createDashGhost(physics, playerId, x, y, z, angle) {
   const col = dashGhostColorsFor(playerId);
 
   const ghost = new Entity('dashGhost');
-  ghost.addComponent('render', { type: 'box' });
+  ghost.addComponent('render', { type: 'box', ...NO_SHADOW });
   const mat = new StandardMaterial();
   mat.diffuse = col.diffuse;
   mat.emissive = col.emissive;
@@ -567,7 +573,7 @@ export function spawnCrescentSlash(physics, playerId, x, z, angle) {
   // Built straight from the shared mesh and material: a primitive render type
   // would first create a box mesh instance only to have both swapped out.
   const meshInstance = new MeshInstance(getCrescentMesh(physics), getCrescentMaterial(physics), entity);
-  entity.addComponent('render', { meshInstances: [meshInstance] });
+  entity.addComponent('render', { meshInstances: [meshInstance], ...NO_SHADOW });
   // Per-slash state lives on the mesh instance, so one material serves every slash.
   meshInstance.setParameter('uTime', 0);
   meshInstance.setParameter('uAlpha', 1);
