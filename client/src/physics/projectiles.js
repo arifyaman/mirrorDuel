@@ -26,10 +26,16 @@ function corePalette(ownerId) {
   return FIRE_CORE_PALETTE[ownerId] || FIRE_CORE_PALETTE[1];
 }
 
-export function applyProjectilesLogic(physics, projectiles) {
-  const serverProjIds = new Set(projectiles.map(p => p.id));
+// Ids present in the snapshot being applied. Reused across snapshots so the
+// 60Hz apply path allocates nothing while no fireball spawns or dies.
+const liveIds = new Set();
 
-  for (const proj of projectiles) {
+export function applyProjectilesLogic(physics, projectiles) {
+  liveIds.clear();
+
+  for (let i = 0; i < projectiles.length; i++) {
+    const proj = projectiles[i];
+    liveIds.add(proj.id);
     let data = physics.projectileEntities.get(proj.id);
     if (!data) {
       const ownerId = proj.ownerId || 1;
@@ -58,18 +64,12 @@ export function applyProjectilesLogic(physics, projectiles) {
     data.entity.enabled = true;
   }
 
-  const toRemove = [];
-  for (const [id] of physics.projectileEntities) {
-    if (!serverProjIds.has(id)) {
-      toRemove.push(id);
-    }
-  }
-  for (const id of toRemove) {
-    const data = physics.projectileEntities.get(id);
-    if (data) {
-      const pos = data.entity.getPosition();
-      spawnFireImpactBurst(physics, data.ownerId, pos.x, pos.y, pos.z);
-    }
+  // Deleting the current entry while iterating a Map is well defined, so the
+  // fireballs the server dropped are removed in the same pass.
+  for (const [id, data] of physics.projectileEntities) {
+    if (liveIds.has(id)) continue;
+    const pos = data.entity.getPosition();
+    spawnFireImpactBurst(physics, data.ownerId, pos.x, pos.y, pos.z);
     destroyProjectile(physics, id);
   }
 }
