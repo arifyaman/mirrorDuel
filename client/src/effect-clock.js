@@ -7,8 +7,13 @@ export const REFERENCE_FPS = 60;
 export const REFERENCE_STEP = 0.016; // seconds of travel applied per reference frame
 export const MAX_EFFECT_DT = 0.05; // a hitch or a background tab must not fling particles away
 
+// Frame time in seconds as the effects see it: never longer than MAX_EFFECT_DT.
+export function clampEffectDt(dt) {
+  return Math.min(dt, MAX_EFFECT_DT);
+}
+
 export function frameStep(dt) {
-  return Math.min(dt, MAX_EFFECT_DT) * REFERENCE_FPS;
+  return clampEffectDt(dt) * REFERENCE_FPS;
 }
 
 // Milliseconds an effect ages for `frames` reference frames. Age advances with

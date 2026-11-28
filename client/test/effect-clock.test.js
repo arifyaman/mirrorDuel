@@ -28,3 +28,9 @@ test('many small frames age an effect by their total time', () => {
   for (let i = 0; i < 120; i++) age += ageStepMs(frameStep(1 / 120));
   near(age, 1000);
 });
+
+test('clampEffectDt passes normal frames through and caps long ones', async () => {
+  const { clampEffectDt, MAX_EFFECT_DT } = await import('../src/effect-clock.js');
+  assert.equal(clampEffectDt(1 / 60), 1 / 60);
+  assert.equal(clampEffectDt(2), MAX_EFFECT_DT);
+});

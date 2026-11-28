@@ -3,7 +3,8 @@ import { swapRemove } from '../swap-remove.js';
 import { PLAYER_PALETTE, playerPalette } from '../palette.js';
 import { toColor } from './to-color.js';
 import { gradientRgb } from '../color.js';
-import { REFERENCE_STEP, frameStep, ageStepMs } from '../effect-clock.js';
+import { REFERENCE_STEP, clampEffectDt, frameStep, ageStepMs } from '../effect-clock.js';
+import { stepHurtBounce } from '../hurt-bounce.js';
 
 // Each particle owns its material, and entity.destroy() does not free
 // materials, so both go together or the materials pile up over a session.
@@ -88,9 +89,12 @@ export function updateDashTrails(physics, dt) {
 }
 
 export function updateSlashes(physics, dt) {
+  // Clamped like the other effects: a hitch pauses the sweep instead of
+  // jumping past it or dropping the crescent unseen.
+  const step = clampEffectDt(dt);
   for (let i = physics._slashes.length - 1; i >= 0; i--) {
     const s = physics._slashes[i];
-    s.elapsed += dt;
+    s.elapsed += step;
 
     if (s.elapsed >= s.duration) {
       // The mesh and material are shared by every slash, so only the entity goes.
@@ -114,12 +118,7 @@ export function updateSlashes(physics, dt) {
 
 export function updateHurtBounces(physics, dt) {
   for (const [id, b] of physics._hurtBounces) {
-    b.velocity -= 15.0 * dt;
-    b.offset += b.velocity * dt;
-    if (b.offset <= 0) {
-      b.offset = 0;
-      physics._hurtBounces.delete(id);
-    }
+    if (stepHurtBounce(b, dt)) physics._hurtBounces.delete(id);
   }
 }
 

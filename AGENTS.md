@@ -64,7 +64,7 @@ A 3D arena-style 1v1 multiplayer game built with PlayCanvas (client) and Go WebT
   - Floor clamped to ±10 units
 - **Hurt Bounce**: Client-side vertical bounce visual on health drop
   - Triggers when client detects health decrease in snapshot
-  - Physics: initial upward velocity 4.0, gravity 15.0 — peak ~0.53u, settles in ~0.27s
+  - Physics: initial upward velocity 4.0, gravity 15.0 - peak ~0.53u at ~0.27s, lands after ~0.53s (closed-form arc in `client/src/hurt-bounce.js`, frame-rate independent)
   - Applied as Y offset in `applyPlayers()`, independent of server position
 
 ### Health-on-Skill-Use Regen
