@@ -39,7 +39,7 @@ const SHIELD_FS = `
     uniform vec3 uColor;
     uniform vec3 view_position; // set per camera by the engine
     uniform float uTime;
-    uniform float uPlayerAngle;
+    uniform vec2 uFacing;    // unit facing on XZ (sin, cos of the player angle), computed on the CPU
     uniform float uConeCos;  // cos(current half cone angle), computed on the CPU
     uniform float uConeFrac;
 
@@ -87,8 +87,7 @@ const SHIELD_FS = `
         float alpha = clamp(hexLine * 0.6 + fresnel * 0.55 + 0.15, 0.0, 1.0);
 
         vec2 dirXZ = normalize(vOffsetXZ);
-        vec2 facing = vec2(sin(uPlayerAngle), cos(uPlayerAngle));
-        float dp = dot(dirXZ, facing);
+        float dp = dot(dirXZ, uFacing);
 
         float cellJitter = (cellId - 0.5) * 0.15;
         float lineJitter = (1.0 - smoothstep(0.0, LINE_WIDTH * 2.0, edgeDist)) * 0.06;
@@ -125,9 +124,11 @@ export function createShieldEntity(physics, id, color) {
   mat.setParameter('uTime', 0);
   mat.setParameter('uConeCos', 1);
   mat.setParameter('uConeFrac', 0);
-  mat.setParameter('uPlayerAngle', 0);
+  // Reused every frame so the facing upload allocates nothing.
+  const facing = new Float32Array([0, 1]);
+  mat.setParameter('uFacing', facing);
 
-  return { entity, mat, time: 0, shieldCooldown: 0, playerAngle: 0, playerPos: { x: 0, y: 0, z: 0 } };
+  return { entity, mat, facing, time: 0, shieldCooldown: 0, playerAngle: 0, playerPos: { x: 0, y: 0, z: 0 } };
 }
 
 export function updateAllShields(physics, dt) {
@@ -145,7 +146,10 @@ export function updateAllShields(physics, dt) {
 
     const mat = sd.mat;
     mat.setParameter('uTime', sd.time);
-    mat.setParameter('uPlayerAngle', sd.playerAngle || 0);
+    const angle = sd.playerAngle || 0;
+    sd.facing[0] = Math.sin(angle);
+    sd.facing[1] = Math.cos(angle);
+    mat.setParameter('uFacing', sd.facing);
 
     const coneFrac = shieldConeFraction(shieldElapsed(sd.shieldCooldown));
     mat.setParameter('uConeCos', Math.cos(coneFrac * maxConeAngle));

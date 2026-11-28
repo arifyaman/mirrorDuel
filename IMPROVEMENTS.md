@@ -46,7 +46,9 @@ One item is implemented per iteration, and new ideas are appended as they come u
 - [ ] Give the boundary walls an animated energy shimmer.
 - [x] Shield shader: `uPlayerPos` equals the shield entity's world position; derive it from `matrix_model[3].xyz` in the vertex shader and drop the uniform.
 - [ ] Verify in a browser that the shield cone still opens toward the facing direction and follows the player while moving and dashing, now that the cone centre comes from the model matrix instead of `uPlayerPos`.
-- [ ] Shield shader: `uPlayerAngle` is only used for `sin`/`cos` per fragment; upload the facing as a `vec2` computed once on the CPU (as done for `uConeCos`).
+- [x] Shield shader: `uPlayerAngle` was only used for `sin`/`cos` per fragment; the facing is now uploaded as a `vec2 uFacing` computed once per frame on the CPU into a reused `Float32Array` (as done for `uConeCos`).
+- [ ] Verify in a browser that the shield cone still points along the facing direction with `uFacing` (same orientation as before for all four quadrants of the angle).
+- [ ] Shield shader: `normalize(vOffsetXZ)` and `normalize(vNormalObj)` run per fragment on a unit sphere; check whether the interpolation error is small enough to drop one of them or fold the cone test into the vertex shader as a varying dot product.
 - [ ] Shield: the sphere is a root entity repositioned every frame from `sd.playerPos`; parent it to the player entity (as done for the player light) and drop `playerPos` and the per-frame `setPosition`, checking that the hurt bounce offset is acceptable.
 - [x] Shield open/close timing in `updateAllShields` hard-codes the 7s cooldown and 1s duration; name them in one client constants table next to the HUD maxima.
 - [ ] Verify in a browser that the shield fresnel and fireball hotspot look identical with `view_position` (also during camera shake).
