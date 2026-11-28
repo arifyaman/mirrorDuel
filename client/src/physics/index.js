@@ -6,6 +6,7 @@ import { createExplosion, spawnCrescentSlash, clearAllEffects, updateEffects } f
 
 import { warmUpEffectShaders } from './warm-up.js';
 import { SimClock } from '../sim-clock.js';
+import { framesStalled } from '../frame-stall.js';
 import { QUALITY_PRESETS, DEFAULT_QUALITY } from '../quality.js';
 
 export class Physics {
@@ -36,12 +37,22 @@ export class Physics {
     this._crescentMaterial = null; // shared slash material, built on first slash, see slash-rigs.js
     this._fireParticleMaterial = null; // shared by every trail puff and spark, built on first use, see effects.js
     this._dashGhostMaterial = null; // shared by every dash ghost, built on first use, see effects.js
+    // Snapshots applied since the last rendered frame, see frame-stall.js.
+    this._snapshotsSinceFrame = 0;
     this.app = app;
     // Preset from quality.js; game.js replaces it with the ?quality= choice.
     this.quality = QUALITY_PRESETS[DEFAULT_QUALITY];
   }
 
+  // True while snapshots arrive but no frame is drawn (a hidden tab). The
+  // effects that snapshots spawn are skipped then: nobody sees them, and they
+  // only age in rendered frames, so they would pile up until the tab is back.
+  get framesStalled() {
+    return framesStalled(this._snapshotsSinceFrame);
+  }
+
   applySnapshot(players, projectiles) {
+    this._snapshotsSinceFrame++;
     applyPlayersLogic(this, players);
     applyProjectilesLogic(this, projectiles);
   }
@@ -57,7 +68,9 @@ export class Physics {
     updateProjectiles(this);
   }
 
+  // Called once per rendered frame.
   updateEffects(dt) {
+    this._snapshotsSinceFrame = 0;
     updateEffects(this, dt);
   }
 
@@ -80,6 +93,7 @@ export class Physics {
   }
 
   createExplosion(x, y, z, rgb) {
+    if (this.framesStalled) return;
     createExplosion(this, x, y, z, rgb);
   }
 
@@ -89,6 +103,7 @@ export class Physics {
   }
 
   spawnCrescentSlash(playerId, x, z, angle) {
+    if (this.framesStalled) return;
     spawnCrescentSlash(this, playerId, x, z, angle);
   }
 }

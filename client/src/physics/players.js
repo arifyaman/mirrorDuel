@@ -70,7 +70,8 @@ export function applyPlayersLogic(physics, players) {
       const dx = p.x - prevPos.x;
       const dz = p.z - prevPos.z;
       const dist = Math.sqrt(dx * dx + dz * dz);
-      if (dist > 0.28) {
+      // No ghosts while no frame is drawn (frame-stall.js): they would pile up.
+      if (dist > 0.28 && !physics.framesStalled) {
         createDashGhost(physics, p.id, prevPos.x, prevPos.y, prevPos.z, p.angle);
       }
     }
