@@ -76,3 +76,34 @@ test('fireball colours: HDR core and rim, in-range aura and light, tinted per pl
   assert.deepEqual([...PLAYER_PALETTE[2].fireAura], [0.3, 0.5, 1]);
   assert.deepEqual([...PLAYER_PALETTE[2].fireLight], [0.3, 0.5, 1]);
 });
+
+test('fire particle colours: in-range trail and spark triples, tinted per player, frozen', () => {
+  const sum = (v) => v[0] + v[1] + v[2];
+  for (const pal of [PLAYER_PALETTE[1], PLAYER_PALETTE[2], NEUTRAL_PALETTE]) {
+    assert.equal(pal.fireSparks.length, 3);
+    assert.ok(Object.isFrozen(pal.fireSparks));
+    for (const rgb of [pal.fireTrailCore, pal.fireTrailEdge, ...pal.fireSparks]) {
+      assert.equal(rgb.length, 3);
+      assert.ok(Object.isFrozen(rgb));
+      for (const c of rgb) assert.ok(c >= 0 && c <= 1);
+    }
+    // Trail puffs fade from a bright core to a darker edge; sparks go hot to cool.
+    assert.ok(sum(pal.fireTrailCore) > sum(pal.fireTrailEdge));
+    assert.ok(sum(pal.fireSparks[0]) > sum(pal.fireSparks[1]));
+    assert.ok(sum(pal.fireSparks[1]) > sum(pal.fireSparks[2]));
+  }
+  // Even the near-white hottest tones keep a clear red (P1) or blue (P2) lead.
+  for (const rgb of [PLAYER_PALETTE[1].fireTrailCore, PLAYER_PALETTE[1].fireTrailEdge, ...PLAYER_PALETTE[1].fireSparks]) {
+    assert.ok(rgb[0] > rgb[1] && rgb[1] > rgb[2], 'P1 fire particles are warm');
+  }
+  for (const rgb of [PLAYER_PALETTE[2].fireTrailCore, PLAYER_PALETTE[2].fireTrailEdge, ...PLAYER_PALETTE[2].fireSparks]) {
+    assert.ok(rgb[2] > rgb[1] && rgb[1] > rgb[0], 'P2 fire particles are cool');
+  }
+  // Pin the values so the move out of effects.js cannot have changed the look.
+  assert.deepEqual([...PLAYER_PALETTE[1].fireTrailCore], [1, 0.85, 0.5]);
+  assert.deepEqual([...PLAYER_PALETTE[1].fireTrailEdge], [1, 0.3, 0.05]);
+  assert.deepEqual(PLAYER_PALETTE[1].fireSparks.map((v) => [...v]), [[1, 0.95, 0.7], [1, 0.55, 0.15], [1, 0.25, 0.05]]);
+  assert.deepEqual([...PLAYER_PALETTE[2].fireTrailCore], [0.75, 0.9, 1]);
+  assert.deepEqual([...PLAYER_PALETTE[2].fireTrailEdge], [0.15, 0.4, 1]);
+  assert.deepEqual(PLAYER_PALETTE[2].fireSparks.map((v) => [...v]), [[0.8, 0.95, 1], [0.3, 0.6, 1], [0.1, 0.35, 1]]);
+});

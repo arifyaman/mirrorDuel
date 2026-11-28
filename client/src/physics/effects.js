@@ -1,6 +1,6 @@
 import { Color, Entity, ShaderMaterial, StandardMaterial, Vec3, BLEND_ADDITIVE, BLEND_NORMAL, CULLFACE_BACK, SEMANTIC_POSITION, SEMANTIC_TEXCOORD0, createMesh } from 'playcanvas';
 import { swapRemove } from '../swap-remove.js';
-import { playerPalette } from '../palette.js';
+import { PLAYER_PALETTE, playerPalette } from '../palette.js';
 
 // The particle effects were tuned as per-frame steps at 60Hz. `frameStep(dt)`
 // turns the real frame time into a number of those reference frames, so drift,
@@ -170,25 +170,24 @@ export function createExplosion(physics, x, y, z, rgb) {
 
 // ---- Fireball trail / sparks / impact ----
 
+// Fire particle colours as engine `Color`s, built once per player at module load
+// from the shared palette. The spark colours are shared by every spark material
+// and must never be mutated.
+function toColor(rgb) {
+  return new Color(rgb[0], rgb[1], rgb[2]);
+}
+
+function fireParticleColors(pal) {
+  return {
+    trailCore: toColor(pal.fireTrailCore),
+    trailEdge: toColor(pal.fireTrailEdge),
+    sparks: pal.fireSparks.map(toColor)
+  };
+}
+
 const FIRE_PALETTE = {
-  1: {
-    trailCore: new Color(1, 0.85, 0.5),
-    trailEdge: new Color(1, 0.3, 0.05),
-    sparks: [
-      new Color(1, 0.95, 0.7),
-      new Color(1, 0.55, 0.15),
-      new Color(1, 0.25, 0.05)
-    ]
-  },
-  2: {
-    trailCore: new Color(0.75, 0.9, 1),
-    trailEdge: new Color(0.15, 0.4, 1),
-    sparks: [
-      new Color(0.8, 0.95, 1),
-      new Color(0.3, 0.6, 1),
-      new Color(0.1, 0.35, 1)
-    ]
-  }
+  1: fireParticleColors(PLAYER_PALETTE[1]),
+  2: fireParticleColors(PLAYER_PALETTE[2])
 };
 
 // Look of the fire particles at spawn; the fades scale these same numbers down.
@@ -210,6 +209,7 @@ function makeFireParticleMaterial(color, emissiveIntensity, opacity) {
   return mat;
 }
 
+// An unknown owner falls back to player 1's fire, like the fireball core does.
 function firePalette(ownerId) {
   return FIRE_PALETTE[ownerId] || FIRE_PALETTE[1];
 }
