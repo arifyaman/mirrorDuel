@@ -1,12 +1,15 @@
 import { Color, Entity, ShaderMaterial, StandardMaterial, BLEND_ADDITIVE, BLEND_NORMAL, CULLFACE_BACK, SEMANTIC_POSITION, SEMANTIC_NORMAL } from 'playcanvas';
 import { PLAYER_PALETTE } from '../palette.js';
 import { projectileTravel } from '../projectile-motion.js';
+import { syncProjectiles } from '../projectile-sync.js';
 import { spawnFireTrailSegment, spawnFireSpark, spawnFireImpactBurst, clearFireParticles } from './effects.js';
 
 const CORE_SCALE = 0.18; // world diameter of the fireball core
 const LIGHT_HEIGHT = 0.15; // world units the glow light sits above the core
 const TRAIL_INTERVAL = 0.028; // seconds of flight time between trail segment spawns
 const SPARK_INTERVAL = 0.07; // seconds of flight time between spark spawns
+const TRAIL_BACK_OFFSET = 0.12; // world units behind the core a trail segment spawns
+const SPARK_LIFT = 0.05; // world units above the core an ember spawns
 
 // Engine colours for the aura and the light, built once per player at module
 // load from the shared palette so spawning a fireball allocates no Color.
@@ -29,53 +32,42 @@ function corePalette(ownerId) {
   return FIRE_CORE_PALETTE[ownerId] || FIRE_CORE_PALETTE[1];
 }
 
-// Ids present in the snapshot being applied. Reused across snapshots so the
-// 60Hz apply path allocates nothing while no fireball spawns or dies.
-const liveIds = new Set();
+// Builds the entity and the flight data for a fireball seen for the first time.
+function spawnProjectile(physics, proj) {
+  const ownerId = proj.ownerId || 1;
+  const { entity, mat, auraMat } = createFireballCore(physics, proj.id, ownerId);
+  // Placed once, on creation. updateProjectiles() owns the position from
+  // here on: resetting it on every snapshot would leave a fireball that
+  // has reached the end of its path at its start for a frame, and put its
+  // impact burst there.
+  entity.setPosition(proj.startX, proj.y, proj.startZ);
+  return {
+    entity,
+    mat,
+    auraMat,
+    ownerId,
+    spawnTime: physics.clock.timeOfTick(proj.spawnTick),
+    startX: proj.startX,
+    startY: proj.y,
+    startZ: proj.startZ,
+    dirX: proj.dirX,
+    dirZ: proj.dirZ,
+    speed: proj.speed,
+    maxReach: proj.maxReach,
+    lastTrailElapsed: -TRAIL_INTERVAL,
+    lastSparkElapsed: -SPARK_INTERVAL
+  };
+}
+
+// A fireball the server dropped bursts where it was last drawn.
+function burstProjectile(physics, id, data) {
+  const pos = data.entity.getPosition();
+  spawnFireImpactBurst(physics, data.ownerId, pos.x, pos.y, pos.z);
+  destroyProjectile(physics, id);
+}
 
 export function applyProjectilesLogic(physics, projectiles) {
-  liveIds.clear();
-
-  for (let i = 0; i < projectiles.length; i++) {
-    const proj = projectiles[i];
-    liveIds.add(proj.id);
-    let data = physics.projectileEntities.get(proj.id);
-    if (!data) {
-      const ownerId = proj.ownerId || 1;
-      const { entity, mat, auraMat } = createFireballCore(physics, proj.id, ownerId);
-      data = {
-        entity,
-        mat,
-        auraMat,
-        ownerId,
-        spawnTime: physics.clock.timeOfTick(proj.spawnTick),
-        startX: proj.startX,
-        startY: proj.y,
-        startZ: proj.startZ,
-        dirX: proj.dirX,
-        dirZ: proj.dirZ,
-        speed: proj.speed,
-        maxReach: proj.maxReach,
-        lastTrailElapsed: -TRAIL_INTERVAL,
-        lastSparkElapsed: -SPARK_INTERVAL
-      };
-      physics.projectileEntities.set(proj.id, data);
-      // Placed once, on creation. updateProjectiles() owns the position from
-      // here on: resetting it on every snapshot would leave a fireball that
-      // has reached the end of its path at its start for a frame, and put its
-      // impact burst there.
-      entity.setPosition(data.startX, data.startY, data.startZ);
-    }
-  }
-
-  // Deleting the current entry while iterating a Map is well defined, so the
-  // fireballs the server dropped are removed in the same pass.
-  for (const [id, data] of physics.projectileEntities) {
-    if (liveIds.has(id)) continue;
-    const pos = data.entity.getPosition();
-    spawnFireImpactBurst(physics, data.ownerId, pos.x, pos.y, pos.z);
-    destroyProjectile(physics, id);
-  }
+  syncProjectiles(physics.projectileEntities, projectiles, physics, spawnProjectile, burstProjectile);
 }
 
 export function updateProjectiles(physics) {
@@ -99,15 +91,15 @@ export function updateProjectiles(physics) {
     // Spawn trail segments behind the fireball at fixed flight-time intervals
     if (elapsed - data.lastTrailElapsed >= TRAIL_INTERVAL) {
       data.lastTrailElapsed = elapsed;
-      const backX = px - data.dirX * 0.12;
-      const backZ = pz - data.dirZ * 0.12;
+      const backX = px - data.dirX * TRAIL_BACK_OFFSET;
+      const backZ = pz - data.dirZ * TRAIL_BACK_OFFSET;
       spawnFireTrailSegment(physics, data.ownerId, backX, py, backZ);
     }
 
     // Spawn embers trickling off the fireball
     if (elapsed - data.lastSparkElapsed >= SPARK_INTERVAL) {
       data.lastSparkElapsed = elapsed;
-      spawnFireSpark(physics, data.ownerId, px, py + 0.05, pz);
+      spawnFireSpark(physics, data.ownerId, px, py + SPARK_LIFT, pz);
     }
   }
 }
