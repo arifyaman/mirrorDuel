@@ -11,6 +11,14 @@ function frameStep(dt) {
   return Math.min(dt, MAX_EFFECT_DT) * REFERENCE_FPS;
 }
 
+// Each particle owns its material, and entity.destroy() does not free
+// materials, so both go together or the materials pile up over a session.
+function destroyParticle(entity) {
+  const mat = entity.render.material;
+  entity.destroy();
+  mat.destroy();
+}
+
 export function updateExplosions(physics, dt) {
   const now = performance.now();
   const frames = frameStep(dt);
@@ -20,8 +28,7 @@ export function updateExplosions(physics, dt) {
     const elapsed = now - exp.startTime;
     if (elapsed >= exp.duration) {
       for (const p of exp.particles) {
-        if (p.entity.parent) p.entity.parent.removeChild(p.entity);
-        p.entity.destroy();
+        destroyParticle(p.entity);
       }
       physics._explosions.splice(i, 1);
       continue;
@@ -61,8 +68,7 @@ export function updateDashTrails(physics, dt) {
     const t = physics._dashTrails[i];
     const elapsed = now - t.createdAt;
     if (elapsed >= t.duration) {
-      if (t.entity.parent) t.entity.parent.removeChild(t.entity);
-      t.entity.destroy();
+      destroyParticle(t.entity);
       physics._dashTrails.splice(i, 1);
       continue;
     }
@@ -226,8 +232,7 @@ export function updateFireTrail(physics, dt) {
     const t = physics._fireTrails[i];
     const elapsed = now - t.createdAt;
     if (elapsed >= t.duration) {
-      if (t.entity.parent) t.entity.parent.removeChild(t.entity);
-      t.entity.destroy();
+      destroyParticle(t.entity);
       physics._fireTrails.splice(i, 1);
       continue;
     }
@@ -287,8 +292,7 @@ export function updateFireSparks(physics, dt) {
     const p = physics._fireSparks[i];
     const elapsed = now - p.startTime;
     if (elapsed >= p.duration) {
-      if (p.entity.parent) p.entity.parent.removeChild(p.entity);
-      p.entity.destroy();
+      destroyParticle(p.entity);
       physics._fireSparks.splice(i, 1);
       continue;
     }
@@ -352,8 +356,7 @@ export function updateFireImpacts(physics, dt) {
     const elapsed = now - imp.startTime;
     if (elapsed >= imp.duration) {
       for (const p of imp.particles) {
-        if (p.entity.parent) p.entity.parent.removeChild(p.entity);
-        p.entity.destroy();
+        destroyParticle(p.entity);
       }
       physics._fireImpacts.splice(i, 1);
       continue;
@@ -377,21 +380,18 @@ export function updateFireImpacts(physics, dt) {
 
 export function clearFireParticles(physics) {
   for (const t of physics._fireTrails) {
-    if (t.entity.parent) t.entity.parent.removeChild(t.entity);
-    t.entity.destroy();
+    destroyParticle(t.entity);
   }
   physics._fireTrails.length = 0;
 
   for (const p of physics._fireSparks) {
-    if (p.entity.parent) p.entity.parent.removeChild(p.entity);
-    p.entity.destroy();
+    destroyParticle(p.entity);
   }
   physics._fireSparks.length = 0;
 
   for (const imp of physics._fireImpacts) {
     for (const p of imp.particles) {
-      if (p.entity.parent) p.entity.parent.removeChild(p.entity);
-      p.entity.destroy();
+      destroyParticle(p.entity);
     }
   }
   physics._fireImpacts.length = 0;
