@@ -165,7 +165,8 @@ export function cleanupPlayerEntities(physics) {
 
 function createGlowingPlayer(physics, id, color, emissiveColor, lightColor, lightIntensity) {
   const entity = new Entity('player' + id);
-  entity.addComponent('render', { type: 'box' });
+  // Each material goes in with its render component, so the box is built with
+  // it instead of with the default material that is then swapped out.
   const material = new StandardMaterial();
   material.diffuse = color;
   material.emissive = emissiveColor;
@@ -173,14 +174,13 @@ function createGlowingPlayer(physics, id, color, emissiveColor, lightColor, ligh
   material.roughness = 0.2;
   material.metalness = 0.8;
   material.update();
-  entity.render.material = material;
+  entity.addComponent('render', { type: 'box', material });
   entity.setLocalScale(PLAYER_SCALE, PLAYER_SCALE, PLAYER_SCALE);
 
   // Only the body above casts a shadow; the glow, edge and indicator layers
   // are light, not solid shapes.
   // Outer glow layer (slightly larger, brighter)
   const glow = new Entity('glow' + id);
-  const glowRender = glow.addComponent('render', { type: 'box', ...NO_SHADOW });
   const glowMat = new StandardMaterial();
   glowMat.diffuse = emissiveColor;
   glowMat.emissive = emissiveColor;
@@ -189,33 +189,31 @@ function createGlowingPlayer(physics, id, color, emissiveColor, lightColor, ligh
   glowMat.blendType = BLEND_NORMAL;
   glowMat.alphaWrite = false;
   glowMat.update();
-  glowRender.material = glowMat;
+  glow.addComponent('render', { type: 'box', material: glowMat, ...NO_SHADOW });
   glow.setLocalScale(0.65, 0.65, 0.65);
 
   entity.addChild(glow);
 
   // Inner bright edge (wireframe-like overlay)
   const edges = new Entity('edges' + id);
-  const edgeRender = edges.addComponent('render', { type: 'box', ...NO_SHADOW });
   const edgeMat = new StandardMaterial();
   edgeMat.diffuse = emissiveColor;
   edgeMat.emissive = emissiveColor;
   edgeMat.emissiveIntensity = 2.0;
   edgeMat.update();
-  edgeRender.material = edgeMat;
+  edges.addComponent('render', { type: 'box', material: edgeMat, ...NO_SHADOW });
   edges.setLocalScale(0.52, 0.52, 0.52);
 
   entity.addChild(edges);
 
   // Green forward indicator (bright glowing)
   const indicator = new Entity('indicator' + id);
-  indicator.addComponent('render', { type: 'box', ...NO_SHADOW });
   const indMat = new StandardMaterial();
   indMat.diffuse = toColor(INDICATOR_COLORS.diffuse);
   indMat.emissive = toColor(INDICATOR_COLORS.emissive);
   indMat.emissiveIntensity = INDICATOR_EMISSIVE_INTENSITY;
   indMat.update();
-  indicator.render.material = indMat;
+  indicator.addComponent('render', { type: 'box', material: indMat, ...NO_SHADOW });
   indicator.setLocalScale(1.1, 1.1, 0.2);
   indicator.setPosition(0, 0, -0.3);
   indicator.enabled = false;
