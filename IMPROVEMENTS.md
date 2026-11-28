@@ -33,7 +33,12 @@ One item is implemented per iteration, and new ideas are appended as they come u
 - [ ] Verify in a browser that the fireball trail, the embers and the impact burst have the same colours as before for both players.
 - [x] Palette triples become engine `Color`s in one place: `toColor(rgb)` in `client/src/physics/to-color.js`, used by `effects.js` (fire particles, explosion, dash ghost), `projectiles.js` (aura, light), `players.js` (body, glow, light) and `ui.js` (cooldown bars). Same colours as before; covered by `client/test/to-color.test.js`, the first unit test that imports the engine under Node.
 - [ ] Verify in a browser that player bodies, dash ghosts, the death explosion and the cooldown bars have the same colours as before the `toColor` change.
-- [ ] `spawnFireTrailSegment` in `effects.js` still builds its core/edge mix with a hand-written `new Color(...)`; replace it together with the planned quantised mix steps.
+- [x] Fire trail puffs no longer build a `Color` each: every player has 8 precomputed tones from trail core to trail edge (`gradientRgb` in `color.js`, unit tested) and a puff picks one at random. The mix was a continuous random blend before, so the trail now has 8 shades instead of unlimited ones.
+- [ ] Verify in a browser that the fireball trail still reads as a smooth core-to-edge flicker with 8 tones; raise `FIRE_TRAIL_TONES` if banding is visible.
+- [ ] Trail puffs with the same tone could share one material per (player, tone, fade step) instead of owning one each; that would remove the per-puff material and the per-frame `mat.update()`, at the cost of quantising the fade.
+- [ ] Trail puffs and sparks are default sphere primitives; check whether one shared low-segment sphere mesh reads the same at 0.09-0.14 units.
+- [ ] `updateFireTrail` ages puffs with `performance.now()` while the explosion ages with the clamped frame time; move the trail, sparks and burst to the same clamped clock so a hitch cannot skip their fade.
+- [ ] Use `mixRgb` for the hit flash toward white and other per-channel blends still written out by hand in `client/src`.
 - [ ] `scene.js` and `ui.js` carry about 20 literal `new Color(r, g, b)` values (floor, grid, walls, obstacles, health bar tiers); move them to a named `SCENE_COLORS` table of triples so the arena look is tuned in one file.
 - [ ] Engine classes import fine under `node --test` (no canvas needed for `Color`, `Vec3`, `Quat`); use that to unit test small engine-side helpers such as the camera follow maths and the health bar tier pick.
 - [x] The forward indicator's green is now `INDICATOR_COLORS` (`diffuse` / `emissive`) in `palette.js`, built through `toColor` in `players.js`, with its emissive intensity named; same values, pinned by a unit test.
@@ -44,7 +49,6 @@ One item is implemented per iteration, and new ideas are appended as they come u
 - [ ] `players.js` no longer imports `Color` (dropped as unused with the indicator change); check the other files in `client/src/physics` and `client/src` for unused engine imports the same way.
 - [ ] `INDICATOR_COLORS.diffuse` and `.emissive` differ only by 0.1 in blue; check in a browser whether one triple is enough.
 - [ ] Shield and slash shaders receive palette triples via `setParameter`; check that they pass the frozen palette array directly (no per-spawn copy) and document that the engine does not mutate it.
-- [ ] `spawnFireTrailSegment` allocates a `Color` per trail puff for the core/edge mix; quantise the mix to a few precomputed steps per player so a puff allocates only its material.
 - [ ] The slash crescent and shield shaders may still carry their own per-player colour literals; grep the shader sources for hard-coded `vec3(` colours and route them through uniforms fed from `palette.js`.
 - [ ] Dash ghost colour: check whether it reads `PLAYER_PALETTE.body` or its own copy, and name its opacity / emissive constants like the fire particle ones.
 - [ ] The palette tests repeat "warm for player 1, cool for player 2" per group; add one table-driven test that walks every RGB triple in an entry (nested ones included) so a new colour key is covered without a new test.

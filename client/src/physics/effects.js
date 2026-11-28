@@ -1,7 +1,8 @@
-import { Color, Entity, ShaderMaterial, StandardMaterial, Vec3, BLEND_ADDITIVE, BLEND_NORMAL, CULLFACE_BACK, SEMANTIC_POSITION, SEMANTIC_TEXCOORD0, createMesh } from 'playcanvas';
+import { Entity, ShaderMaterial, StandardMaterial, Vec3, BLEND_ADDITIVE, BLEND_NORMAL, CULLFACE_BACK, SEMANTIC_POSITION, SEMANTIC_TEXCOORD0, createMesh } from 'playcanvas';
 import { swapRemove } from '../swap-remove.js';
 import { PLAYER_PALETTE, playerPalette } from '../palette.js';
 import { toColor } from './to-color.js';
+import { gradientRgb } from '../color.js';
 
 // The particle effects were tuned as per-frame steps at 60Hz. `frameStep(dt)`
 // turns the real frame time into a number of those reference frames, so drift,
@@ -171,13 +172,16 @@ export function createExplosion(physics, x, y, z, rgb) {
 
 // ---- Fireball trail / sparks / impact ----
 
+// Each trail puff picks one of this many tones between the palette's trail core
+// and trail edge colour, so a puff never has to build a colour of its own.
+const FIRE_TRAIL_TONES = 8;
+
 // Fire particle colours as engine `Color`s, built once per player at module load
-// from the shared palette. The spark colours are shared by every spark material
-// and must never be mutated.
+// from the shared palette. They are shared by every trail and spark material and
+// must never be mutated.
 function fireParticleColors(pal) {
   return {
-    trailCore: toColor(pal.fireTrailCore),
-    trailEdge: toColor(pal.fireTrailEdge),
+    trail: gradientRgb(pal.fireTrailCore, pal.fireTrailEdge, FIRE_TRAIL_TONES).map(toColor),
     sparks: pal.fireSparks.map(toColor)
   };
 }
@@ -212,13 +216,8 @@ function firePalette(ownerId) {
 }
 
 export function spawnFireTrailSegment(physics, ownerId, x, y, z) {
-  const pal = firePalette(ownerId);
-  const t = Math.random();
-  const color = new Color(
-    pal.trailCore.r + (pal.trailEdge.r - pal.trailCore.r) * t,
-    pal.trailCore.g + (pal.trailEdge.g - pal.trailCore.g) * t,
-    pal.trailCore.b + (pal.trailEdge.b - pal.trailCore.b) * t
-  );
+  const tones = firePalette(ownerId).trail;
+  const color = tones[(Math.random() * tones.length) | 0];
 
   const seg = new Entity('fireTrail');
   seg.addComponent('render', { type: 'sphere' });
