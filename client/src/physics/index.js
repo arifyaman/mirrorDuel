@@ -1,7 +1,7 @@
 import { applyPlayersLogic, cleanupPlayerEntities } from './players.js';
 import { applyProjectilesLogic, updateProjectiles } from './projectiles.js';
 import { updateAllShields } from './shields.js';
-import { createHurtBounce } from '../hurt-bounce.js';
+import { createHurtBounce, restartHurtBounce } from '../hurt-bounce.js';
 import { createExplosion, spawnCrescentSlash, clearAllEffects, updateEffects } from './effects.js';
 
 import { SimClock } from '../sim-clock.js';
@@ -62,7 +62,9 @@ export class Physics {
   }
 
   bouncePlayer(id) {
-    this._hurtBounces.set(id, createHurtBounce());
+    const airborne = this._hurtBounces.get(id);
+    if (airborne) restartHurtBounce(airborne);
+    else this._hurtBounces.set(id, createHurtBounce());
   }
 
   createExplosion(x, y, z, rgb) {

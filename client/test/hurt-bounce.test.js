@@ -3,7 +3,10 @@ import assert from 'node:assert/strict';
 import {
   HURT_BOUNCE_DURATION,
   HURT_BOUNCE_PEAK,
+  HURT_BOUNCE_MAX_HEIGHT,
+  HURT_BOUNCE_MIN_RISE,
   createHurtBounce,
+  restartHurtBounce,
   stepHurtBounce,
   hurtBounceOnSnapshot,
   hurtBounceY,
@@ -30,7 +33,11 @@ test('arc matches the documented hop: peak ~0.53u, lands after ~0.53s', () => {
 });
 
 test('a new bounce starts on the ground', () => {
-  assert.deepEqual(createHurtBounce(), { elapsed: 0, offset: 0, baseY: null });
+  const b = createHurtBounce();
+  assert.equal(b.elapsed, 0);
+  assert.equal(b.offset, 0);
+  assert.equal(b.baseY, null);
+  assert.equal(b.duration, HURT_BOUNCE_DURATION);
 });
 
 test('peak and length are the same at 30, 60 and 144Hz', () => {
@@ -77,4 +84,69 @@ test('a landed hop draws exactly the server height, with no snapshot needed', ()
   hurtBounceOnSnapshot(b, -0.2);
   while (!stepHurtBounce(b, 1 / 60));
   assert.equal(hurtBounceY(b), -0.2);
+});
+
+// Steps a bounce to landing and returns the highest offset and the largest
+// frame-to-frame height change seen on the way.
+function land(b, dt) {
+  let peak = b.offset;
+  let prev = b.offset;
+  let jump = 0;
+  let frames = 0;
+  for (;;) {
+    const done = stepHurtBounce(b, dt);
+    jump = Math.max(jump, Math.abs(b.offset - prev));
+    prev = b.offset;
+    peak = Math.max(peak, b.offset);
+    if (done) return { peak, jump };
+    if (++frames > 10000) assert.fail('bounce never landed');
+  }
+}
+
+test('a second hit in the air keeps the height and the server height', () => {
+  const b = createHurtBounce();
+  hurtBounceOnSnapshot(b, -0.2);
+  for (let i = 0; i < 5; i++) stepHurtBounce(b, 1 / 60);
+  const height = b.offset;
+  assert.ok(height > 0.2 && height + HURT_BOUNCE_MIN_RISE < HURT_BOUNCE_PEAK);
+  assert.equal(restartHurtBounce(b), b);
+  assert.equal(b.elapsed, 0);
+  assert.equal(b.offset, height);
+  assert.equal(hurtBounceY(b), -0.2 + height);
+  const { peak, jump } = land(b, 1 / 144);
+  assert.ok(Math.abs(peak - HURT_BOUNCE_PEAK) < 0.01, `tops out at the normal peak: ${peak}`);
+  assert.ok(jump < 0.05, `no snap on the way down: ${jump}`);
+  assert.equal(b.offset, 0);
+});
+
+test('a second hit near the top still gives a small visible rise', () => {
+  const b = createHurtBounce();
+  while (b.elapsed < HURT_BOUNCE_DURATION / 2) stepHurtBounce(b, 1 / 240);
+  const height = b.offset;
+  restartHurtBounce(b);
+  const { peak } = land(b, 1 / 240);
+  assert.ok(Math.abs(peak - (height + HURT_BOUNCE_MIN_RISE)) < 0.01, `peak ${peak}`);
+});
+
+test('a run of fast hits never lifts the player above the ceiling', () => {
+  const b = createHurtBounce();
+  let peak = 0;
+  for (let hit = 0; hit < 200; hit++) {
+    for (let i = 0; i < 3; i++) {
+      stepHurtBounce(b, 1 / 60);
+      peak = Math.max(peak, b.offset);
+    }
+    restartHurtBounce(b);
+  }
+  assert.ok(peak <= HURT_BOUNCE_MAX_HEIGHT + 1e-9, `peak ${peak}`);
+  assert.ok(land(b, 1 / 60).peak <= HURT_BOUNCE_MAX_HEIGHT + 1e-9);
+  assert.equal(b.offset, 0);
+});
+
+test('a hit on a hop that has just landed behaves like a fresh hop', () => {
+  const b = createHurtBounce();
+  while (!stepHurtBounce(b, 1 / 60));
+  restartHurtBounce(b);
+  assert.equal(b.duration, HURT_BOUNCE_DURATION);
+  assert.ok(Math.abs(land(b, 1 / 144).peak - HURT_BOUNCE_PEAK) < 0.01);
 });
