@@ -33,6 +33,7 @@ import { forgetAbsentPlayers, deadPlayerLeft } from './snapshot-memory.js';
 import { OPPONENT_UNKNOWN, hasOpponent, nextOpponentState, opponentJustLeft, opponentPingVisible, statusLine } from './room-status.js';
 import { perfEnabled } from './perf-stats.js';
 import { qualitySettings } from './quality.js';
+import { GRAPHICS_DEVICE_OPTIONS } from './device-options.js';
 
 const COOLDOWN_CIRCUMFERENCE = 2 * Math.PI * 32;
 const PITCH_BY_PLAYER = { 1: 1.0, 2: 0.92 };
@@ -50,7 +51,7 @@ export class Game {
     document.head.appendChild(link);
 
     this.app = new Application(this.canvas, {
-      graphicsDeviceOptions: { antialias: false }
+      graphicsDeviceOptions: GRAPHICS_DEVICE_OPTIONS
     });
     this.quality = qualitySettings(window.location.search);
     // Before the canvas is sized: the cap only takes effect on the next resize.
