@@ -1,24 +1,27 @@
 import { Color, Entity, ShaderMaterial, StandardMaterial, BLEND_ADDITIVE, BLEND_NORMAL, CULLFACE_BACK, SEMANTIC_POSITION, SEMANTIC_NORMAL } from 'playcanvas';
+import { PLAYER_PALETTE } from '../palette.js';
 import { spawnFireTrailSegment, spawnFireSpark, spawnFireImpactBurst, clearFireParticles } from './effects.js';
 
 const TRAIL_INTERVAL = 0.028; // seconds of flight time between trail segment spawns
 const SPARK_INTERVAL = 0.07; // seconds of flight time between spark spawns
 
+// Engine colours for the aura and the light, built once per player at module
+// load from the shared palette so spawning a fireball allocates no Color.
+function fireColors(pal) {
+  return {
+    core: pal.fireCore,
+    edge: pal.fireEdge,
+    aura: new Color(pal.fireAura[0], pal.fireAura[1], pal.fireAura[2]),
+    light: new Color(pal.fireLight[0], pal.fireLight[1], pal.fireLight[2])
+  };
+}
+
 const FIRE_CORE_PALETTE = {
-  1: {
-    core: [3.0, 2.5, 1.7],
-    edge: [2.4, 0.35, 0.12],
-    aura: new Color(1, 0.35, 0.12),
-    light: new Color(1, 0.4, 0.15)
-  },
-  2: {
-    core: [2.1, 2.4, 3.0],
-    edge: [0.25, 0.45, 2.4],
-    aura: new Color(0.3, 0.5, 1),
-    light: new Color(0.3, 0.5, 1)
-  }
+  1: fireColors(PLAYER_PALETTE[1]),
+  2: fireColors(PLAYER_PALETTE[2])
 };
 
+// An unknown owner falls back to player 1's fireball, as it always has.
 function corePalette(ownerId) {
   return FIRE_CORE_PALETTE[ownerId] || FIRE_CORE_PALETTE[1];
 }
