@@ -118,10 +118,17 @@ function updateSlashes(physics, dt) {
       continue;
     }
 
-    s.meshInstance.setParameter('uTime', s.elapsed);
-    s.meshInstance.setParameter('uSweep', slashSweep(s.elapsed));
-    s.meshInstance.setParameter('uAlpha', slashAlpha(s.elapsed));
+    setSlashUniforms(s.meshInstance, s.elapsed);
   }
+}
+
+// The three animated crescent uniforms all follow from the slash's age. Used at
+// spawn (age 0) and every frame after, so a new slash can never be drawn with
+// the uniforms unset, whatever the order of snapshot handling and effect update.
+function setSlashUniforms(meshInstance, elapsed) {
+  meshInstance.setParameter('uTime', elapsed);
+  meshInstance.setParameter('uSweep', slashSweep(elapsed));
+  meshInstance.setParameter('uAlpha', slashAlpha(elapsed));
 }
 
 function updateHurtBounces(physics, dt) {
@@ -592,9 +599,7 @@ export function spawnCrescentSlash(physics, playerId, x, z, angle) {
   const meshInstance = new MeshInstance(getCrescentMesh(physics), getCrescentMaterial(physics), entity);
   entity.addComponent('render', { meshInstances: [meshInstance], ...NO_SHADOW });
   // Per-slash state lives on the mesh instance, so one material serves every slash.
-  meshInstance.setParameter('uTime', 0);
-  meshInstance.setParameter('uAlpha', 1);
-  meshInstance.setParameter('uSweep', 0);
+  setSlashUniforms(meshInstance, 0);
   // Bright core, darker shade of the same hue for the inner edge.
   meshInstance.setParameter('uColorCore', palette.slashCore);
   meshInstance.setParameter('uColorEdge', palette.slashEdge);

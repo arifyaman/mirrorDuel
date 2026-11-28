@@ -64,3 +64,11 @@ test('crescent reaches zero opacity exactly when it is removed', () => {
   const last = slashAlpha(SLASH_DURATION - 1 / 144);
   assert.ok(last > 0 && last < 0.03);
 });
+
+// spawnCrescentSlash sets the uniforms from age 0 through the same functions
+// the per-frame update uses, so these are the values a new slash starts with.
+test('a new slash starts closed, fully opaque and not expired', () => {
+  assert.equal(slashSweep(0), 0);
+  assert.equal(slashAlpha(0), 1);
+  assert.equal(slashExpired(0), false);
+});

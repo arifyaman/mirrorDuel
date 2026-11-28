@@ -1,6 +1,6 @@
 import { applyPlayersLogic, cleanupPlayerEntities } from './players.js';
 import { applyProjectilesLogic, updateProjectiles } from './projectiles.js';
-import { updateAllShields, destroyShield } from './shields.js';
+import { updateAllShields } from './shields.js';
 import { createHurtBounce } from '../hurt-bounce.js';
 import { createExplosion, spawnCrescentSlash, clearAllEffects, updateEffects } from './effects.js';
 
