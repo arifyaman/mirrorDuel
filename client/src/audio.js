@@ -58,6 +58,12 @@ export class AudioEngine {
     return this.ctx.currentTime;
   }
 
+  // True when nothing would be heard: no audio context, or muted. Sounds are then
+  // not scheduled at all, instead of building nodes that play into a zero gain.
+  _silent() {
+    return !this.ctx || this.muted;
+  }
+
   // Cached 1s white-noise buffer, sliced/played back for whoosh/impact texture.
   _getNoiseBuffer() {
     if (this._noiseBuffer) return this._noiseBuffer;
@@ -81,7 +87,7 @@ export class AudioEngine {
   // ---- Low-level building blocks ----
 
   _tone(freqStart, freqEnd, duration, { type = 'sine', gain = 0.3, attack = 0.005, filterFreq = null, filterQ = 1, delay = 0 } = {}) {
-    if (!this.ctx) return;
+    if (this._silent()) return;
     const ctx = this.ctx;
     const t0 = this._now() + delay;
 
@@ -115,7 +121,7 @@ export class AudioEngine {
   }
 
   _noiseBurst(duration, { gain = 0.3, attack = 0.005, filterType = 'bandpass', freqStart = 1000, freqEnd = 1000, q = 1, delay = 0 } = {}) {
-    if (!this.ctx) return;
+    if (this._silent()) return;
     const ctx = this.ctx;
     const t0 = this._now() + delay;
 
@@ -201,7 +207,7 @@ export class AudioEngine {
 
   // Soft tick when one of the local player's HUD skills comes off cooldown.
   playSkillReady(skillIndex) {
-    if (!this.ctx) return;
+    if (this._silent()) return;
     const freq = READY_TICK_FREQS[skillIndex];
     if (!freq) return;
     const now = this._now();

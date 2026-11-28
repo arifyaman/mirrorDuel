@@ -6,7 +6,7 @@ const { AudioEngine, READY_TICK_FREQS, READY_TICK_GAIN, READY_TICK_STAGGER } = a
 
 // Minimal Web Audio stub that records what gets scheduled.
 function fakeApp() {
-  const log = { oscillators: [], gains: [] };
+  const log = { oscillators: [], gains: [], sources: [], disconnects: 0 };
   const param = () => {
     const p = { value: 0, ramps: [] };
     p.setValueAtTime = (v) => { p.ramps.push(v); };
@@ -14,9 +14,13 @@ function fakeApp() {
     p.exponentialRampToValueAtTime = (v) => { p.ramps.push(v); };
     return p;
   };
-  const node = (extra) => ({ connect() {}, disconnect() {}, ...extra });
+  const node = (extra) => ({ connect() {}, disconnect() { log.disconnects++; }, ...extra });
   const context = {
     currentTime: 0,
+    sampleRate: 8,
+    createBuffer(channels, length) { const data = new Float32Array(length); return { getChannelData: () => data }; },
+    createBufferSource() { const src = node({ start() {}, stop() {} }); log.sources.push(src); return src; },
+    createBiquadFilter() { return node({ type: '', frequency: param(), Q: param() }); },
     destination: node({}),
     createGain() { const g = node({ gain: param() }); log.gains.push(g); return g; },
     createOscillator() {
@@ -84,4 +88,50 @@ test('a ready tick is not delayed once the stagger gap has passed', () => {
   const starts = log.oscillators.map((o) => o.startedAt);
   assert.ok(near(starts[1], 1 + READY_TICK_STAGGER), 'a tick inside the gap waits only for the rest of it');
   assert.ok(near(starts[2], 3), 'a later tick plays at once');
+});
+
+const COMBAT_SOUNDS = ['playFire', 'playDash', 'playShieldActivate', 'playShieldBlock', 'playPerfectBlock', 'playSlash', 'playHit', 'playDeath', 'playUiClick'];
+
+test('every sound schedules at least one source while unmuted', () => {
+  for (const name of COMBAT_SOUNDS) {
+    const { app, log } = fakeApp();
+    new AudioEngine(app)[name]();
+    assert.ok(log.oscillators.length + log.sources.length > 0, name);
+  }
+});
+
+test('no audio node is created while muted', () => {
+  const { app, log } = fakeApp();
+  const audio = new AudioEngine(app);
+  audio.setMuted(true);
+  for (const name of COMBAT_SOUNDS) audio[name]();
+  audio.playSkillReady(0);
+  assert.equal(log.oscillators.length, 0);
+  assert.equal(log.sources.length, 0);
+  assert.equal(log.gains.length, 1, 'only the master gain exists');
+});
+
+test('a ready tick skipped while muted does not delay the next one after unmuting', () => {
+  const { app, log, context } = fakeApp();
+  context.currentTime = 2;
+  const audio = new AudioEngine(app);
+  audio.setMuted(true);
+  audio.playSkillReady(0);
+  audio.playSkillReady(1);
+  audio.setMuted(false);
+  audio.playSkillReady(2);
+  assert.equal(log.oscillators.length, 1);
+  assert.ok(near(log.oscillators[0].startedAt, 2));
+});
+
+test('a finished tone and noise burst disconnect all of their nodes', () => {
+  const { app, log } = fakeApp();
+  const audio = new AudioEngine(app);
+  audio.playUiClick();
+  log.oscillators[0].onended();
+  assert.equal(log.disconnects, 2, 'oscillator and envelope gain');
+  log.disconnects = 0;
+  audio.playSlash();
+  log.sources[0].onended();
+  assert.equal(log.disconnects, 3, 'source, filter and envelope gain');
 });
