@@ -20,6 +20,7 @@ One item is implemented per iteration, and new ideas are appended as they come u
 - [x] Low-health vignette: a red edge glow on the local player's screen once their health enters the red health-bar band (under 30%), deepening as health falls and breathing slowly (no breathing under `prefers-reduced-motion`); the centre stays clear, it is hidden when dead or healed back up, the DOM is only written when the quantised strength changes, and it is removed with the HUD on disconnect.
 - [x] Slash crescent: every slash now reuses one cached crescent mesh and one shared material, with `uTime`/`uSweep`/`uAlpha` and the two colours set per mesh instance, so a slash no longer builds and destroys a vertex buffer, an index buffer and a material (previously up to 4 per second with both players slashing). The shader sources are module constants, the two integer `pow()` calls (rim `v^4`, streak `s^6`) are plain multiplies folded into one colour add, and `onSlashEvent` reuses a scratch `Vec3`.
 - [x] Server: `config/config_test.go` pins every balance number in `Default()` (movement, knockback, health, heal, and the projectile/dash/shield/slash tables), the default ports, and that each `Default()` call returns independent data, so an accidental balance edit fails the test run. It pins the values in code (`MaxReach` 13, `PerfectBlockWindow` 0.35), which differ from AGENTS.md; the doc fix stays open below.
+- [x] Particle effects are frame-rate independent: explosion, dash ghost, fire trail, fire spark and fire impact updates now take the real frame `dt` instead of assuming a fixed `0.016` step, and their per-frame drag (`0.96`/`0.94`/`0.9`) and spark gravity are scaled by the number of 60Hz reference frames elapsed. At 60Hz the motion is unchanged; at 120Hz+ particles no longer fly twice as far and at 30Hz they no longer stall. `dt` is capped at 50ms so a hitch cannot fling particles away.
 
 ## Shaders / VFX
 
@@ -41,7 +42,11 @@ One item is implemented per iteration, and new ideas are appended as they come u
 - [ ] Slash crescent: `createCrescentMesh` builds JS arrays with `push`; the `thickness`/`segments`/`taperPower` options are never passed, so turn them into named constants.
 - [ ] Dash ghosts, explosion, fire trail/spark/impact particles each create a `StandardMaterial` per particle and call `mat.update()` every frame to fade; move the fade to per-mesh-instance parameters on one shared material per colour, as done for the slash.
 - [ ] Dash ghosts and particles are destroyed without destroying their per-entity materials; free them (or share them) so they do not accumulate over a long session.
-- [ ] Effect update loops step with a hard-coded `0.016` instead of the real frame `dt`, so particles move slower on low frame rates and faster on 120Hz+ displays.
+- [ ] Verify the frame-rate independent particles in a browser at 60Hz and 120Hz+ (explosion spread, spark arc height, dash ghost drift should match the old 60Hz look).
+- [ ] `projectiles.js` and `game.js` each define `DT = 0.01667`; check whether the projectile position extrapolation between snapshots uses it per frame and would drift on high-refresh displays.
+- [ ] Explosion direction jitter uses `Math.random()` three times plus four trig calls per particle per change; precompute a small table of unit vectors and index it.
+- [ ] Effect arrays are trimmed with `splice(i, 1)` inside the loop; use swap-remove to avoid shifting, since particle order does not matter.
+- [ ] Pool the particle entities (dash ghosts, fire trail segments, sparks) instead of creating and destroying an entity per particle.
 
 ## Performance / Smoothness
 

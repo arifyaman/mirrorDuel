@@ -37,24 +37,24 @@ export class Physics {
     updateProjectiles(this);
   }
 
-  updateFireTrail() {
-    updateFireTrail(this);
+  updateFireTrail(dt) {
+    updateFireTrail(this, dt);
   }
 
-  updateFireSparks() {
-    updateFireSparks(this);
+  updateFireSparks(dt) {
+    updateFireSparks(this, dt);
   }
 
-  updateFireImpacts() {
-    updateFireImpacts(this);
+  updateFireImpacts(dt) {
+    updateFireImpacts(this, dt);
   }
 
-  updateExplosions() {
-    updateExplosions(this);
+  updateExplosions(dt) {
+    updateExplosions(this, dt);
   }
 
-  updateDashTrails() {
-    updateDashTrails(this);
+  updateDashTrails(dt) {
+    updateDashTrails(this, dt);
   }
 
   updateSlashes(dt) {

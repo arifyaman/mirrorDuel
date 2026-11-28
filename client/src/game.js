@@ -250,13 +250,13 @@ export class Game {
 
   update(dt) {
     this.physics.simTime += dt;
-    this.physics.updateExplosions();
-    this.physics.updateDashTrails();
+    this.physics.updateExplosions(dt);
+    this.physics.updateDashTrails(dt);
     this.physics.updateSlashes(dt);
     this.physics.updateHurtBounces(dt);
-    this.physics.updateFireTrail();
-    this.physics.updateFireSparks();
-    this.physics.updateFireImpacts();
+    this.physics.updateFireTrail(dt);
+    this.physics.updateFireSparks(dt);
+    this.physics.updateFireImpacts(dt);
     if (this.gameTitle) this.gameTitle.update();
     if (this.scene) {
       this.scene.cameraTargetMid.x = this._cameraTarget.x;

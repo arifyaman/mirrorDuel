@@ -1,7 +1,20 @@
 import { Color, Entity, ShaderMaterial, StandardMaterial, Vec3, BLEND_ADDITIVE, BLEND_NORMAL, CULLFACE_BACK, SEMANTIC_POSITION, SEMANTIC_TEXCOORD0, createMesh } from 'playcanvas';
 
-export function updateExplosions(physics) {
+// The particle effects were tuned as per-frame steps at 60Hz. `frameStep(dt)`
+// turns the real frame time into a number of those reference frames, so drift,
+// drag and gravity cover the same distance per second at any refresh rate.
+const REFERENCE_FPS = 60;
+const REFERENCE_STEP = 0.016; // seconds of travel applied per reference frame
+const MAX_EFFECT_DT = 0.05; // a hitch or a background tab must not fling particles away
+
+function frameStep(dt) {
+  return Math.min(dt, MAX_EFFECT_DT) * REFERENCE_FPS;
+}
+
+export function updateExplosions(physics, dt) {
   const now = performance.now();
+  const frames = frameStep(dt);
+  const step = REFERENCE_STEP * frames;
   for (let i = physics._explosions.length - 1; i >= 0; i--) {
     const exp = physics._explosions[i];
     const elapsed = now - exp.startTime;
@@ -15,6 +28,7 @@ export function updateExplosions(physics) {
     }
     const t = elapsed / exp.duration;
     const decay = 1 - t;
+    const drag = Math.pow(0.96, frames);
     for (const p of exp.particles) {
       if (elapsed > p.nextDirChange) {
         const jitter = 0.6 + Math.random() * 1.2;
@@ -25,10 +39,10 @@ export function updateExplosions(physics) {
         p.vz += Math.cos(phi2) * jitter;
         p.nextDirChange = elapsed + 20 + Math.random() * 100;
       }
-      p.vx *= 0.96;
-      p.vy *= 0.96;
-      p.vz *= 0.96;
-      p.entity.translate(p.vx * 0.016, p.vy * 0.016, p.vz * 0.016);
+      p.vx *= drag;
+      p.vy *= drag;
+      p.vz *= drag;
+      p.entity.translate(p.vx * step, p.vy * step, p.vz * step);
       const s = p.initialScale * decay;
       p.entity.setLocalScale(s, s, s);
       const mat = p.entity.render.material;
@@ -39,8 +53,10 @@ export function updateExplosions(physics) {
   }
 }
 
-export function updateDashTrails(physics) {
+export function updateDashTrails(physics, dt) {
   const now = performance.now();
+  const frames = frameStep(dt);
+  const step = REFERENCE_STEP * frames;
   for (let i = physics._dashTrails.length - 1; i >= 0; i--) {
     const t = physics._dashTrails[i];
     const elapsed = now - t.createdAt;
@@ -56,7 +72,7 @@ export function updateDashTrails(physics) {
     mat.emissiveIntensity = alpha * 1.5;
     mat.update();
 
-    t.entity.translate(t.driftX * alpha * 0.016, t.driftY * alpha * 0.016, t.driftZ * alpha * 0.016);
+    t.entity.translate(t.driftX * alpha * step, t.driftY * alpha * step, t.driftZ * alpha * step);
     const s = 0.5 * (0.3 + alpha * 0.7);
     t.entity.setLocalScale(s, s, s);
   }
@@ -202,8 +218,10 @@ export function spawnFireTrailSegment(physics, ownerId, x, y, z) {
   });
 }
 
-export function updateFireTrail(physics) {
+export function updateFireTrail(physics, dt) {
   const now = performance.now();
+  const frames = frameStep(dt);
+  const step = REFERENCE_STEP * frames;
   for (let i = physics._fireTrails.length - 1; i >= 0; i--) {
     const t = physics._fireTrails[i];
     const elapsed = now - t.createdAt;
@@ -219,7 +237,7 @@ export function updateFireTrail(physics) {
     mat.emissiveIntensity = alpha * 2.5;
     mat.update();
 
-    t.entity.translate(t.driftX * alpha * 0.016, t.driftY * alpha * 0.016, t.driftZ * alpha * 0.016);
+    t.entity.translate(t.driftX * alpha * step, t.driftY * alpha * step, t.driftZ * alpha * step);
     const s = t.initialScale * (0.3 + alpha * 0.7);
     t.entity.setLocalScale(s, s, s);
   }
@@ -261,8 +279,10 @@ export function spawnFireSpark(physics, ownerId, x, y, z) {
   });
 }
 
-export function updateFireSparks(physics) {
+export function updateFireSparks(physics, dt) {
   const now = performance.now();
+  const frames = frameStep(dt);
+  const step = REFERENCE_STEP * frames;
   for (let i = physics._fireSparks.length - 1; i >= 0; i--) {
     const p = physics._fireSparks[i];
     const elapsed = now - p.startTime;
@@ -273,10 +293,11 @@ export function updateFireSparks(physics) {
       continue;
     }
     const decay = 1 - elapsed / p.duration;
-    p.vx *= 0.94;
-    p.vy -= 0.12;
-    p.vz *= 0.94;
-    p.entity.translate(p.vx * 0.016, p.vy * 0.016, p.vz * 0.016);
+    const drag = Math.pow(0.94, frames);
+    p.vx *= drag;
+    p.vy -= 0.12 * frames;
+    p.vz *= drag;
+    p.entity.translate(p.vx * step, p.vy * step, p.vz * step);
     const s = p.initialScale * decay;
     p.entity.setLocalScale(s, s, s);
     const mat = p.entity.render.material;
@@ -322,8 +343,10 @@ export function spawnFireImpactBurst(physics, ownerId, x, y, z) {
   physics._fireImpacts.push({ particles, startTime: performance.now(), duration: 420 });
 }
 
-export function updateFireImpacts(physics) {
+export function updateFireImpacts(physics, dt) {
   const now = performance.now();
+  const frames = frameStep(dt);
+  const step = REFERENCE_STEP * frames;
   for (let i = physics._fireImpacts.length - 1; i >= 0; i--) {
     const imp = physics._fireImpacts[i];
     const elapsed = now - imp.startTime;
@@ -336,11 +359,12 @@ export function updateFireImpacts(physics) {
       continue;
     }
     const decay = 1 - elapsed / imp.duration;
+    const drag = Math.pow(0.9, frames);
     for (const p of imp.particles) {
-      p.vx *= 0.9;
-      p.vy *= 0.9;
-      p.vz *= 0.9;
-      p.entity.translate(p.vx * 0.016, p.vy * 0.016, p.vz * 0.016);
+      p.vx *= drag;
+      p.vy *= drag;
+      p.vz *= drag;
+      p.entity.translate(p.vx * step, p.vy * step, p.vz * step);
       const s = p.initialScale * decay;
       p.entity.setLocalScale(s, s, s);
       const mat = p.entity.render.material;
