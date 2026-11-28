@@ -3,8 +3,10 @@
 export const SLASH_DURATION = 0.6; // seconds the crescent stays on screen
 export const SLASH_SWEEP_DURATION = SLASH_DURATION * 0.3; // reveal from one tip to the other
 export const SLASH_HOLD_DURATION = 0.1; // fully revealed at full strength
-export const SLASH_FADE_DURATION = SLASH_DURATION * 0.6;
 export const SLASH_FADE_START = SLASH_SWEEP_DURATION + SLASH_HOLD_DURATION;
+// The fade takes all the time that is left, so the crescent reaches zero
+// opacity exactly when it is removed instead of popping out while still visible.
+export const SLASH_FADE_DURATION = SLASH_DURATION - SLASH_FADE_START;
 
 export function slashExpired(elapsed) {
   return elapsed >= SLASH_DURATION;

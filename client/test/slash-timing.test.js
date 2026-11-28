@@ -17,7 +17,7 @@ test('slash timings are unchanged', () => {
   near(SLASH_DURATION, 0.6);
   near(SLASH_SWEEP_DURATION, 0.18);
   near(SLASH_HOLD_DURATION, 0.1);
-  near(SLASH_FADE_DURATION, 0.36);
+  near(SLASH_FADE_DURATION, 0.32);
   near(SLASH_FADE_START, 0.28);
 });
 
@@ -55,9 +55,12 @@ test('slash expires exactly at its duration', () => {
   assert.equal(slashExpired(SLASH_DURATION), true);
 });
 
-// Documents the current look: the fade is longer than the time left, so the
-// crescent is removed while still faintly visible.
-test('crescent is removed at about 11% opacity', () => {
-  near(slashAlpha(SLASH_DURATION), 1 - (SLASH_DURATION - SLASH_FADE_START) / SLASH_FADE_DURATION);
-  assert.ok(slashAlpha(SLASH_DURATION) > 0.1 && slashAlpha(SLASH_DURATION) < 0.12);
+// The fade must end where the crescent is removed: an earlier removal pops,
+// a later one leaves an invisible crescent being drawn.
+test('crescent reaches zero opacity exactly when it is removed', () => {
+  near(SLASH_FADE_START + SLASH_FADE_DURATION, SLASH_DURATION);
+  near(slashAlpha(SLASH_DURATION), 0);
+  // One 144Hz frame before removal it is still (barely) visible.
+  const last = slashAlpha(SLASH_DURATION - 1 / 144);
+  assert.ok(last > 0 && last < 0.03);
 });
