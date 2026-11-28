@@ -51,9 +51,16 @@ export class Scene {
     const grid2Render = grid2.addComponent('render', { type: 'box' });
     grid2.setLocalScale(0.015, 0.01, 20);
     grid2.setPosition(0, -0.47, 0);
-    grid2Render.material = gridMaterial.clone();
-    grid2Render.material.update();
+    grid2Render.material = gridMaterial;
     this.app.root.addChild(grid2);
+
+    // One shared material for all minor grid lines (they are identical),
+    // instead of a clone per line.
+    const minorGridMaterial = gridMaterial.clone();
+    minorGridMaterial.diffuse = new Color(0.0, 0.35, 0.15);
+    minorGridMaterial.emissive = new Color(0.0, 0.2, 0.1);
+    minorGridMaterial.emissiveIntensity = 0.3;
+    minorGridMaterial.update();
 
     // Add multiple grid lines for a full grid pattern
     for (let i = -8; i <= 8; i++) {
@@ -63,20 +70,14 @@ export class Scene {
       const gxRender = gx.addComponent('render', { type: 'box' });
       gx.setLocalScale(20, 0.01, 0.008);
       gx.setPosition(0, -0.47, i);
-      const gxMat = gridMaterial.clone();
-      gxMat.diffuse = new Color(0.0, 0.35, 0.15);
-      gxMat.emissive = new Color(0.0, 0.2, 0.1);
-      gxMat.emissiveIntensity = 0.3;
-      gxMat.update();
-      gxRender.material = gxMat;
+      gxRender.material = minorGridMaterial;
       this.app.root.addChild(gx);
 
       const gz = new Entity('gz' + i);
       const gzRender = gz.addComponent('render', { type: 'box' });
       gz.setLocalScale(0.008, 0.01, 20);
       gz.setPosition(i, -0.47, 0);
-      const gzMat = gxMat.clone();
-      gzRender.material = gzMat;
+      gzRender.material = minorGridMaterial;
       this.app.root.addChild(gz);
     }
   }
@@ -113,7 +114,7 @@ export class Scene {
     this.app.scene.ambientLight = new Color(0.15, 0.16, 0.2);
   }
 
-updateCamera(dt) {
+  updateCamera(dt) {
     const off = this.cameraOffset;
     const target = this.cameraTargetMid;
     const lerpFactor = 1 - Math.exp(-4 * (dt || 0.016));
@@ -145,8 +146,6 @@ updateCamera(dt) {
     this._playerPositions = positions;
   }
 
-
-
   createBoundaryWalls() {
     const wallMat = new StandardMaterial();
     wallMat.diffuse = new Color(0.4, 0.4, 0.4);
@@ -175,8 +174,7 @@ updateCamera(dt) {
       const render = wall.addComponent('render', { type: 'box' });
       wall.setLocalScale(...w.scale);
       wall.setPosition(...w.pos);
-      render.material = wallMat.clone();
-      render.material.update();
+      render.material = wallMat;
       this.app.root.addChild(wall);
     });
   }
@@ -195,13 +193,17 @@ updateCamera(dt) {
 
     if (!grid || !width || !height) return;
 
-    const obstacleMat = new StandardMaterial();
-    obstacleMat.diffuse = new Color(0.35, 0.35, 0.38);
-    obstacleMat.roughness = 0.85;
-    obstacleMat.metalness = 0.05;
-    obstacleMat.castShadows = true;
-    obstacleMat.receiveShadows = true;
-    obstacleMat.update();
+    // Created once and shared by every cube, across reconnects too.
+    if (!this.obstacleMaterial) {
+      const obstacleMat = new StandardMaterial();
+      obstacleMat.diffuse = new Color(0.35, 0.35, 0.38);
+      obstacleMat.roughness = 0.85;
+      obstacleMat.metalness = 0.05;
+      obstacleMat.castShadows = true;
+      obstacleMat.receiveShadows = true;
+      obstacleMat.update();
+      this.obstacleMaterial = obstacleMat;
+    }
 
     const cubeSize = 1;
     const cubeHeight = 1;
@@ -221,8 +223,7 @@ updateCamera(dt) {
         const render = cube.addComponent('render', { type: 'box' });
         cube.setLocalScale(cubeSize, cubeHeight, cubeSize);
         cube.setPosition(x, y, z);
-        render.material = obstacleMat.clone();
-        render.material.update();
+        render.material = this.obstacleMaterial;
         this.app.root.addChild(cube);
         this.obstacleEntities.push(cube);
       }

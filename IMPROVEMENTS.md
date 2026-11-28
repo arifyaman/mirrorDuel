@@ -1,0 +1,58 @@
+# mirrorDuel Improvements
+
+Living checklist for cosmetic, performance, feel and code-quality work.
+Mechanics, balance numbers, controls and the wire protocol are off limits (see AGENTS.md).
+One item is implemented per iteration, and new ideas are appended as they come up.
+
+## Done
+
+- [x] Scene: share one material across the 34 minor grid lines, the 4 boundary walls and all obstacle cubes instead of cloning one per entity (fewer materials and shader variants, and no more leaked obstacle materials on every reconnect).
+
+## Shaders / VFX
+
+- [ ] Audit the slash crescent shader in `client/src/physics/effects.js` for dead uniforms and redundant math.
+- [ ] Audit the shield voronoi shader in `client/src/physics/shields.js` (cell lookup count, unused uniforms).
+- [ ] Deduplicate the per-player colour tables (`players.js`, `projectiles.js`, `effects.js`, `game.js`) into one shared palette module.
+- [ ] Improve red/blue contrast for colour-blind readability (shift blue toward cyan, red toward orange in emissive only).
+- [ ] Replace the 36 grid-line box entities with a single floor material that draws the grid procedurally.
+- [ ] Give the boundary walls an animated energy shimmer.
+
+## Performance / Smoothness
+
+- [ ] `ui.js` health bars: stop allocating `new Color` and calling `material.update()` every snapshot, only update when the colour band changes.
+- [ ] `game.js` `update()`: stop allocating two `{x,y,z}` camera-position objects per frame.
+- [ ] `game.js` `onSnap()`: stop allocating the `players.map(...)` positions array and the `names` object per snapshot.
+- [ ] `game.js` `onSnap()`: reuse the `_prevCooldowns` objects instead of allocating one per player per snapshot.
+- [ ] `game.js` `updatePingDisplay()`: cache the DOM elements and only write text/colour when the value changes.
+- [ ] Audit `effects.js` for per-spawn material/mesh creation that is never destroyed (explosions, dash trails, slashes, sparks).
+- [ ] Cap the number of simultaneously active dynamic point lights (players + projectiles).
+- [ ] `onSlashEvent`: reuse a scratch `Vec3` instead of allocating one per slash.
+
+## Feel / Juice
+
+- [ ] Subtle camera shake on taking damage (cosmetic offset only, applied after the follow lerp).
+- [ ] Cooldown-ready pulse on HUD skill icons when a cooldown reaches zero.
+- [ ] Soft audio tick when a skill comes off cooldown.
+- [ ] Low-health vignette pulse on the local player.
+- [ ] Floating damage numbers on hit.
+- [ ] Check HUD and modals for readability at narrow widths (under 480px).
+
+## Code Quality
+
+- [ ] Remove the `[CLIENT HIT]` / `[DEATH]` `console.log` calls from the snapshot hot path (or gate behind a debug flag).
+- [ ] Replace magic event type numbers (1, 2, 3) and input flags (0x01..0x08) in `game.js` with named constants from `protocol.js`.
+- [ ] `game.js` passes hard-coded `[3, 7, 7]` cooldown maxima and an unused-looking `COOLDOWN_MAX`; consolidate into one constants table.
+- [ ] Fix the mis-indented `this.network = ...` line in the `Game` constructor.
+- [ ] The server has no tests at all: add tests for `config/map.go` (grid load, bitmask packing, obstacle building).
+- [ ] Add server tests for `network/protocol.go` encode/decode round trips.
+- [ ] Add server tests for room logic (mirror cooldown, knockback clamp, obstacle resolution).
+- [ ] AGENTS.md mentions `src/physics.js` but the code lives in `src/physics/`; also `EVENT_SHIELD_BLOCK` (type 3) and opponent ping are undocumented.
+
+## New Cosmetic Features
+
+- [ ] Ambient floating dust motes above the arena.
+- [ ] Shockwave ring on projectile impact.
+- [ ] Footstep dust puffs while moving.
+- [ ] Victory / defeat screen effect.
+- [ ] Animated background behind the arena instead of a flat clear colour.
+- [ ] Effects quality toggle (low / high) for heavier cosmetics.
