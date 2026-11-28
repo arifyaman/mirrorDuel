@@ -1,3 +1,5 @@
+import { REDUCED_MOTION_QUERY } from './reduced-motion.js';
+
 const STYLE_ID = 'nickname-modal-styles';
 const STORAGE_KEY = 'mirrorDuel.nickname';
 const MAX_LENGTH = 12;
@@ -38,6 +40,15 @@ function ensureStyles() {
       40% { transform: translateX(6px); }
       60% { transform: translateX(-4px); }
       80% { transform: translateX(4px); }
+    }
+    @keyframes nicknameErrorFlash {
+      0%, 60% { border-color: #ff6666; box-shadow: 0 0 10px rgba(255,102,102,0.6); }
+    }
+    @media ${REDUCED_MOTION_QUERY} {
+      /* No wiggle and no panel zoom: the error is a red border flash, the panel only fades. */
+      #nickname-input.shake { animation: nicknameErrorFlash 0.6s ease-out; }
+      #nickname-panel,
+      #nickname-backdrop.visible #nickname-panel { transform: none; transition: none; }
     }
     #nickname-submit {
       transition: box-shadow 0.15s ease-out, background 0.15s ease-out, transform 0.1s ease-out;

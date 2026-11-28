@@ -1,3 +1,27 @@
+import { prefersReducedMotion } from './reduced-motion.js';
+
+// Subtitle hop when the local player uses a skill.
+export const TITLE_JUMP_MS = 500;
+const TITLE_JUMP_SCALE = 0.12; // peak extra scale at mid-jump
+const TITLE_JUMP_HEIGHT = 6;   // peak upward hop in px
+// Mouse parallax of the whole title block.
+const PARALLAX_X_PX = 12;
+const PARALLAX_Y_PX = 6;
+const PARALLAX_TILT_X_DEG = -2;
+const PARALLAX_TILT_Y_DEG = 3;
+
+const NO_JUMP = Object.freeze({ scale: 1, y: 0 });
+
+// Scale and vertical offset of the jump `elapsedMs` after it started:
+// one half sine, back at rest (the shared NO_JUMP object) outside 0..TITLE_JUMP_MS.
+export function titleJump(elapsedMs, out) {
+  if (!(elapsedMs > 0 && elapsedMs < TITLE_JUMP_MS)) return NO_JUMP;
+  const arc = Math.sin((elapsedMs / TITLE_JUMP_MS) * Math.PI);
+  out.scale = 1 + arc * TITLE_JUMP_SCALE;
+  out.y = -arc * TITLE_JUMP_HEIGHT;
+  return out;
+}
+
 export class GameTitle {
   constructor() {
     this.container = null;
@@ -6,7 +30,9 @@ export class GameTitle {
     this.mouseX = 0;
     this.mouseY = 0;
     this.jumping = false;
+    this._still = false;
     this.jumpTime = 0;
+    this._jump = { scale: 1, y: 0 };
     this.createElements();
   }
 
@@ -79,51 +105,45 @@ export class GameTitle {
   }
 
   triggerJump() {
-    if (this.jumping) return;
+    // The hop is decoration only, so it is skipped under prefers-reduced-motion.
+    if (this.jumping || prefersReducedMotion()) return;
     this.jumping = true;
     this.jumpTime = performance.now();
   }
 
   update() {
+    // Under prefers-reduced-motion the title stays put: no parallax, no hop.
+    if (prefersReducedMotion()) {
+      this.jumping = false;
+      if (!this._still) {
+        this._still = true;
+        this.container.style.transform = 'translateX(-50%)';
+        this.subtitle.style.transform = 'none';
+      }
+      return;
+    }
+    this._still = false;
+
     // Mouse parallax offset
     const centerX = window.innerWidth / 2;
     const centerY = window.innerHeight / 2;
     const dx = (this.mouseX - centerX) / centerX;
     const dy = (this.mouseY - centerY) / centerY;
 
-    // Jump animation
-    let jumpY = 0;
-    let jumpScale = 1;
+    let jump = NO_JUMP;
     if (this.jumping) {
-      const elapsed = performance.now() - this.jumpTime;
-      const duration = 500;
-
-      if (elapsed < duration) {
-        // Bouncy overshoot curve
-        const t = elapsed / duration;
-        // Cubic ease out with bounce
-        const eased = t < 0.5
-          ? 4 * t * t * t
-          : 1 - Math.pow(-2 * t + 2, 3) / 2;
-        // Subtle scale pulse
-        jumpScale = 1 + Math.sin(t * Math.PI) * 0.12;
-        // Slight upward hop
-        jumpY = -Math.sin(t * Math.PI) * 6;
-      } else {
-        this.jumping = false;
-        jumpScale = 1;
-        jumpY = 0;
-      }
+      jump = titleJump(performance.now() - this.jumpTime, this._jump);
+      if (jump === NO_JUMP) this.jumping = false;
     }
 
     this.container.style.transform = `
-      translateX(calc(-50% + ${dx * 12}px))
-      translateY(${dy * 6 + jumpY}px)
-      rotateX(${dy * -2}deg)
-      rotateY(${dx * 3}deg)
+      translateX(calc(-50% + ${dx * PARALLAX_X_PX}px))
+      translateY(${dy * PARALLAX_Y_PX + jump.y}px)
+      rotateX(${dy * PARALLAX_TILT_X_DEG}deg)
+      rotateY(${dx * PARALLAX_TILT_Y_DEG}deg)
     `;
 
-    this.subtitle.style.transform = `scale(${jumpScale})`;
+    this.subtitle.style.transform = `scale(${jump.scale})`;
   }
 
   destroy() {

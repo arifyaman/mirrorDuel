@@ -1,4 +1,5 @@
 import { SKILLS } from './skills.js';
+import { REDUCED_MOTION_QUERY } from './reduced-motion.js';
 
 const STYLE_ID = 'help-modal-styles';
 
@@ -27,7 +28,7 @@ function ensureStyles() {
       display: inline-block;
       animation: helpShake 3s ease-in-out infinite;
     }
-    @media (prefers-reduced-motion: reduce) {
+    @media ${REDUCED_MOTION_QUERY} {
       #help-button-glyph { animation: none; }
     }
     #help-backdrop {
@@ -43,6 +44,11 @@ function ensureStyles() {
     }
     #help-backdrop.visible #help-panel {
       transform: scale(1);
+    }
+    @media ${REDUCED_MOTION_QUERY} {
+      /* No panel zoom: the modal only fades with its backdrop. */
+      #help-panel,
+      #help-backdrop.visible #help-panel { transform: none; transition: none; }
     }
     .help-section h3 {
       margin: 0 0 6px 0;

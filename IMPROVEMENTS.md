@@ -54,10 +54,10 @@ One item is implemented per iteration, and new ideas are appended as they come u
 - [x] Camera shake: checked, it already honours `prefers-reduced-motion` (`addCameraShake` returns early).
 - [x] Reduced motion: the HUD ready pulse was already covered; the duplicated media query in `ui.js` and `scene.js` is now one `prefersReducedMotion()` helper in `reduced-motion.js` (unit tested), and the help button glyph stops its endless wiggle under the preference.
 - [ ] Verify in a browser with `prefers-reduced-motion: reduce` emulated that the help button glyph is still, and that camera shake, ready pulse scale and vignette breathing are all off.
-- [ ] Title screen (`game-title.js`): its letter jump animation ignores `prefers-reduced-motion`; skip the jump (keep the fade) via `prefersReducedMotion()`.
-- [ ] Nickname modal: the `nicknameShake` error wiggle ignores `prefers-reduced-motion`; replace it with a border colour flash under the preference.
+- [x] Title (`game-title.js`): under `prefers-reduced-motion` the subtitle hop and the mouse parallax tilt are off; the hop curve is a pure `titleJump()` with named constants and a unit test, and an unused easing computation was removed.
+- [x] Nickname modal: under `prefers-reduced-motion` the empty-name error is a red border flash instead of the sideways wiggle.
 - [ ] Hurt bounce and death explosion are world-space motion; decide whether reduced motion should shorten them (probably keep, they carry gameplay information) and note the decision here.
-- [ ] Help and nickname modals: the 0.2s panel scale transition could be opacity only under `prefers-reduced-motion`.
+- [x] Help and nickname modals: under `prefers-reduced-motion` the panel no longer zooms in, it only fades with the backdrop.
 - [ ] Add an in-game "reduce effects" toggle (stored like the volume) that ORs with the OS preference in `prefersReducedMotion()`, for players who want no shake without changing OS settings.
 - [ ] Hit flash overlay (`showHitIndicator`): its colour and 0.25s fade are inline literals; name them next to the banner constants.
 - [ ] Banner show/clear state logic is untestable because it lives in the DOM-bound UI class; extract the "which result wins on a double knockout" decision into a pure function with a unit test.
@@ -286,3 +286,9 @@ One item is implemented per iteration, and new ideas are appended as they come u
 - [ ] AGENTS.md says a snapshot projectile is 31 bytes; the wire record is 32 (it ends with `ownerId: u8`), so correct the Network Protocol section.
 - [ ] `decodeRoomCreated`: a name length that runs past the payload yields a silently shortened name and no grid; add a test that pins this, or return `null`.
 - [ ] `decodePositionalEvent` returns a fresh `{..., bytesRead}` object that is destructured straight away; inline the three float reads into the event loop to drop one allocation per event.
+- [ ] Verify in a browser with `prefers-reduced-motion: reduce` emulated that the title stays still when the mouse moves and on skill use, that an empty nickname flashes the input border red, and that both modals fade in without zooming.
+- [ ] `game-title.js` `update()` rewrites the container and subtitle `transform` strings every frame even when the mouse has not moved and no hop is running; remember the last dx/dy/jump and skip the style writes when unchanged.
+- [ ] `game-title.js`: the `mousemove` listener is added on `window` with an inline arrow and never removed in `destroy()`; keep a bound handler and remove it.
+- [ ] `game-title.js`: the 72px title with 14px letter spacing overflows narrow screens; size it with `clamp()` like the end-of-round banner.
+- [ ] Nickname and help modals share the same backdrop fade and panel zoom CSS under different ids; move it to one shared modal stylesheet helper.
+- [ ] Nickname submit button `:active` press scale (0.96) and the title hop are the last unguarded UI motions; decide whether the press scale should stay under reduced motion (it is user-initiated and tiny) and note it here.
