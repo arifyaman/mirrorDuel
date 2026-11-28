@@ -1,5 +1,6 @@
 import { Color, Entity, ShaderMaterial, StandardMaterial, Vec3, BLEND_ADDITIVE, BLEND_NORMAL, CULLFACE_BACK, SEMANTIC_POSITION, SEMANTIC_TEXCOORD0, createMesh } from 'playcanvas';
 import { swapRemove } from '../swap-remove.js';
+import { playerPalette } from '../palette.js';
 
 // The particle effects were tuned as per-frame steps at 60Hz. `frameStep(dt)`
 // turns the real frame time into a number of those reference frames, so drift,
@@ -75,12 +76,12 @@ export function updateDashTrails(physics, dt) {
     }
     const alpha = 1 - elapsed / t.duration;
     const mat = t.entity.render.material;
-    mat.opacity = alpha * 0.35;
-    mat.emissiveIntensity = alpha * 1.5;
+    mat.opacity = alpha * DASH_GHOST_OPACITY;
+    mat.emissiveIntensity = alpha * DASH_GHOST_EMISSIVE_INTENSITY;
     mat.update();
 
     t.entity.translate(t.driftX * alpha * step, t.driftY * alpha * step, t.driftZ * alpha * step);
-    const s = 0.5 * (0.3 + alpha * 0.7);
+    const s = DASH_GHOST_SCALE * (DASH_GHOST_MIN_SCALE_FRACTION + alpha * (1 - DASH_GHOST_MIN_SCALE_FRACTION));
     t.entity.setLocalScale(s, s, s);
   }
 }
@@ -422,35 +423,60 @@ export function clearAllEffects(physics) {
   physics._slashes.length = 0;
 }
 
+// Dash ghost look. The fade and drift are applied in updateDashTrails().
+const DASH_GHOST_DURATION_MS = 600;
+const DASH_GHOST_SCALE = 0.5; // same size as the player box
+const DASH_GHOST_MIN_SCALE_FRACTION = 0.3; // size left at the end of the fade
+const DASH_GHOST_OPACITY = 0.35;
+const DASH_GHOST_EMISSIVE_INTENSITY = 1.5;
+const DASH_GHOST_DRIFT_SIDE = 0.3; // full width of the random sideways drift
+const DASH_GHOST_DRIFT_UP_MIN = 0.2;
+const DASH_GHOST_DRIFT_UP_RANGE = 0.3;
+
+// A ghost is spawned every snapshot of a dash, so its colours (the player's
+// body and glow colours from the shared palette) are built once per palette
+// entry instead of per ghost. Materials only read them, they are never mutated.
+const dashGhostColors = new Map();
+
+function dashGhostColorsFor(playerId) {
+  const pal = playerPalette(playerId);
+  let colors = dashGhostColors.get(pal);
+  if (!colors) {
+    colors = {
+      diffuse: new Color(pal.body[0], pal.body[1], pal.body[2]),
+      emissive: new Color(pal.glow[0], pal.glow[1], pal.glow[2]),
+    };
+    dashGhostColors.set(pal, colors);
+  }
+  return colors;
+}
+
 export function createDashGhost(physics, playerId, x, y, z, angle) {
-  const col = {
-    1: { diffuse: new Color(1, 0.2, 0.2), emissive: new Color(1, 0.1, 0.05) },
-    2: { diffuse: new Color(0.2, 0.2, 1), emissive: new Color(0.05, 0.05, 1) },
-  }[playerId] || { diffuse: new Color(0.5, 0.5, 0.5), emissive: new Color(0.2, 0.2, 0.2) };
+  const col = dashGhostColorsFor(playerId);
 
   const ghost = new Entity('dashGhost');
   ghost.addComponent('render', { type: 'box' });
   const mat = new StandardMaterial();
   mat.diffuse = col.diffuse;
   mat.emissive = col.emissive;
-  mat.emissiveIntensity = 1.0;
-  mat.opacity = 0.35;
+  mat.emissiveIntensity = DASH_GHOST_EMISSIVE_INTENSITY;
+  mat.opacity = DASH_GHOST_OPACITY;
   mat.blendType = BLEND_NORMAL;
   mat.alphaWrite = false;
   mat.update();
   ghost.render.material = mat;
-  ghost.setLocalScale(0.5, 0.5, 0.5);
+  ghost.setLocalScale(DASH_GHOST_SCALE, DASH_GHOST_SCALE, DASH_GHOST_SCALE);
   ghost.setPosition(x, y, z);
-  const angleDeg = (typeof angle === 'number' && !isNaN(angle)) ? (angle + Math.PI) * (180 / Math.PI) : 0;
+  const angleDeg = Number.isFinite(angle) ? (angle + Math.PI) * (180 / Math.PI) : 0;
   ghost.setEulerAngles(0, angleDeg, 0);
   physics.app.root.addChild(ghost);
   physics._dashTrails.push({
     entity: ghost,
     createdAt: performance.now(),
-    duration: 600,
-    driftX: (Math.random() - 0.5) * 0.3,
-    driftY: 0.2 + Math.random() * 0.3,
-    driftZ: (Math.random() - 0.5) * 0.3,
+    duration: DASH_GHOST_DURATION_MS,
+    driftX: (Math.random() - 0.5) * DASH_GHOST_DRIFT_SIDE,
+    driftY: DASH_GHOST_DRIFT_UP_MIN + Math.random() * DASH_GHOST_DRIFT_UP_RANGE,
+    driftZ: (Math.random() - 0.5) * DASH_GHOST_DRIFT_SIDE,
   });
 }
 

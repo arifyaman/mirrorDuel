@@ -95,6 +95,12 @@ One item is implemented per iteration, and new ideas are appended as they come u
 - [ ] `effects.js`: the five particle update functions repeat the same `now`/`frames`/`step` preamble and expire-then-remove block; share one `forEachLive(list, dt, update)` helper.
 - [ ] `effects.js`: `performance.now()` is read once per update function (six times per frame); read it once in `Physics.update` and pass it down.
 - [ ] Pool the particle entities (dash ghosts, fire trail segments, sparks) instead of creating and destroying an entity per particle.
+- [x] Dash ghosts built a three-entry colour table (six `Color` objects) for every ghost, one per snapshot of a dash, with the same numbers as the shared palette; `createDashGhost` now takes the body and glow colours from `palette.js` and builds the two `Color` objects once per player, and the ghost look numbers (600ms, 0.35 opacity, 1.5 emissive, scale, drift) are named constants shared by spawn and fade. The ghost also starts at the same emissive intensity (1.5) the fade uses, instead of 1.0.
+- [ ] Verify in a browser that the dash ghosts look as before (same red/blue as the player box, same fade and upward drift).
+- [ ] Fire trail, sparks and impact burst repeat the same seven-line additive `StandardMaterial` setup; share one `makeFireParticleMaterial(color, intensity, opacity)` helper and name the look numbers as done for the dash ghost.
+- [ ] `spawnFireTrailSegment` allocates a new `Color` per segment for the core-to-edge lerp; pick from a small precomputed ramp (for example 8 steps) per player instead.
+- [ ] Explosion particles: name the look numbers (24 particles, 1200ms, 0.96 drag, 2.0 emissive) the same way as the dash ghost constants.
+- [ ] `FIRE_PALETTE` in `effects.js` duplicates the per-player colour idea of `palette.js`; move the trail and spark triples there and build the `Color` objects once in `effects.js`.
 
 ## Performance / Smoothness
 
