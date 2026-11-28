@@ -628,9 +628,10 @@ export class UI {
     );
   }
 
-  showHitIndicator() {
+  // `strength` (0..1) is the starting opacity of the tint, see hit-flash.js.
+  showHitIndicator(strength = 1) {
     this.flashOverlay.style.transition = 'none';
-    this.flashOverlay.style.opacity = '1';
+    this.flashOverlay.style.opacity = String(strength);
     void this.flashOverlay.offsetHeight;
     this.flashOverlay.style.transition = HIT_FLASH_FADE;
     this.flashOverlay.style.opacity = '0';

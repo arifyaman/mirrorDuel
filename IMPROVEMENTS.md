@@ -67,7 +67,7 @@ One item is implemented per iteration, and new ideas are appended as they come u
 - [x] Name labels (`_updateNameLabels`): the two `Vec3` are instance fields and the per-frame `Set` is gone (the two labels are checked against the snapshot directly).
 - [x] Name labels are moved with one `transform` (`nameLabelTransform` in `name-label.js`, unit tested), rounded to whole pixels; transform, text and visibility are only written when they change, and the colour is set once at creation.
 - [ ] Name labels follow the players every frame and are not marked for assistive tech; decide whether to mark them `aria-hidden` or announce the opponent name once on join.
-- [ ] Hit flash: scale the tint strength with the damage taken (slash 4.2 lighter than fireball 20) so a slash flurry does not strobe the screen at full strength.
+- [x] Hit flash tint strength follows the damage taken (`hitFlashStrength` in `hit-flash.js`, unit tested): a fireball or a lethal hit flashes fully, a slash starts at about 0.57 opacity, never below 0.45.
 - [ ] Hit flash under `prefers-reduced-motion`: consider a weaker tint (it is a flash, not motion, but rapid slashes can flash twice a second).
 - [x] `createExplosion` takes the palette `explosion` RGB triple (same colour as the DOM hex, pinned by a unit test) instead of parsing a hex string, and the 24 particles of one explosion share one material: one `material.update()` per frame instead of 24, and one material to free. Particle count, duration and emissive are named constants.
 - [ ] Verify in a browser that the death explosion looks the same as before (same colour per player, same fade and shrink over 1.2s) now that its particles share one material.
@@ -308,3 +308,8 @@ One item is implemented per iteration, and new ideas are appended as they come u
 - [ ] Name labels assume the canvas fills the window from (0, 0); if the canvas is ever inset, add its `getBoundingClientRect()` offset (cached on resize) to the projected point.
 - [ ] Health bars (`_updateHealthBars`) and slash bars still build a `new Set()` of active ids every frame; drop it the same way as the name labels.
 - [ ] Name labels: clamp the tag inside the viewport (a few pixels of margin) so a player at the arena edge on a small screen keeps a readable name.
+- [ ] Verify in a browser that a slash hit tints the screen visibly but lighter than a fireball, and that the killing blow flashes at full strength; tune `FLASH_MIN_STRENGTH` if the slash tint is hard to notice.
+- [ ] `hit-flash.js` and `camera-shake.js` both normalise damage against a fireball's 20; share one `damageFraction(damage)` helper and one constant, checked against the server's projectile damage in `game-constants.test.js`.
+- [ ] Hit sound (`audio.playHit`): scale its gain with the same damage fraction so a slash hit sounds lighter than a fireball hit.
+- [ ] Hurt bounce (`physics.bouncePlayer`) uses the same height for every hit; consider a smaller hop for slash damage, keeping the fireball hop as documented in AGENTS.md.
+- [ ] Hit flash: two hits in the same snapshot frame restart the fade twice; keep the stronger of the current and the new strength rather than the latest.
