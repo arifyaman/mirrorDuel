@@ -49,7 +49,10 @@ The engine uses clustered lighting by default, so omni lights cost a cluster loo
 
 Full-screen cost:
 
-- Pixel ratio is uncapped: `RESOLUTION_AUTO` sets `maxPixelRatio = window.devicePixelRatio`, so a 2x display shades 4x the pixels and a 3x phone 9x.
+- Pixel ratio is already capped at 1, not uncapped (corrected in iteration 2).
+  The engine's `GraphicsDevice` starts with `maxPixelRatio = min(1, devicePixelRatio)` and only `app.configure()` with `useDevicePixelRatio` raises it, which this client never calls.
+  `RESOLUTION_AUTO` just sizes the canvas to its CSS size times `min(maxPixelRatio, devicePixelRatio)`.
+  So a 2x display already renders at CSS resolution (1x), and `input.js` relies on that: it passes `canvas.width/height` with CSS-pixel mouse coordinates to `screenToWorld`.
 - `CameraFrame` with TAA (jitter 1) and bloom (intensity 0.1, default `blurLevel` 16): HDR scene pass, TAA resolve with a history buffer, a bloom down/up-sample chain and the compose pass, all at full resolution.
 - Canvas antialiasing is off (`antialias: false`), `CameraFrame` samples is 1.
 
@@ -58,11 +61,15 @@ Full-screen cost:
 ### Deliverables
 
 - [x] (1) `?perf=1` overlay: avg FPS, frame ms p50/p95, draw calls, triangles, lights, resolution (`client/src/perf-stats.js`, `client/src/perf-overlay.js`, iteration 1).
-- [ ] (2) `client/src/quality.js` with `?quality=low|medium|high` presets: max pixel ratio, TAA, bloom, shadow resolution and distance, shadow filtering type, per-projectile omni lights. Pure preset parsing with tests first, then wire each setting into `scene.js` / `game.js` / `projectiles.js`.
+- [ ] (2) `client/src/quality.js` with `?quality=low|medium|high` presets: max pixel ratio, TAA, bloom, shadow resolution and distance, shadow filtering type, per-projectile omni lights.
+  - [x] Presets and URL parsing with tests (`client/src/quality.js`, `client/test/quality.test.js`, iteration 2).
+  - [x] Wired into `scene.js`: shadow resolution, distance and filter type, TAA, bloom (iteration 2).
+  - [ ] Wire `maxPixelRatio` (only `low` differs from 1). Needs `input.js` to stop assuming canvas pixels equal CSS pixels first, or aiming breaks.
+  - [ ] Wire `projectileLights` into `physics/projectiles.js`.
 
 ### Optimisations, in priority order
 
-- [ ] (a) Cap the device pixel ratio at about 1.5 by default (`graphicsDevice.maxPixelRatio`), keep it capped across resizes.
+- [x] (a) Cap the device pixel ratio at about 1.5 by default: not needed, the effective ratio is already 1 (see the baseline). Raising the cap to 1.5 would cost up to 2.25x the pixels on HiDPI displays, so the default stays at 1 (iteration 2, no code change).
 - [ ] (b) Shadow map 2048 -> 1024 and a tighter `shadowDistance` (currently 30; work out the real camera-to-far-arena-corner distance, including the zoom-out when players are far apart).
 - [ ] (c) TAA and bloom cost: read the engine's `CameraFrame` passes, count the bloom mip passes for `blurLevel` 16, reduce the levels or drop bloom if 0.1 intensity is not visible; check whether TAA forces extra passes (depth prepass, history copy).
 - [ ] (d) Omni lights: confirm no shadow casting, tighten the player light range (6) if the falloff allows, consider `quality` switch for the projectile light.
@@ -88,8 +95,10 @@ Full-screen cost:
 | Iteration | Item | Proxy numbers |
 |-----------|------|---------------|
 | 1 | Perf overlay | No render change. Overlay chunk 0.92 kB (0.61 kB gzip), loaded only with `?perf=1`. Tests 370 -> 384. |
+| 2 | Quality presets + scene wiring | Default (`high`) is unchanged: 2048 shadow map, distance 30, PCF3, TAA on, bloom 0.10. `medium`: 1024 shadow map (1/4 of the texels), bloom pass off. `low`: 512 shadow map (1/16 of the texels), PCF1 filtering (a single shadow lookup instead of the 3x3 PCF kernel), TAA and bloom off. Pixel ratio and projectile light fields exist but are not applied yet. Tests 384 -> 395. Not seen in a browser. |
 
 ## Ideas rejected
 
 - Using the engine's `MiniStats` for the overlay: it pulls in its own render pass, textures and a graph per stat, so it changes the draw call count it reports, and it does not show p50/p95.
 - Reading `app.stats.frame.triangles` for the triangle count: always 0 in the production engine build, which is the one that ships.
+- Setting `maxPixelRatio` to 1.5 by default (candidate a): the client never raised the engine default of 1, so 1.5 would increase the pixel count on HiDPI displays instead of capping it, and it would break mouse aiming until `input.js` is changed.

@@ -32,6 +32,7 @@ import { shouldPlayDeathSound } from './round-result.js';
 import { forgetAbsentPlayers, deadPlayerLeft } from './snapshot-memory.js';
 import { OPPONENT_UNKNOWN, hasOpponent, nextOpponentState, opponentJustLeft, opponentPingVisible, statusLine } from './room-status.js';
 import { perfEnabled } from './perf-stats.js';
+import { qualitySettings } from './quality.js';
 
 const COOLDOWN_CIRCUMFERENCE = 2 * Math.PI * 32;
 const PITCH_BY_PLAYER = { 1: 1.0, 2: 0.92 };
@@ -57,7 +58,8 @@ export class Game {
     this.app.automaticallyManageScenes = false;
 
     this.audio = new AudioEngine(this.app);
-    this.scene = new Scene(this.app);
+    this.quality = qualitySettings(window.location.search);
+    this.scene = new Scene(this.app, this.quality);
     const serverUrl = import.meta.env.VITE_SERVER_URL || 'localhost:4433';
     this.networkClient = new NetworkClient(serverUrl);
     this.network = new Network(this.networkClient, this);

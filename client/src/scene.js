@@ -1,7 +1,21 @@
-import { Color, Entity, StandardMaterial, Vec3, CameraFrame, TONEMAP_ACES, BLEND_NORMAL } from 'playcanvas';
+import {
+  Color, Entity, StandardMaterial, Vec3, CameraFrame, TONEMAP_ACES, BLEND_NORMAL,
+  SHADOW_PCF1_32F, SHADOW_PCF3_32F, SHADOW_PCF5_32F
+} from 'playcanvas';
 import { prefersReducedMotion } from './reduced-motion.js';
 import { NO_SHADOW } from './no-shadow.js';
 import { sameObstacleMap } from './obstacle-grid.js';
+import { QUALITY_PRESETS, DEFAULT_QUALITY } from './quality.js';
+
+// Engine shadow filter for each quality.js shadowType name.
+const SHADOW_FILTERS = {
+  pcf1: SHADOW_PCF1_32F,
+  pcf3: SHADOW_PCF3_32F,
+  pcf5: SHADOW_PCF5_32F
+};
+
+// Bloom strength when the preset has bloom on (0 switches the pass off).
+const BLOOM_INTENSITY = 0.10;
 
 // Camera shake: a short, decaying positional wobble used as hit feedback. It is
 // purely cosmetic - the offset is added on top of the follow position just for the
@@ -14,8 +28,10 @@ const SHAKE_FREQ_X = 71;          // rad/s, deliberately not multiples of each o
 const SHAKE_FREQ_Y = 97;
 
 export class Scene {
-  constructor(app) {
+  // `quality` is a preset from quality.js (the ?quality= URL switch).
+  constructor(app, quality = QUALITY_PRESETS[DEFAULT_QUALITY]) {
     this.app = app;
+    this.quality = quality;
     this.cameraNode = null;
     this.cameraComponent = null;
     this.cameraOffset = { x: 0, y: 10, z: 16 };
@@ -119,14 +135,16 @@ export class Scene {
     // Shadow casting is a render component setting (on by default), not a
     // material one: only the floor, the player bodies and the obstacle cubes
     // are left in this light's shadow pass, everything else uses NO_SHADOW.
+    const quality = this.quality;
     const sun = new Entity('sun');
     sun.addComponent('light', {
       type: 'directional',
       color: new Color(0.9, 0.9, 1.0),
       intensity: .8,
       castShadows: true,
-      shadowResolution: 2048,
-      shadowDistance: 30,
+      shadowType: SHADOW_FILTERS[quality.shadowType],
+      shadowResolution: quality.shadowResolution,
+      shadowDistance: quality.shadowDistance,
       shadowBias: 0.05,
       normalOffsetBias: 0.05
     });
@@ -292,10 +310,11 @@ export class Scene {
   }
 
   applyPostProcessing() {
+    const quality = this.quality;
     this.cameraFrame = new CameraFrame(this.app, this.cameraComponent);
     this.cameraFrame.rendering.toneMapping = TONEMAP_ACES;
-    this.cameraFrame.bloom.intensity = 0.10;
-    this.cameraFrame.taa.enabled = true;
+    this.cameraFrame.bloom.intensity = quality.bloom ? BLOOM_INTENSITY : 0;
+    this.cameraFrame.taa.enabled = quality.taa;
     this.cameraFrame.taa.jitter = 1;
     this.cameraFrame.update();
   }
