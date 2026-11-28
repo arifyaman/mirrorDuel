@@ -119,7 +119,9 @@ func sanitizeNickname(name string) string {
 	if len(runes) > maxNicknameLength {
 		runes = runes[:maxNicknameLength]
 	}
-	return string(runes)
+	// Clamping can cut right after an inner space; trim again so the name
+	// never ends in whitespace.
+	return strings.TrimSpace(string(runes))
 }
 
 func (m *RoomManager) handleJoinRoom(session SessionIface, payload []byte) {

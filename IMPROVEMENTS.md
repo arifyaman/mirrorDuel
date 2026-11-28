@@ -90,7 +90,12 @@ One item is implemented per iteration, and new ideas are appended as they come u
 - [ ] Add a client-side unit test (vitest) that unpacks an obstacle bitmask the same way `scene.js` does, to pin the client/server bit order.
 - [ ] Extract the snapshot diffing in `game.js` `onSnap()` (skill-activation and hit detection) into a small pure module so it can be unit tested without PlayCanvas.
 - [ ] AGENTS.md says a snapshot projectile is 31 bytes, but both server and client use 32 (trailing `ownerId: u8`); the optional `lastPing`/`opponentPingMs` f32 on PING/PONG is undocumented too.
-- [ ] `EncodeRoomCreated` writes `uint8(len(opponentName))` but copies the whole name, so a name over 255 bytes would corrupt the frame; check where names are length-limited and add a test (clamp only at the join boundary, no protocol change).
+- [x] `EncodeRoomCreated` writes `uint8(len(opponentName))` but copies the whole name, so a name over 255 bytes would corrupt the frame. Names are clamped to 12 runes (at most 48 bytes) by `sanitizeNickname` at the join boundary; `room_manager_test.go` now pins that and that the frame parses back. The test also found that clamping could leave a trailing space, which is fixed.
+- [ ] Client `nickname-modal.js` cleans a name with `.trim().slice(0, MAX_LENGTH)`, which can also leave a trailing space and cuts by UTF-16 unit (can split an emoji); trim after slicing and slice by code point so it matches the server.
+- [ ] `room_manager.go`: add tests for matchmaking with a fake `SessionIface` (first free player id from {1, 2}, rejoin after either player leaves, empty rooms deleted, full room rejected).
+- [ ] `handleJoinRoom` logs "Invalid join room payload" and silently drops a join whose name sanitizes to empty; check what the client shows in that case and whether the modal can ever send one.
+- [ ] Room tests print every `[HIT]`/`[SLASH]` log line; silence the logger in the test package (`log.SetOutput(io.Discard)` in `TestMain`) so failures are readable.
+- [ ] `DecodeJoinRoom` returns "" for a truncated payload; add a fuzz test (`go test -fuzz`) over join and input decoding to prove no input can panic the read loop.
 - [ ] Add a test for the length-prefixed frame parsing in `network/session.go` (coalesced and partial reads), extracting the parser from the stream read loop if needed.
 - [ ] Add a client-side vitest that decodes a snapshot fixture produced with the server's byte layout, so the two codecs are pinned against each other.
 - [ ] AGENTS.md mentions `src/physics.js` but the code lives in `src/physics/`; also `EVENT_SHIELD_BLOCK` (type 3) and opponent ping are undocumented.
