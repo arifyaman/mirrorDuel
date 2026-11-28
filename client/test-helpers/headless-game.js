@@ -12,6 +12,7 @@ import { Scene } from '../src/scene.js';
 import { Physics } from '../src/physics/index.js';
 import { QUALITY_PRESETS } from '../src/quality.js';
 import { TICK_DT } from '../src/sim-clock.js';
+import { fakeDocument, fakeElement } from './fake-dom.js';
 
 export const FRAME_DT = 1 / 60;
 
@@ -76,6 +77,7 @@ export async function createHeadlessGame(qualityName = 'high', width = 1920, hei
       physics.clock.sync(game.tick);
       physics.clock.advance(FRAME_DT);
       physics.applySnapshot(players, projectiles);
+      if (game.ui) game.ui.update(players, HUD_COOLDOWNS, HUD_COOLDOWN_MAX, 1, HUD_NAMES);
       physics.updateEffects(FRAME_DT);
       scene.updateCamera(FRAME_DT);
       physics.updateAllShields(FRAME_DT);
@@ -91,6 +93,29 @@ export async function createHeadlessGame(qualityName = 'high', width = 1920, hei
     },
   };
   return game;
+}
+
+// What game.js hands to ui.update() besides the players. The HUD rings are
+// DOM only, so their values do not matter to the frame.
+const HUD_COOLDOWNS = [0, 0, 0];
+const HUD_COOLDOWN_MAX = [3, 7, 7];
+const HUD_NAMES = [undefined, 'one', 'two'];
+
+// Adds the real UI of ui.js to a headless game, with player 1 as the local
+// player: the health bars of both players and the four cooldown bars of the
+// local one are world-space boxes, so they are part of the rendered frame.
+// The HUD, the labels and the overlays go to a fake DOM. The engine hooks
+// page events when a document exists, so the document is installed only now,
+// after the app has been built.
+export async function addHeadlessUi(game) {
+  const doc = fakeDocument();
+  doc.createElementNS = (_ns, tag) => fakeElement(tag);
+  const createElement = doc.createElement;
+  doc.createElement = (tag) => Object.assign(createElement(tag), { remove() {} });
+  globalThis.document = doc;
+  const { UI } = await import('../src/ui.js');
+  game.ui = new UI(game.app, 2 * Math.PI * 32, game.scene.cameraComponent);
+  return game.ui;
 }
 
 export function snapshotPlayer(id, x, z = 0, extra = {}) {

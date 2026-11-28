@@ -5,15 +5,21 @@
 // The draw calls are the ones a browser makes. The time is the engine and game
 // JavaScript only, without the WebGL calls and without any GPU work, so it is
 // a lower bound of the main-thread cost of a frame and says nothing about FPS.
+//
+// The frame includes the world-space health bars of ui.js (the HUD itself goes
+// to a fake DOM), so the idle numbers are the scene's 17 / 26 / 44 plus the
+// two health bars: 21 / 32 / 50.
 
-import { createHeadlessGame, idleFrame, fightFrame, totalDraws } from '../test-helpers/headless-game.js';
+import { createHeadlessGame, addHeadlessUi, idleFrame, fightFrame, totalDraws } from '../test-helpers/headless-game.js';
 import { QUALITY_PRESETS } from '../src/quality.js';
 
 const WARM_UP_FRAMES = 600;
 const FRAMES = 6000;
 
 async function measure(qualityName, step) {
+  delete globalThis.document;
   const game = await createHeadlessGame(qualityName);
+  await addHeadlessUi(game);
   for (let i = 0; i < WARM_UP_FRAMES; i++) step(game, i);
   let peak = 0;
   let sum = 0;

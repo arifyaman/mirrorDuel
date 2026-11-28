@@ -405,6 +405,7 @@ Rules that keep the frame cheap (each one is pinned by a test under `client/test
 
 - **Static geometry is merged**: obstacles are 1 mesh, grid lines are 2 meshes (one per material).
   An idle 1v1 frame is 17 / 26 / 44 draw calls on low / medium / high, pinned pass by pass in `frame-budget.test.js`.
+  That is the scene alone: the frame a player gets is 21 / 32 / 50 with the health bars, pinned in `frame-budget-ui.test.js`, and this is what `?perf=1` should show.
   A change that adds a draw to every frame fails that test on purpose: update the numbers only when the extra draw is intended.
 - **Effects are pooled**: trail puffs, embers, impact sparks and dash ghosts come from `pool.js` pools, fireball rigs and slash crescents are parked disabled and reused.
   Never build an entity, mesh or material per spawn for a frequent effect.
