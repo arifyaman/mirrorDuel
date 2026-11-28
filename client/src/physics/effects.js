@@ -6,7 +6,7 @@ import { gradientRgb } from '../color.js';
 import { REFERENCE_STEP, clampEffectDt, frameStep, ageStepMs } from '../effect-clock.js';
 import { stepHurtBounce } from '../hurt-bounce.js';
 import { slashExpired, slashSweep, slashAlpha } from '../slash-timing.js';
-import { SLASH_HEIGHT, SLASH_RADIUS, SLASH_ARC_DEG, SLASH_SCALE_X, SLASH_SCALE_Z, slashSpawnX, slashSpawnZ, slashYawDeg } from '../slash-placement.js';
+import { SLASH_HEIGHT, SLASH_SCALE_X, SLASH_SCALE_Z, slashSpawnX, slashSpawnZ, slashYawDeg, buildCrescentGeometry } from '../slash-placement.js';
 
 // Each particle owns its material, and entity.destroy() does not free
 // materials, so both go together or the materials pile up over a session.
@@ -490,10 +490,8 @@ export function spawnCrescentSlash(physics, playerId, x, z, angle) {
 // rebuilding the vertex/index buffers each time was pure churn.
 function getCrescentMesh(physics) {
   if (!physics._crescentMesh) {
-    const mesh = createCrescentMesh(physics, {
-      outerRadius: SLASH_RADIUS,
-      arcAngle: SLASH_ARC_DEG * (Math.PI / 180),
-    });
+    const { positions, uvs, indices } = buildCrescentGeometry();
+    const mesh = createMesh(physics.app.graphicsDevice, positions, { uvs, indices });
     // Hold a reference of our own, so a finished slash's mesh instance
     // dropping its reference never destroys the shared mesh.
     mesh.incRefCount();
@@ -505,41 +503,6 @@ function getCrescentMesh(physics) {
 function getCrescentMaterial(physics) {
   if (!physics._crescentMaterial) physics._crescentMaterial = createCrescentMaterial();
   return physics._crescentMaterial;
-}
-
-function createCrescentMesh(physics, opts = {}) {
-  const arcAngle = opts.arcAngle !== undefined ? opts.arcAngle : 110 * (Math.PI / 180);
-  const outerRadius = opts.outerRadius !== undefined ? opts.outerRadius : 1.3;
-  const thickness = opts.thickness !== undefined ? opts.thickness : 0.55;
-  const segments = opts.segments !== undefined ? opts.segments : 40;
-  const taperPower = opts.taperPower !== undefined ? opts.taperPower : 1.3;
-
-  const positions = [];
-  const uvs = [];
-  const indices = [];
-
-  for (let i = 0; i <= segments; i++) {
-    const t = i / segments;
-    const theta = -arcAngle / 2 + t * arcAngle;
-    const taper = Math.pow(Math.sin(t * Math.PI), taperPower);
-    const rOuter = outerRadius;
-    const rInner = outerRadius - thickness * taper;
-
-    const sinT = Math.sin(theta), cosT = Math.cos(theta);
-
-    positions.push(sinT * rOuter, 0, -cosT * rOuter);
-    uvs.push(t, 1);
-
-    positions.push(sinT * rInner, 0, -cosT * rInner);
-    uvs.push(t, 0);
-  }
-
-  for (let i = 0; i < segments; i++) {
-    const a = i * 2, b = i * 2 + 1, c = (i + 1) * 2, d = (i + 1) * 2 + 1;
-    indices.push(a, b, c, b, d, c);
-  }
-
-  return createMesh(physics.app.graphicsDevice, positions, { uvs, indices });
 }
 
 const CRESCENT_VSHADER = `
