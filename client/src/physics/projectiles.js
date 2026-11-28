@@ -34,10 +34,36 @@ function corePalette(ownerId) {
   return FIRE_CORE_PALETTE[ownerId] || FIRE_CORE_PALETTE[1];
 }
 
+const AURA_EMISSIVE_INTENSITY = 2.2;
+const AURA_OPACITY = 0.45;
+const AURA_SCALE = 1.8; // aura diameter relative to the core
+
+// The aura depends only on the owner's colour and never animates, so every
+// fireball of a player shares one material. Built on that player's first shot
+// and kept for the rest of the session; nothing destroys it per fireball.
+const auraMaterials = new Map();
+
+function getAuraMaterial(pal) {
+  let mat = auraMaterials.get(pal);
+  if (!mat) {
+    mat = new StandardMaterial();
+    mat.diffuse = pal.aura;
+    mat.emissive = pal.aura;
+    mat.emissiveIntensity = AURA_EMISSIVE_INTENSITY;
+    mat.opacity = AURA_OPACITY;
+    mat.blendType = BLEND_ADDITIVE;
+    mat.alphaWrite = false;
+    mat.useLighting = false;
+    mat.update();
+    auraMaterials.set(pal, mat);
+  }
+  return mat;
+}
+
 // Builds the entity and the flight data for a fireball seen for the first time.
 function spawnProjectile(physics, proj) {
   const ownerId = proj.ownerId || 1;
-  const { entity, mat, auraMat } = createFireballCore(physics, proj.id, ownerId);
+  const { entity, mat } = createFireballCore(physics, proj.id, ownerId);
   // Placed once, on creation. updateProjectiles() owns the position from
   // here on: resetting it on every snapshot would leave a fireball that
   // has reached the end of its path at its start for a frame, and put its
@@ -46,7 +72,6 @@ function spawnProjectile(physics, proj) {
   return {
     entity,
     mat,
-    auraMat,
     ownerId,
     spawnTime: physics.clock.timeOfTick(proj.spawnTick),
     startX: proj.startX,
@@ -113,7 +138,6 @@ export function destroyProjectile(physics, id) {
     if (data.entity.parent) data.entity.parent.removeChild(data.entity);
     data.entity.destroy();
     if (data.mat) data.mat.destroy();
-    if (data.auraMat) data.auraMat.destroy();
     physics.projectileEntities.delete(id);
   }
 }
@@ -139,17 +163,8 @@ function createFireballCore(physics, id, ownerId) {
 
   // Soft additive aura layer behind the shader core for bloom spread
   const aura = new Entity('projAura' + id);
-  const auraMat = new StandardMaterial();
-  auraMat.diffuse = pal.aura;
-  auraMat.emissive = pal.aura;
-  auraMat.emissiveIntensity = 2.2;
-  auraMat.opacity = 0.45;
-  auraMat.blendType = BLEND_ADDITIVE;
-  auraMat.alphaWrite = false;
-  auraMat.useLighting = false;
-  auraMat.update();
-  aura.addComponent('render', { type: 'sphere', material: auraMat, ...NO_SHADOW });
-  aura.setLocalScale(1.8, 1.8, 1.8);
+  aura.addComponent('render', { type: 'sphere', material: getAuraMaterial(pal), ...NO_SHADOW });
+  aura.setLocalScale(AURA_SCALE, AURA_SCALE, AURA_SCALE);
   entity.addChild(aura);
 
   // Intense point light for projectile glow, tinted per-player
@@ -166,7 +181,7 @@ function createFireballCore(physics, id, ownerId) {
   entity.addChild(lightEntity);
 
   physics.app.root.addChild(entity);
-  return { entity, mat, auraMat };
+  return { entity, mat };
 }
 
 function createFireballShaderMaterial(coreColor, edgeColor, seed) {
