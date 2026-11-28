@@ -60,3 +60,87 @@ test('refreshAim is a no-op without a camera', () => {
   assert.equal(input.mouseX, 0);
   assert.equal(input.mouseY, 0);
 });
+
+test('key down and key up track movement keys and skill flags, ignoring case', () => {
+  const input = makeInput({ x: 0, y: 10, z: 0 });
+  input.onKeyDown({ key: 'W' });
+  input.onKeyDown({ key: 'R' });
+  input.onKeyDown({ key: ' ' });
+  input.onKeyDown({ key: 'f' });
+  assert.equal(input.keys.w, true);
+  assert.deepEqual([input.fire, input.dash, input.shield], [true, true, true]);
+  input.onKeyUp({ key: 'w' });
+  input.onKeyUp({ key: 'r' });
+  input.onKeyUp({ key: ' ' });
+  input.onKeyUp({ key: 'F' });
+  assert.equal(input.keys.w, false);
+  assert.deepEqual([input.fire, input.dash, input.shield], [false, false, false]);
+});
+
+test('releaseAll drops held keys and skill buttons but keeps the aim point', () => {
+  const input = makeInput({ x: 0, y: 10, z: 0 });
+  input.onMouseMove({ clientX: 13, clientY: 6 });
+  for (const key of ['w', 'a', 's', 'd', 'r', ' ', 'f']) input.onKeyDown({ key });
+  input.inputSlash = true;
+  input.releaseAll();
+  for (const key of ['w', 'a', 's', 'd']) assert.equal(input.keys[key], false);
+  assert.deepEqual(
+    [input.fire, input.dash, input.shield, input.inputSlash],
+    [false, false, false, false],
+  );
+  assert.equal(input.mouseX, 3);
+  assert.equal(input.mouseY, -4);
+});
+
+// init() wiring, with just enough of window/document faked to capture listeners.
+function withFakeDom(run) {
+  const listeners = { window: {}, document: {}, canvas: {} };
+  const target = (name) => ({
+    addEventListener: (type, fn) => { listeners[name][type] = fn; },
+  });
+  const saved = { window: globalThis.window, document: globalThis.document };
+  globalThis.window = target('window');
+  globalThis.document = { ...target('document'), hidden: false };
+  try {
+    const input = makeInput({ x: 0, y: 10, z: 0 });
+    input._canvas.addEventListener = target('canvas').addEventListener;
+    input.init();
+    run(input, listeners);
+  } finally {
+    globalThis.window = saved.window;
+    globalThis.document = saved.document;
+  }
+}
+
+test('losing window focus releases held keys', () => {
+  withFakeDom((input, listeners) => {
+    listeners.window.keydown({ key: 'd' });
+    listeners.window.keydown({ key: 'r' });
+    listeners.window.blur();
+    assert.equal(input.keys.d, false);
+    assert.equal(input.fire, false);
+  });
+});
+
+test('hiding the tab releases held keys, showing it again does not', () => {
+  withFakeDom((input, listeners) => {
+    listeners.window.keydown({ key: 'a' });
+    listeners.document.visibilitychange();
+    assert.equal(input.keys.a, true);
+    globalThis.document.hidden = true;
+    listeners.document.visibilitychange();
+    assert.equal(input.keys.a, false);
+  });
+});
+
+test('slash ends when the left button is released outside the canvas', () => {
+  withFakeDom((input, listeners) => {
+    listeners.canvas.mousedown({ button: 0 });
+    assert.equal(input.inputSlash, true);
+    listeners.window.mouseup({ button: 2 });
+    assert.equal(input.inputSlash, true);
+    listeners.window.mouseup({ button: 0 });
+    assert.equal(input.inputSlash, false);
+    assert.equal(listeners.canvas.mouseup, undefined);
+  });
+});

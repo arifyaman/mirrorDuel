@@ -27,18 +27,8 @@ export class Input {
   }
 
   init() {
-    window.addEventListener('keydown', e => {
-      this.keys[e.key.toLowerCase()] = true;
-      if (e.key.toLowerCase() === 'r') this.fire = true;
-      if (e.key === ' ') this.dash = true;
-      if (e.key.toLowerCase() === 'f') this.shield = true;
-    });
-    window.addEventListener('keyup', e => {
-      this.keys[e.key.toLowerCase()] = false;
-      if (e.key.toLowerCase() === 'r') this.fire = false;
-      if (e.key === ' ') this.dash = false;
-      if (e.key.toLowerCase() === 'f') this.shield = false;
-    });
+    window.addEventListener('keydown', e => this.onKeyDown(e));
+    window.addEventListener('keyup', e => this.onKeyUp(e));
 
     this._canvas.addEventListener('mousemove', e => this.onMouseMove(e));
     this._canvas.addEventListener('mousedown', e => {
@@ -46,11 +36,47 @@ export class Input {
         this.inputSlash = true;
       }
     });
-    this._canvas.addEventListener('mouseup', e => {
+    // Listen on the window, not the canvas: a button released over a HUD
+    // element or outside the page must still end the slash.
+    window.addEventListener('mouseup', e => {
       if (e.button === 0) {
         this.inputSlash = false;
       }
     });
+
+    // No keyup/mouseup arrives for a key or button released while the window
+    // is unfocused or the tab is hidden (alt-tab, a browser shortcut, a
+    // dialog), which would leave the player walking or casting on their own.
+    window.addEventListener('blur', () => this.releaseAll());
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) this.releaseAll();
+    });
+  }
+
+  onKeyDown(e) {
+    const key = e.key.toLowerCase();
+    this.keys[key] = true;
+    if (key === 'r') this.fire = true;
+    if (key === ' ') this.dash = true;
+    if (key === 'f') this.shield = true;
+  }
+
+  onKeyUp(e) {
+    const key = e.key.toLowerCase();
+    this.keys[key] = false;
+    if (key === 'r') this.fire = false;
+    if (key === ' ') this.dash = false;
+    if (key === 'f') this.shield = false;
+  }
+
+  // Drop every held key and skill button. The aim point is kept: the cursor
+  // has not moved, only the focus has.
+  releaseAll() {
+    for (const key in this.keys) this.keys[key] = false;
+    this.fire = false;
+    this.dash = false;
+    this.shield = false;
+    this.inputSlash = false;
   }
 
   onMouseMove(e) {
