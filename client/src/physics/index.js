@@ -24,6 +24,7 @@ export class Physics {
     this._fireSparks = [];
     this._fireImpacts = [];
     this._fireTrailPool = null; // built on first trail puff, see effects.js
+    this._fireSparkPool = null; // built on first ember or impact burst, see effects.js
     this.app = app;
   }
 

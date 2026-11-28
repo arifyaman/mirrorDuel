@@ -206,6 +206,47 @@ function retireFireTrail(physics, entity) {
   if (!fireTrailPool(physics).release(entity)) destroyParticle(entity);
 }
 
+// Embers and impact-burst particles are the same kind of spark (same material
+// setup, both start fully opaque), so they share one pool: an ember is born
+// every 70ms of flight and each impact needs nine at once. Sized for the embers
+// of three fireballs plus one burst.
+const FIRE_SPARK_POOL_MAX = 32;
+
+function fireSparkPool(physics) {
+  if (!physics._fireSparkPool) {
+    physics._fireSparkPool = createPool(() => {
+      const entity = new Entity('fireSpark');
+      entity.addComponent('render', { type: 'sphere' });
+      entity.render.material = makeFireParticleMaterial(FIRE_PALETTE[1].sparks[0], FIRE_SPARK_EMISSIVE_INTENSITY, 1);
+      physics.app.root.addChild(entity);
+      return entity;
+    }, FIRE_SPARK_POOL_MAX);
+  }
+  return physics._fireSparkPool;
+}
+
+// Hands out a spark at full strength. A reused spark still carries its faded
+// look, so every field the fade touches is set again here.
+function acquireFireSpark(physics, color, scale, x, y, z) {
+  const spark = fireSparkPool(physics).acquire();
+  const mat = spark.render.material;
+  mat.diffuse = color;
+  mat.emissive = color;
+  mat.emissiveIntensity = FIRE_SPARK_EMISSIVE_INTENSITY;
+  mat.opacity = 1;
+  mat.update();
+  spark.setLocalScale(scale, scale, scale);
+  spark.setPosition(x, y, z);
+  spark.enabled = true;
+  return spark;
+}
+
+// Parks a finished spark for reuse, or frees it when the pool is full.
+function retireFireSpark(physics, entity) {
+  entity.enabled = false;
+  if (!fireSparkPool(physics).release(entity)) destroyParticle(entity);
+}
+
 // Unlit additive glow shared by the trail, the sparks and the impact burst.
 function makeFireParticleMaterial(color, emissiveIntensity, opacity) {
   const mat = new StandardMaterial();
@@ -283,14 +324,8 @@ export function spawnFireSpark(physics, ownerId, x, y, z) {
   const pal = firePalette(ownerId);
   const color = randomPick(pal.sparks);
 
-  const spark = new Entity('fireSpark');
-  spark.addComponent('render', { type: 'sphere' });
-  const mat = makeFireParticleMaterial(color, FIRE_SPARK_EMISSIVE_INTENSITY, 1);
-  spark.render.material = mat;
   const scale = 0.025 + Math.random() * 0.045;
-  spark.setLocalScale(scale, scale, scale);
-  spark.setPosition(x, y, z);
-  physics.app.root.addChild(spark);
+  const spark = acquireFireSpark(physics, color, scale, x, y, z);
 
   const speed = 0.8 + Math.random() * 1.8;
   const dir = randomDirection();
@@ -315,7 +350,7 @@ export function updateFireSparks(physics, dt) {
     p.elapsed += ageStep;
     const elapsed = p.elapsed;
     if (elapsed >= p.duration) {
-      destroyParticle(p.entity);
+      retireFireSpark(physics, p.entity);
       swapRemove(physics._fireSparks, i);
       continue;
     }
@@ -345,14 +380,8 @@ export function spawnFireImpactBurst(physics, ownerId, x, y, z, dirX = 0, dirZ =
   const particles = [];
   for (let i = 0; i < count; i++) {
     const color = randomPick(pal.sparks);
-    const e = new Entity('fireImpact');
-    e.addComponent('render', { type: 'sphere' });
-    const mat = makeFireParticleMaterial(color, FIRE_SPARK_EMISSIVE_INTENSITY, 1);
-    e.render.material = mat;
     const scale = 0.04 + Math.random() * 0.1;
-    e.setLocalScale(scale, scale, scale);
-    e.setPosition(x + randomSpread(0.1), y + randomSpread(0.1), z + randomSpread(0.1));
-    physics.app.root.addChild(e);
+    const e = acquireFireSpark(physics, color, scale, x + randomSpread(0.1), y + randomSpread(0.1), z + randomSpread(0.1));
     const speed = 1.0 + Math.random() * 2.2;
     const dir = randomDirection();
     particles.push({
@@ -376,7 +405,7 @@ export function updateFireImpacts(physics, dt) {
     const elapsed = imp.elapsed;
     if (elapsed >= imp.duration) {
       for (const p of imp.particles) {
-        destroyParticle(p.entity);
+        retireFireSpark(physics, p.entity);
       }
       swapRemove(physics._fireImpacts, i);
       continue;
@@ -418,6 +447,7 @@ export function clearFireParticles(physics) {
     }
   }
   physics._fireImpacts.length = 0;
+  if (physics._fireSparkPool) physics._fireSparkPool.drain(destroyParticle);
 }
 
 // Disconnect cleanup: drop every effect still in flight, so nothing from the
