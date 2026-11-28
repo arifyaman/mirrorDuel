@@ -67,9 +67,9 @@ One item is implemented per iteration, and new ideas are appended as they come u
 - [x] `decodeStateSnapshot` now rejects non-finite floats once at the protocol boundary: a snapshot with a NaN or infinite player or projectile float is dropped (the last good state stays on screen), and an event with a broken position or angle is skipped on its own (iteration 92, unit-tested; decode only, the wire format is unchanged).
 - [ ] The per-effect non-finite guards (`facing.js`, `impact-carry.js`) are now a second line of defence behind the decoder; keep them (they are cheap and also cover non-network callers), but note that in their comments.
 - [ ] `allFinite(...values)` in `protocol.js` builds a rest array per record (2 players + projectiles, 60 times a second); measure whether it shows up, and if it does, inline the sums.
-- [ ] A run of dropped snapshots is silent; count dropped snapshots in `webtransport.js` and log one warning per second at most, so a broken server build is visible in the console.
+- [x] Dropped (malformed) `STATE_SNAPSHOT` frames are now counted and logged as one console warning per second at most, through a unit-tested `createDropWarner` (`client/src/network/drop-warning.js`), so a broken server build is visible in the console (iteration 95).
 - [x] `decodeRoomCreated` now returns null when the declared opponent name length runs past the payload, instead of showing a shortened name and silently dropping the obstacle grid (iteration 93, unit-tested; decode only, the wire format is unchanged).
-- [ ] A rejected `ROOM_CREATED` is silent and leaves the player on the connecting state; log one console warning in `handleRoomCreated` when the decoder returns null.
+- [x] A rejected `ROOM_CREATED` now logs a console warning through the same `createDropWarner` instead of failing silently (iteration 95).
 - [ ] `decodeRoomCreated` accepts any `myPlayerId`; the server only ever sends 1 or 2, so decide whether to reject other values at the boundary (the palette and spawn code index by it).
 - [ ] The opponent name is decoded with a default `TextDecoder`, which replaces broken UTF-8 with U+FFFD; check that the name label and the HUD show such a name without layout breakage, and cap the displayed length.
 - [ ] `decodeRoomCreated` builds a new `TextDecoder` per call; it runs once per join, so this is fine, but share one module-level decoder if another decode path needs it.
@@ -487,3 +487,8 @@ One item is implemented per iteration, and new ideas are appended as they come u
 - [ ] `decodeRoomCreated` ignores bytes after a complete grid; decide whether trailing bytes should be tolerated (forward compatibility) or rejected, and pin the choice in a test.
 - [ ] A grid of 255x255 would create up to 65025 cube entities; the server only sends 20x20, so cap the accepted grid size at the protocol boundary (or in `createObstacles`) and test it.
 - [ ] The obstacle cubes are one entity and one draw call each; check whether PlayCanvas batching (a static batch group) cuts the draw calls for the 32-cube default ring.
+- [ ] A rejected `ROOM_CREATED` still leaves the player on the connecting state with only a console warning; show a short on-screen status ("Server sent a bad room message, retrying") and trigger the normal reconnect path.
+- [ ] An unknown message type in the read loop is ignored silently; report it through a `createDropWarner('unknown')` too, so a protocol mismatch between client and server builds is visible.
+- [ ] `handlePong` returns silently when `decodePong` fails; a run of bad PONGs freezes the ping display at its last value, so reset `this.ping` to null after a few failures or report them through the drop warner.
+- [ ] The drop warners keep their pending count across a reconnect; decide whether `disconnect()` should flush the pending count (one final warning) so the numbers belong to one connection.
+- [ ] `webtransport.js` has no unit test of its own; extract the length-prefixed frame splitter of the read loop into a pure function (`splitFrames(buffer)`) and test coalesced, partial and zero-length frames.

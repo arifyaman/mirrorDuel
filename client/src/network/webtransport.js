@@ -1,4 +1,5 @@
 import { encodeJoinRoom, encodePlayerInput, encodePing, decodePong, MSG_JOIN_ROOM, MSG_PLAYER_INPUT, MSG_PING, MSG_STATE_SNAPSHOT, MSG_ROOM_CREATED, MSG_PONG, MSG_DISCONNECT, decodeStateSnapshot, decodeRoomCreated } from './protocol.js';
+import { createDropWarner } from './drop-warning.js';
 
 export class NetworkClient {
   constructor(serverUrl = 'localhost:4433') {
@@ -24,6 +25,10 @@ export class NetworkClient {
     this._nickname = null;
     // Read buffer for length-prefixed framing
     this._readBuf = new Uint8Array();
+    // Malformed frames are dropped; these make that visible in the console
+    // (rate-limited, so a broken 60 Hz snapshot stream does not flood it).
+    this._noteSnapshotDrop = createDropWarner('STATE_SNAPSHOT', console.warn);
+    this._noteRoomCreatedDrop = createDropWarner('ROOM_CREATED', console.warn);
   }
 
   setStatus(state) {
@@ -209,14 +214,22 @@ export class NetworkClient {
 
   handleSnapshot(payload) {
     const snapshot = decodeStateSnapshot(payload);
-    if (snapshot && this.snapHandler) {
+    if (!snapshot) {
+      this._noteSnapshotDrop(performance.now());
+      return;
+    }
+    if (this.snapHandler) {
       this.snapHandler(snapshot.tick, snapshot.players, snapshot.projectiles, snapshot.events);
     }
   }
 
   handleRoomCreated(payload) {
     const result = decodeRoomCreated(payload);
-    if (result && this.joinHandler) {
+    if (!result) {
+      this._noteRoomCreatedDrop(performance.now());
+      return;
+    }
+    if (this.joinHandler) {
       this.joinHandler(result.roomId, result.myPlayerId, result.opponentName, result.obstacleGrid, result.gridWidth, result.gridHeight);
     }
   }
