@@ -6,7 +6,7 @@ import { toColor } from './to-color.js';
 import { gradientRgb } from '../color.js';
 import { clampEffectDt, effectTick, shrinkTo, dragFactor } from '../effect-clock.js';
 import { stepEffects, clearEffects } from '../effect-step.js';
-import { stepHurtBounce } from '../hurt-bounce.js';
+import { stepHurtBounce, hurtBounceY } from '../hurt-bounce.js';
 import { slashExpired, slashSweep, slashAlpha } from '../slash-timing.js';
 import { SLASH_HEIGHT, SLASH_SCALE_X, SLASH_SCALE_Z, slashSpawnX, slashSpawnZ, buildCrescentGeometry } from '../slash-placement.js';
 import { CRESCENT_VS, CRESCENT_FS } from '../slash-shader.js';
@@ -160,9 +160,19 @@ function setSlashUniforms(meshInstance, elapsed) {
   meshInstance.setParameter('uAlpha', slashAlpha(elapsed));
 }
 
+// The hop height is written on every rendered frame, not only when a snapshot
+// arrives, so it stays smooth above 60Hz and a player whose hop ends while
+// snapshots are late is put back on the floor instead of hanging in the air.
 function updateHurtBounces(physics, dt) {
   for (const [id, b] of physics._hurtBounces) {
-    if (stepHurtBounce(b, dt)) physics._hurtBounces.delete(id);
+    const landed = stepHurtBounce(b, dt);
+    const entity = physics.playerEntities.get(id);
+    const y = hurtBounceY(b);
+    if (entity && y !== null) {
+      const pos = entity.getPosition();
+      entity.setPosition(pos.x, y, pos.z);
+    }
+    if (landed) physics._hurtBounces.delete(id);
   }
 }
 

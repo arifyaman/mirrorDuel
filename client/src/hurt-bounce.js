@@ -12,8 +12,22 @@ export const HURT_BOUNCE_GRAVITY = 15.0; // units/sec^2
 export const HURT_BOUNCE_DURATION = (2 * HURT_BOUNCE_VELOCITY) / HURT_BOUNCE_GRAVITY;
 export const HURT_BOUNCE_PEAK = (HURT_BOUNCE_VELOCITY * HURT_BOUNCE_VELOCITY) / (2 * HURT_BOUNCE_GRAVITY);
 
+// `baseY` is the server height the hop sits on. It is unknown until the first
+// snapshot after the hit, and the hop is not drawn before then.
 export function createHurtBounce() {
-  return { elapsed: 0, offset: 0 };
+  return { elapsed: 0, offset: 0, baseY: null };
+}
+
+// Records the server height from a snapshot and returns the height to draw.
+export function hurtBounceOnSnapshot(bounce, serverY) {
+  bounce.baseY = serverY;
+  return serverY + bounce.offset;
+}
+
+// Height to draw between snapshots, or null while the server height is unknown.
+// After landing the offset is 0, so this is the server height again.
+export function hurtBounceY(bounce) {
+  return bounce.baseY === null ? null : bounce.baseY + bounce.offset;
 }
 
 // Advances a bounce by one frame. Returns true once it has landed.

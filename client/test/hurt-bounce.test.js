@@ -5,6 +5,8 @@ import {
   HURT_BOUNCE_PEAK,
   createHurtBounce,
   stepHurtBounce,
+  hurtBounceOnSnapshot,
+  hurtBounceY,
 } from '../src/hurt-bounce.js';
 import { MAX_EFFECT_DT } from '../src/effect-clock.js';
 
@@ -28,7 +30,7 @@ test('arc matches the documented hop: peak ~0.53u, lands after ~0.53s', () => {
 });
 
 test('a new bounce starts on the ground', () => {
-  assert.deepEqual(createHurtBounce(), { elapsed: 0, offset: 0 });
+  assert.deepEqual(createHurtBounce(), { elapsed: 0, offset: 0, baseY: null });
 });
 
 test('peak and length are the same at 30, 60 and 144Hz', () => {
@@ -52,4 +54,27 @@ test('landing resets the offset to exactly zero', () => {
   b.elapsed = HURT_BOUNCE_DURATION - 0.001;
   assert.equal(stepHurtBounce(b, 0.016), true);
   assert.equal(b.offset, 0);
+});
+
+test('the hop is not drawn before a snapshot gives the server height', () => {
+  const b = createHurtBounce();
+  stepHurtBounce(b, 1 / 60);
+  assert.equal(hurtBounceY(b), null);
+});
+
+test('the hop rides on the latest server height between snapshots', () => {
+  const b = createHurtBounce();
+  assert.equal(hurtBounceOnSnapshot(b, -0.2), -0.2);
+  stepHurtBounce(b, 0.1);
+  assert.ok(Math.abs(hurtBounceY(b) - (-0.2 + b.offset)) < 1e-12);
+  assert.ok(hurtBounceY(b) > -0.2);
+  assert.ok(Math.abs(hurtBounceOnSnapshot(b, -0.1) - (-0.1 + b.offset)) < 1e-12);
+  assert.ok(Math.abs(hurtBounceY(b) - (-0.1 + b.offset)) < 1e-12);
+});
+
+test('a landed hop draws exactly the server height, with no snapshot needed', () => {
+  const b = createHurtBounce();
+  hurtBounceOnSnapshot(b, -0.2);
+  while (!stepHurtBounce(b, 1 / 60));
+  assert.equal(hurtBounceY(b), -0.2);
 });

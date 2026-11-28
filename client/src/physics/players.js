@@ -6,6 +6,7 @@ import { playerPalette, INDICATOR_COLORS } from '../palette.js';
 import { toColor } from './to-color.js';
 import { NO_SHADOW } from '../no-shadow.js';
 import { facingYawDeg } from '../facing.js';
+import { hurtBounceOnSnapshot } from '../hurt-bounce.js';
 import { isShieldActive } from '../game-constants.js';
 import {
   flashState, flashEmissive, flashIntensity, hasPlayer,
@@ -52,8 +53,9 @@ export function applyPlayersLogic(physics, players) {
     }
 
     // The hurt bounce is a visual-only Y offset on top of the server position.
+    // updateHurtBounces() moves the height again on every rendered frame.
     const bounce = physics._hurtBounces.get(p.id);
-    entity.setPosition(p.x, bounce ? p.y + bounce.offset : p.y, p.z);
+    entity.setPosition(p.x, bounce ? hurtBounceOnSnapshot(bounce, p.y) : p.y, p.z);
     entity.setEulerAngles(0, facingYawDeg(p.angle), 0);
     entity.enabled = p.health > 0;
 
