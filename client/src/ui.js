@@ -1,4 +1,5 @@
 import { Color, Entity, StandardMaterial, Vec3, BLEND_NORMAL } from 'playcanvas';
+import { playerPalette } from './palette.js';
 
 // Health bar fill colour bands: green above 60%, yellow above 30%, red below.
 const HEALTH_BAND_HIGH = 0.6;
@@ -9,7 +10,6 @@ const HEALTH_BAND_COLORS = [
   { diffuse: new Color(0.9, 0.1, 0.0), emissive: new Color(0.9, 0.0, 0.0) }
 ];
 
-const PLAYER_NAME_COLORS = { 1: '#ff4444', 2: '#4488ff' };
 const SKILL_NAMES = ['Fire', 'Dash', 'Shield'];
 const SKILL_COLORS = ['#ff4444', '#ffaa00', '#4488ff'];
 
@@ -111,7 +111,7 @@ export class UI {
       el.style.display = 'block';
       el.style.left = `${screenPos.x}px`;
       el.style.top = `${screenPos.y}px`;
-      el.style.color = PLAYER_NAME_COLORS[p.id] || '#fff';
+      el.style.color = playerPalette(p.id).hex;
       el.textContent = (names && names[p.id]) || ('P' + p.id);
     }
 

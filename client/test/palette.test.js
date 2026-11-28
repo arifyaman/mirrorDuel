@@ -1,0 +1,40 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { PLAYER_PALETTE, NEUTRAL_PALETTE, playerPalette } from '../src/palette.js';
+
+const RGB_KEYS = ['body', 'glow', 'light', 'shield', 'slashCore', 'slashEdge'];
+
+test('both players and the fallback define the same complete set of colours', () => {
+  for (const pal of [PLAYER_PALETTE[1], PLAYER_PALETTE[2], NEUTRAL_PALETTE]) {
+    assert.match(pal.hex, /^#[0-9a-f]{6}$/);
+    assert.ok(pal.lightIntensity > 0);
+    for (const k of RGB_KEYS) {
+      assert.equal(pal[k].length, 3, k);
+      for (const c of pal[k]) assert.ok(c >= 0 && c <= 1, `${k} component in 0..1`);
+    }
+  }
+});
+
+test('player 1 is red-dominant and player 2 is blue-dominant in every colour', () => {
+  for (const k of RGB_KEYS) {
+    const [r1, g1, b1] = PLAYER_PALETTE[1][k];
+    const [r2, g2, b2] = PLAYER_PALETTE[2][k];
+    assert.ok(r1 > g1 && r1 > b1, `P1 ${k} is red`);
+    assert.ok(b2 > r2 && b2 > g2, `P2 ${k} is blue`);
+  }
+});
+
+test('playerPalette returns the player entry, or the neutral fallback for unknown ids', () => {
+  assert.equal(playerPalette(1), PLAYER_PALETTE[1]);
+  assert.equal(playerPalette(2), PLAYER_PALETTE[2]);
+  assert.equal(playerPalette(0), NEUTRAL_PALETTE);
+  assert.equal(playerPalette(undefined), NEUTRAL_PALETTE);
+});
+
+test('the palette is frozen so shared colours cannot be mutated by a caller', () => {
+  assert.ok(Object.isFrozen(PLAYER_PALETTE));
+  for (const pal of [PLAYER_PALETTE[1], PLAYER_PALETTE[2], NEUTRAL_PALETTE]) {
+    assert.ok(Object.isFrozen(pal));
+    for (const k of RGB_KEYS) assert.ok(Object.isFrozen(pal[k]), k);
+  }
+});

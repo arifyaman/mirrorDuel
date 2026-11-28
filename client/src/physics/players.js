@@ -2,18 +2,15 @@ import { Color, Entity, StandardMaterial, BLEND_NORMAL } from 'playcanvas';
 import { createShieldEntity, destroyShield } from './shields.js';
 import { createDashGhost } from './effects.js';
 import { cleanupProjectiles } from './projectiles.js';
+import { playerPalette } from '../palette.js';
 
 export function applyPlayersLogic(physics, players) {
-  const colors = {
-    1: { diffuse: new Color(1, 0.2, 0.2), emissive: new Color(1, 0.1, 0.05), light: new Color(1, 0.3, 0.2), lightIntensity: 3.0 },
-    2: { diffuse: new Color(0.2, 0.2, 1), emissive: new Color(0.05, 0.05, 1), light: new Color(0.2, 0.3, 1), lightIntensity: 5.0 }
-  };
-
   for (const p of players) {
     let entity = physics.playerEntities.get(p.id);
     if (!entity) {
-      const col = colors[p.id] || { diffuse: new Color(0.5, 0.5, 0.5), emissive: new Color(0.2, 0.2, 0.2), light: new Color(0.5, 0.5, 0.5) };
-      entity = createGlowingPlayer(physics, p.id, col.diffuse, col.emissive, col.light, col.lightIntensity);
+      // Colours are built once per player entity (not per snapshot).
+      const pal = playerPalette(p.id);
+      entity = createGlowingPlayer(physics, p.id, new Color(...pal.body), new Color(...pal.glow), new Color(...pal.light), pal.lightIntensity);
       entity.enabled = false;
     }
 
@@ -28,7 +25,7 @@ export function applyPlayersLogic(physics, players) {
       mat.emissiveIntensity = 5.0;
     } else {
       mat.emissiveIntensity = 1.5;
-      const col = p.id === 1 ? [1, 0.2, 0.2] : [0.2, 0.2, 1];
+      const col = playerPalette(p.id).body;
       mat.emissive.set(col[0], col[1], col[2]);
       physics._playerFlash.delete(p.id);
       physics._playerPerfectFlash.delete(p.id);
@@ -80,7 +77,7 @@ export function applyPlayersLogic(physics, players) {
     physics._prevPlayerPos.set(p.id, { x: p.x, y: p.y, z: p.z });
 
     // Shield visual per player
-    const shieldColor = p.id === 1 ? [1.0, 0.3, 0.3] : [0.1, 0.5, 1.0];
+    const shieldColor = playerPalette(p.id).shield;
     const activeWin = 7 - (p.shieldCooldown || 0);
     const shieldActive = p.health > 0 && p.shieldCooldown > 0 && activeWin < 1.0;
     let sd = physics._playerShields.get(p.id);

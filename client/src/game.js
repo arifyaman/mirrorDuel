@@ -25,6 +25,7 @@ import { HelpModal } from './help-modal.js';
 import { NicknameModal } from './nickname-modal.js';
 import { AudioEngine } from './audio.js';
 import { AudioButton } from './audio-button.js';
+import { playerPalette } from './palette.js';
 
 const COOLDOWN_CIRCUMFERENCE = 2 * Math.PI * 32;
 const COOLDOWN_MAX = 3;
@@ -33,12 +34,6 @@ const HUD_COOLDOWN_MAX = [3, 7, 7];
 const PITCH_BY_PLAYER = { 1: 1.0, 2: 0.92 };
 // Scratch position for slash VFX spawns (setPosition copies it).
 const SLASH_SPAWN_POS = new Vec3();
-// Crescent slash colours per player: bright core, darker shade of the same hue
-// for the inner edge. Shared (never mutated) so a slash allocates no colour arrays.
-const SLASH_COLORS_BY_PLAYER = {
-  1: { core: [1, 0.2, 0.2], edge: [0.47, 0.1, 0.05] },
-  2: { core: [0.2, 0.2, 1], edge: [0.05, 0.2, 0.47] }
-};
 // Camera shake strength per hit (cosmetic only, see Scene.addCameraShake)
 const SHAKE_HIT_TAKEN = 1;
 const SHAKE_HIT_DEALT = 0.4;
@@ -181,8 +176,7 @@ export class Game {
         const died = p.health <= 0 && prev > 0;
         this.scene.addCameraShake(died ? SHAKE_DEATH : isMe ? SHAKE_HIT_TAKEN : SHAKE_HIT_DEALT);
         if (died) {
-          const explosionColor = p.id === 1 ? '#ff4444' : '#4488ff';
-          this.physics.createExplosion(p.x, p.y, p.z, explosionColor);
+          this.physics.createExplosion(p.x, p.y, p.z, playerPalette(p.id).hex);
           this.ui.showDeathLabel(isMe);
           this.audio.playDeath();
         }
@@ -262,12 +256,13 @@ export class Game {
     const spawnDist = 0.3;
     const px = x + Math.sin(angle) * spawnDist;
     const pz = z + Math.cos(angle) * spawnDist;
-    const slashColors = SLASH_COLORS_BY_PLAYER[playerId] || SLASH_COLORS_BY_PLAYER[2];
+    // Bright core, darker shade of the same hue for the inner edge.
+    const palette = playerPalette(playerId);
     this.physics.spawnCrescentSlash({
       position: SLASH_SPAWN_POS.set(px, -0.25, pz),
       facingAngle: angle,
-      coreColor: slashColors.core,
-      edgeColor: slashColors.edge
+      coreColor: palette.slashCore,
+      edgeColor: palette.slashEdge
     });
     this.audio.playSlash(PITCH_BY_PLAYER[playerId] || 1);
   }

@@ -26,7 +26,13 @@ One item is implemented per iteration, and new ideas are appended as they come u
 
 ## Shaders / VFX
 
-- [ ] Deduplicate the per-player colour tables (`players.js`, `projectiles.js`, `effects.js`, `game.js`) into one shared palette module.
+- [x] Deduplicate the per-player colour tables into one shared palette module (`client/src/palette.js`: body, glow, light, shield, slash and DOM hex colours; used by `players.js`, `game.js`, `ui.js`). Also stops `applyPlayersLogic` allocating six `Color` objects per snapshot. Covered by `client/test/palette.test.js`.
+- [ ] Move the fireball colours (`FIRE_CORE_PALETTE` in `projectiles.js`) into `palette.js` too, keeping the `Color` objects for aura and light built once at module load.
+- [ ] `help-modal.js` and `ui.js` `SKILL_COLORS` repeat the `#ff4444` / `#ffaa00` / `#4488ff` skill hexes; share one skill colour table (these are skill colours, not player colours, so keep them separate from `PLAYER_PALETTE`).
+- [ ] `createExplosion` takes a hex string and parses it per death; pass the palette RGB triple instead and drop the hex parsing.
+- [ ] `players.js` looks up the edge overlay with `entity.children.find(c => c.name.startsWith('edges'))` every snapshot (closure allocation per player per frame); store the edge material in a map at creation like `playerLights`.
+- [ ] `players.js` calls `mat.update()` on the player material every snapshot even when neither flash is active and nothing changed; track the last flash state and only update on a change.
+- [ ] `players.js` stores `_prevPlayerPos` as a fresh `{x, y, z}` object per player per snapshot; reuse one object per player.
 - [ ] Improve red/blue contrast for colour-blind readability (shift blue toward cyan, red toward orange in emissive only).
 - [ ] Replace the 36 grid-line box entities with a single floor material that draws the grid procedurally.
 - [ ] Give the boundary walls an animated energy shimmer.
