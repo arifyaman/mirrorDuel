@@ -56,6 +56,9 @@ export class UI {
     // Last cooldown value written to each HUD icon. -1 = nothing written yet, so the
     // first update always draws but never counts as "just became ready".
     this._lastCooldowns = [-1, -1, -1];
+    // Optional hook: called with the HUD skill index (0 fire, 1 dash, 2 shield)
+    // when that skill comes off cooldown, at the same moment as the ready pulse.
+    this.onSkillReady = null;
     this.container = null;
     this._createCooldownElements();
     this._createFlashOverlay();
@@ -475,7 +478,10 @@ export class UI {
         ring.setAttribute('stroke-dashoffset', 0);
         this._setSkillLabel(i, SKILL_NAMES[i]);
         this.skillIcons[i].style.opacity = ICON_OPACITY_READY;
-        if (last > 0) this._pulseSkillReady(i);
+        if (last > 0) {
+          this._pulseSkillReady(i);
+          if (this.onSkillReady) this.onSkillReady(i);
+        }
       } else {
         const ratio = 1 - (cd / max);
         ring.setAttribute('stroke-dashoffset', this.circumference * (1 - ratio));

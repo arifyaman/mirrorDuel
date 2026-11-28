@@ -1,6 +1,13 @@
 const STORAGE_MUTED_KEY = 'mirrorDuel_muted';
 const STORAGE_VOLUME_KEY = 'mirrorDuel_volume';
 
+// Cooldown-ready tick: one soft, short sine blip per HUD skill (fire, dash, shield),
+// each at its own pitch so the skill can be told apart by ear. Kept well below the
+// combat sounds so it never masks them. Slash has no tick (0.5s cooldown).
+export const READY_TICK_FREQS = [1175, 880, 1319];
+export const READY_TICK_GAIN = 0.07;
+export const READY_TICK_DURATION = 0.09;
+
 // Procedural sci-fi SFX synth. No audio files — everything is generated on the
 // fly with oscillators + filtered noise + gain envelopes, reusing PlayCanvas's
 // already-initialized (and autoplay-unlocked) AudioContext.
@@ -184,6 +191,14 @@ export class AudioEngine {
     if (!this.ctx) return;
     this._tone(220, 40, 0.7, { type: 'sine', gain: 0.35, attack: 0.005 });
     this._noiseBurst(0.6, { gain: 0.28, filterType: 'lowpass', freqStart: 900, freqEnd: 80, q: 0.7, attack: 0.01 });
+  }
+
+  // Soft tick when one of the local player's HUD skills comes off cooldown.
+  playSkillReady(skillIndex) {
+    if (!this.ctx) return;
+    const freq = READY_TICK_FREQS[skillIndex];
+    if (!freq) return;
+    this._tone(freq, freq * 1.06, READY_TICK_DURATION, { type: 'sine', gain: READY_TICK_GAIN, attack: 0.004 });
   }
 
   playUiClick() {

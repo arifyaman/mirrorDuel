@@ -81,7 +81,7 @@ export class Game {
     this.nicknameModal = new NicknameModal(this.audio);
     this.myNickname = null;
     this.audioButton = new AudioButton(this.audio);
-    this.ui = new UI(this.app, COOLDOWN_CIRCUMFERENCE, this.scene.cameraComponent);
+    this.ui = this._createUI();
   }
 
   start() {
@@ -242,9 +242,16 @@ export class Game {
     this.myShieldCooldown = 0;
   }
 
+  _createUI() {
+    const ui = new UI(this.app, COOLDOWN_CIRCUMFERENCE, this.scene.cameraComponent);
+    // Soft tick when one of my skills comes off cooldown (same moment as the HUD pulse).
+    ui.onSkillReady = (skillIndex) => this.audio.playSkillReady(skillIndex);
+    return ui;
+  }
+
   recreateHUD() {
     this.ui.destroy();
-    this.ui = new UI(this.app, COOLDOWN_CIRCUMFERENCE, this.scene.cameraComponent);
+    this.ui = this._createUI();
   }
 
   onSlashEvent(playerId, x, z, angle) {

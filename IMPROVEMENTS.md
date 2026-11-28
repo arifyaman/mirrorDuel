@@ -78,7 +78,12 @@ One item is implemented per iteration, and new ideas are appended as they come u
 
 ## Feel / Juice
 
-- [ ] Soft audio tick when a skill comes off cooldown.
+- [x] Soft audio tick when a skill comes off cooldown. (Fire, dash and shield each get a quiet sine blip at their own pitch, fired together with the HUD ready pulse through `UI.onSkillReady`; slash has none because of its 0.5s cooldown. Follows the mute button and master volume.)
+- [ ] Verify the ready tick in a browser: it must be audible but clearly quieter than the combat sounds, and the three pitches must be easy to tell apart; tune `READY_TICK_*` in `audio.js` if needed.
+- [ ] Ready tick: when the mirror mechanic halves a cooldown so two skills become ready in the same snapshot, the two ticks play at once; stagger them by about 40ms so they read as two cues.
+- [ ] Ready tick: a room reset zeroes all cooldowns and currently plays up to three ticks at once; decide whether to suppress the cue on reset or replace it with one "round start" chime.
+- [ ] `ui.js`: unit test `_updateCooldowns` edge detection (first draw never counts as ready, ready fires once per cooldown) with a small DOM stub.
+- [ ] `audio.js`: `_tone` and `_noiseBurst` duplicate the gain envelope and cleanup code; share one envelope helper.
 - [ ] Floating damage numbers on hit.
 - [ ] Verify the low-health vignette in a browser (strength at 29% vs 5% health, breathing rate, stacking with the hit flash and the death label) and tune `LOW_HEALTH_*` in `ui.js` if it obscures the arena edges.
 - [ ] Low-health heartbeat: a quiet low thump in `audio.js` synced to the vignette breathing, muted with the audio button.
