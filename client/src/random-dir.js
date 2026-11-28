@@ -1,4 +1,4 @@
-// Random particle directions, offsets and colour picks, shared by the death explosion, the
+// Random particle directions, offsets, ranges and colour picks, shared by the death explosion, the
 // fireball trail, embers and impact burst, and the dash ghosts.
 //
 // The direction is a unit vector from two uniform angles (theta around the
@@ -25,6 +25,13 @@ export function randomDirection(rand = Math.random) {
 // range, not its half width. `rand` is injectable for tests and is called once.
 export function randomSpread(spread, rand = Math.random) {
   return (rand() - 0.5) * spread;
+}
+
+// Returns a random value uniform in [min, min + range).
+// Used for particle sizes, speeds and lifetimes: `range` is the width of the
+// range, not its upper end. `rand` is injectable for tests and is called once.
+export function randomRange(min, range, rand = Math.random) {
+  return min + rand() * range;
 }
 
 // Returns a random element of a non-empty list, each equally likely.

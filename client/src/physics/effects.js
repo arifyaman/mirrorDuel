@@ -9,7 +9,7 @@ import { stepHurtBounce } from '../hurt-bounce.js';
 import { slashExpired, slashSweep, slashAlpha } from '../slash-timing.js';
 import { SLASH_HEIGHT, SLASH_SCALE_X, SLASH_SCALE_Z, slashSpawnX, slashSpawnZ, buildCrescentGeometry } from '../slash-placement.js';
 import { facingYawDeg } from '../facing.js';
-import { randomDirection, randomPick, randomSpread } from '../random-dir.js';
+import { randomDirection, randomPick, randomRange, randomSpread } from '../random-dir.js';
 import { impactCarry } from '../impact-carry.js';
 
 // Each particle owns its material, and entity.destroy() does not free
@@ -24,6 +24,17 @@ function destroyParticle(entity) {
 const EXPLOSION_PARTICLES = 24;
 const EXPLOSION_DURATION_MS = 1200;
 const EXPLOSION_EMISSIVE = 2.0;
+// Random ranges below are written as a minimum plus a width (see randomRange).
+const EXPLOSION_SCALE_MIN = 0.05;
+const EXPLOSION_SCALE_RANGE = 0.15;
+const EXPLOSION_SPEED_MIN = 1.5;
+const EXPLOSION_SPEED_RANGE = 3;
+// Each particle gets a random kick now and then, which makes the cloud boil.
+const EXPLOSION_KICK_MIN = 0.6;
+const EXPLOSION_KICK_RANGE = 1.2;
+const EXPLOSION_KICK_INTERVAL_MIN_MS = 20;
+const EXPLOSION_KICK_INTERVAL_RANGE_MS = 100;
+const EXPLOSION_FIRST_KICK_RANGE_MS = 80; // the first kick comes a little sooner
 
 function destroyExplosion(exp) {
   for (const p of exp.particles) p.entity.destroy();
@@ -48,12 +59,12 @@ export function updateExplosions(physics, dt) {
     const drag = Math.pow(0.96, frames);
     for (const p of exp.particles) {
       if (elapsed > p.nextDirChange) {
-        const jitter = 0.6 + Math.random() * 1.2;
+        const jitter = randomRange(EXPLOSION_KICK_MIN, EXPLOSION_KICK_RANGE);
         const dir = randomDirection();
         p.vx += dir.x * jitter;
         p.vy += dir.y * jitter;
         p.vz += dir.z * jitter;
-        p.nextDirChange = elapsed + 20 + Math.random() * 100;
+        p.nextDirChange = elapsed + randomRange(EXPLOSION_KICK_INTERVAL_MIN_MS, EXPLOSION_KICK_INTERVAL_RANGE_MS);
       }
       p.vx *= drag;
       p.vy *= drag;
@@ -138,11 +149,11 @@ export function createExplosion(physics, x, y, z, rgb) {
     const e = new Entity('explode');
     e.addComponent('render', { type: 'sphere' });
     e.render.material = material;
-    const scale = 0.05 + Math.random() * 0.15;
+    const scale = randomRange(EXPLOSION_SCALE_MIN, EXPLOSION_SCALE_RANGE);
     e.setLocalScale(scale, scale, scale);
     e.setPosition(x + randomSpread(0.2), y + randomSpread(0.2), z + randomSpread(0.2));
     physics.app.root.addChild(e);
-    const speed = 1.5 + Math.random() * 3;
+    const speed = randomRange(EXPLOSION_SPEED_MIN, EXPLOSION_SPEED_RANGE);
     const dir = randomDirection();
     particles.push({
       entity: e,
@@ -150,7 +161,7 @@ export function createExplosion(physics, x, y, z, rgb) {
       vx: dir.x * speed,
       vy: dir.y * speed,
       vz: dir.z * speed,
-      nextDirChange: 20 + Math.random() * 80,
+      nextDirChange: randomRange(EXPLOSION_KICK_INTERVAL_MIN_MS, EXPLOSION_FIRST_KICK_RANGE_MS),
     });
   }
   physics._explosions.push({ particles, material, elapsed: 0, duration: EXPLOSION_DURATION_MS });
@@ -181,6 +192,25 @@ const FIRE_PALETTE = {
 const FIRE_TRAIL_OPACITY = 0.55;
 const FIRE_TRAIL_EMISSIVE_INTENSITY = 2.5;
 const FIRE_SPARK_EMISSIVE_INTENSITY = 3.0; // sparks and impact burst, both start fully opaque
+
+// Random size, speed and lifetime of each fire particle, as a minimum plus a
+// width (see randomRange).
+const FIRE_TRAIL_SCALE_MIN = 0.09;
+const FIRE_TRAIL_SCALE_RANGE = 0.05;
+const FIRE_TRAIL_DURATION_MIN_MS = 320;
+const FIRE_TRAIL_DURATION_RANGE_MS = 120;
+const FIRE_TRAIL_DRIFT_UP_MIN = 0.1;
+const FIRE_TRAIL_DRIFT_UP_RANGE = 0.15;
+const FIRE_SPARK_SCALE_MIN = 0.025;
+const FIRE_SPARK_SCALE_RANGE = 0.045;
+const FIRE_SPARK_SPEED_MIN = 0.8;
+const FIRE_SPARK_SPEED_RANGE = 1.8;
+const FIRE_SPARK_DURATION_MIN_MS = 220;
+const FIRE_SPARK_DURATION_RANGE_MS = 160;
+const FIRE_IMPACT_SCALE_MIN = 0.04;
+const FIRE_IMPACT_SCALE_RANGE = 0.1;
+const FIRE_IMPACT_SPEED_MIN = 1.0;
+const FIRE_IMPACT_SPEED_RANGE = 2.2;
 
 // A fireball drops a trail puff every 28ms of flight and each lives under half a
 // second, so finished puffs (entity + material) are parked and reused instead of
@@ -280,17 +310,17 @@ export function spawnFireTrailSegment(physics, ownerId, x, y, z) {
   mat.opacity = FIRE_TRAIL_OPACITY;
   mat.update();
   seg.enabled = true;
-  const scale = 0.09 + Math.random() * 0.05;
+  const scale = randomRange(FIRE_TRAIL_SCALE_MIN, FIRE_TRAIL_SCALE_RANGE);
   seg.setLocalScale(scale, scale, scale);
   seg.setPosition(x + randomSpread(0.05), y + randomSpread(0.05), z + randomSpread(0.05));
 
   physics._fireTrails.push({
     entity: seg,
     elapsed: 0,
-    duration: 320 + Math.random() * 120,
+    duration: randomRange(FIRE_TRAIL_DURATION_MIN_MS, FIRE_TRAIL_DURATION_RANGE_MS),
     initialScale: scale,
     driftX: randomSpread(0.15),
-    driftY: 0.1 + Math.random() * 0.15,
+    driftY: randomRange(FIRE_TRAIL_DRIFT_UP_MIN, FIRE_TRAIL_DRIFT_UP_RANGE),
     driftZ: randomSpread(0.15)
   });
 }
@@ -324,10 +354,10 @@ export function spawnFireSpark(physics, ownerId, x, y, z) {
   const pal = firePalette(ownerId);
   const color = randomPick(pal.sparks);
 
-  const scale = 0.025 + Math.random() * 0.045;
+  const scale = randomRange(FIRE_SPARK_SCALE_MIN, FIRE_SPARK_SCALE_RANGE);
   const spark = acquireFireSpark(physics, color, scale, x, y, z);
 
-  const speed = 0.8 + Math.random() * 1.8;
+  const speed = randomRange(FIRE_SPARK_SPEED_MIN, FIRE_SPARK_SPEED_RANGE);
   const dir = randomDirection();
 
   physics._fireSparks.push({
@@ -337,7 +367,7 @@ export function spawnFireSpark(physics, ownerId, x, y, z) {
     vy: Math.abs(dir.y * speed) + 0.5,
     vz: dir.z * speed,
     elapsed: 0,
-    duration: 220 + Math.random() * 160
+    duration: randomRange(FIRE_SPARK_DURATION_MIN_MS, FIRE_SPARK_DURATION_RANGE_MS)
   });
 }
 
@@ -380,9 +410,9 @@ export function spawnFireImpactBurst(physics, ownerId, x, y, z, dirX = 0, dirZ =
   const particles = [];
   for (let i = 0; i < count; i++) {
     const color = randomPick(pal.sparks);
-    const scale = 0.04 + Math.random() * 0.1;
+    const scale = randomRange(FIRE_IMPACT_SCALE_MIN, FIRE_IMPACT_SCALE_RANGE);
     const e = acquireFireSpark(physics, color, scale, x + randomSpread(0.1), y + randomSpread(0.1), z + randomSpread(0.1));
-    const speed = 1.0 + Math.random() * 2.2;
+    const speed = randomRange(FIRE_IMPACT_SPEED_MIN, FIRE_IMPACT_SPEED_RANGE);
     const dir = randomDirection();
     particles.push({
       entity: e,
@@ -521,7 +551,7 @@ export function createDashGhost(physics, playerId, x, y, z, angle) {
     elapsed: 0,
     duration: DASH_GHOST_DURATION_MS,
     driftX: randomSpread(DASH_GHOST_DRIFT_SIDE),
-    driftY: DASH_GHOST_DRIFT_UP_MIN + Math.random() * DASH_GHOST_DRIFT_UP_RANGE,
+    driftY: randomRange(DASH_GHOST_DRIFT_UP_MIN, DASH_GHOST_DRIFT_UP_RANGE),
     driftZ: randomSpread(DASH_GHOST_DRIFT_SIDE),
   });
 }

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { randomDirection, randomPick, randomSpread } from '../src/random-dir.js';
+import { randomDirection, randomPick, randomRange, randomSpread } from '../src/random-dir.js';
 
 function seq(values) {
   let i = 0;
@@ -69,4 +69,21 @@ test('randomPick draws one random number and never leaves the list', () => {
   assert.equal(randomPick([1, 2, 3], () => 1), 3);
   const list = [10, 20, 30];
   for (let i = 0; i < 200; i++) assert.ok(list.includes(randomPick(list)));
+});
+
+test('randomRange starts at min and spans range, not up to range', () => {
+  assert.equal(randomRange(220, 160, () => 0), 220);
+  assert.equal(randomRange(220, 160, () => 0.5), 300);
+  assert.equal(randomRange(1.5, 3, () => 0.25), 2.25);
+  assert.equal(randomRange(5, 0, () => 0.9), 5);
+});
+
+test('randomRange draws one random number and stays inside [min, min + range)', () => {
+  let calls = 0;
+  randomRange(1, 2, () => { calls++; return 0.3; });
+  assert.equal(calls, 1);
+  for (let i = 0; i < 200; i++) {
+    const v = randomRange(0.09, 0.05);
+    assert.ok(v >= 0.09 && v < 0.14);
+  }
 });
