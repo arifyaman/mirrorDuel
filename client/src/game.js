@@ -27,15 +27,12 @@ import { AudioEngine } from './audio.js';
 import { AudioButton } from './audio-button.js';
 import { playerPalette } from './palette.js';
 import { HUD_COOLDOWN_MAX } from './game-constants.js';
+import { hitShakeStrength } from './camera-shake.js';
 
 const COOLDOWN_CIRCUMFERENCE = 2 * Math.PI * 32;
 const PITCH_BY_PLAYER = { 1: 1.0, 2: 0.92 };
 // Scratch position for slash VFX spawns (setPosition copies it).
 const SLASH_SPAWN_POS = new Vec3();
-// Camera shake strength per hit (cosmetic only, see Scene.addCameraShake)
-const SHAKE_HIT_TAKEN = 1;
-const SHAKE_HIT_DEALT = 0.4;
-const SHAKE_DEATH = 2;
 
 export class Game {
   constructor() {
@@ -172,7 +169,7 @@ export class Game {
         this.audio.playHit(isMe);
         if (isMe) this.ui.showHitIndicator();
         const died = p.health <= 0 && prev > 0;
-        this.scene.addCameraShake(died ? SHAKE_DEATH : isMe ? SHAKE_HIT_TAKEN : SHAKE_HIT_DEALT);
+        this.scene.addCameraShake(hitShakeStrength(prev - p.health, isMe, died));
         if (died) {
           this.physics.createExplosion(p.x, p.y, p.z, playerPalette(p.id).hex);
           this.ui.showDeathLabel(isMe);

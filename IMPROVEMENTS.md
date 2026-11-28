@@ -97,7 +97,12 @@ One item is implemented per iteration, and new ideas are appended as they come u
 - [ ] Give the in-world slash/fire/shield/dash cooldown bars the same ready cue (brief emissive flash) as the HUD icons.
 - [x] Aim point went stale when the camera followed without the mouse moving (`input.js` only re-raycast on `mousemove`); `Input.refreshAim()` now re-projects the last cursor position at the start of every frame (unshaken camera), covered by `client/test/input.test.js`. Pure client input fix: the server still receives the same world-space aim point format.
 - [ ] Hit flash overlay: use a radial edge vignette instead of a flat full-screen red so the centre of the arena stays readable when hit.
-- [ ] Scale hit camera shake by damage dealt (health delta) so a slash nudges and a projectile punches, and add a small directional kick away from the hit source.
+- [x] Hit camera shake now scales with the damage seen in the snapshot (health delta): a slash gives about half the shake of a fireball, which stays at the old full strength; hits dealt stay at 40% of hits taken and a death keeps strength 2. The curve lives in `src/camera-shake.js` with unit tests.
+- [ ] Add a small directional camera kick away from the hit source (attacker position for a slash, projectile direction for a fireball) on top of the damage-scaled shake.
+- [ ] Verify the damage-scaled shake in a browser: a slash (strength about 0.49) must still be felt, and rapid slashes every 0.5s must not read as a constant rumble; tune `SHAKE_MIN_TAKEN` in `camera-shake.js` if needed.
+- [ ] Scale the hit flash overlay opacity and the hit sound volume by the same damage fraction, so slash and fireball hits differ in every feedback channel.
+- [ ] `game.js`: two hits in the same snapshot interval (slash plus fireball) are seen as one health drop; that is fine for the shake, but note it if damage numbers are added.
+- [ ] `scene.js`: `SHAKE_MAX_STRENGTH` duplicates `SHAKE_DEATH` from `camera-shake.js`; move the remaining shake constants into that module and unit test the decay envelope.
 - [ ] Tiny camera shake / FOV punch on perfect block.
 - [ ] `scene.js` and `ui.js` each define their own `REDUCED_MOTION` media query; move it to one shared module and use it for the title jump and hurt bounce too.
 - [ ] Verify camera shake together with TAA in a browser (jittered history may ghost on fast wobble); lower `SHAKE_AMPLITUDE` or frequency if it smears.
