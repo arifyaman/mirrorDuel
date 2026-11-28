@@ -12,6 +12,7 @@ One item is implemented per iteration, and new ideas are appended as they come u
 - [x] `game.js` hot path: no more per-frame camera-position objects, per-snapshot `players.map(...)` position array or per-player `_prevCooldowns` records (now mutated in place); removed the `[CLIENT HIT]` / `[DEATH]` console logging from the snapshot path and fixed the mis-indented constructor line.
 - [x] `game.js` snapshot tracking: remembered health and cooldowns are now cleared on every join and disconnect (`resetSnapshotTracking()`), so values from a previous room can no longer cause a false hit flash, death explosion, skill sound or a stuck "dead" input lock; a player seen for the first time is seeded from its current cooldowns instead of zero, so joining mid-cooldown plays no phantom skill sound.
 - [x] Server: `network/protocol_test.go` pins the wire layout byte-for-byte (message/event type values, 37-byte player and 32-byte projectile records and their field order, embedded events, `ROOM_CREATED` with multi-byte names and the obstacle bitmask, PING/PONG incl. the optional ping extension, `PLAYER_INPUT` and `JOIN_ROOM` decoding with short/overrunning payloads).
+- [x] HUD: each skill icon pops and glows once in its skill colour the moment its cooldown reaches zero (Web Animations API, no scale under `prefers-reduced-motion`), and a ready icon is no longer rewritten to the DOM on every snapshot.
 
 ## Shaders / VFX
 
@@ -39,13 +40,17 @@ One item is implemented per iteration, and new ideas are appended as they come u
 ## Feel / Juice
 
 - [ ] Subtle camera shake on taking damage (cosmetic offset only, applied after the follow lerp).
-- [ ] Cooldown-ready pulse on HUD skill icons when a cooldown reaches zero.
 - [ ] Soft audio tick when a skill comes off cooldown.
 - [ ] Low-health vignette pulse on the local player.
 - [ ] Floating damage numbers on hit.
 - [ ] Health bar: brief white "damage chunk" trail that shrinks toward the new value after a hit.
 - [ ] Health bars: billboard toward the camera so they keep a constant apparent thickness when zoomed out.
 - [ ] Check HUD and modals for readability at narrow widths (under 480px).
+- [ ] Dim the HUD skill icon (lower opacity / desaturate) while it is on cooldown so ready and not-ready read at a glance, not only via the ring.
+- [ ] HUD cooldown label: only write `textContent` when the displayed string changes (it is currently rewritten every snapshot while on cooldown).
+- [ ] Give the in-world slash/fire/shield/dash cooldown bars the same ready cue (brief emissive flash) as the HUD icons.
+- [ ] Aim point goes stale when the camera follows without the mouse moving (`input.js` only re-raycasts on `mousemove`); investigate re-projecting the last screen position each frame, and confirm it is a pure client input fix before touching it.
+- [ ] Hit flash overlay: use a radial edge vignette instead of a flat full-screen red so the centre of the arena stays readable when hit.
 
 ## Code Quality
 

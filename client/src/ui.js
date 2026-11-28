@@ -13,6 +13,15 @@ const PLAYER_NAME_COLORS = { 1: '#ff4444', 2: '#4488ff' };
 const SKILL_NAMES = ['Fire', 'Dash', 'Shield'];
 const SKILL_COLORS = ['#ff4444', '#ffaa00', '#4488ff'];
 
+// Cooldown-ready cue: the HUD icon pops and glows in its skill colour once, the
+// moment its cooldown reaches zero. Purely cosmetic, driven by the same cooldown
+// values the ring already shows.
+const READY_PULSE_MS = 380;
+const READY_PULSE_SCALE = 1.22;
+const REDUCED_MOTION = typeof window !== 'undefined' && window.matchMedia
+  ? window.matchMedia('(prefers-reduced-motion: reduce)')
+  : null;
+
 export class UI {
   constructor(app, circumference, max, cameraComponent) {
     this.app = app;
@@ -27,6 +36,10 @@ export class UI {
     this.dashBar = null;
     this.rings = [];
     this.texts = [];
+    this.skillWrappers = [];
+    // Last cooldown value written to each HUD icon. -1 = nothing written yet, so the
+    // first update always draws but never counts as "just became ready".
+    this._lastCooldowns = [-1, -1, -1];
     this.container = null;
     this._createCooldownElements();
     this._createFlashOverlay();
@@ -421,6 +434,7 @@ export class UI {
 
       this.rings.push(ring);
       this.texts.push(label);
+      this.skillWrappers.push(wrapper);
     }
 
     document.body.appendChild(this.container);
@@ -434,9 +448,14 @@ export class UI {
       if (!ring || !label) continue;
       const cd = cooldowns[i] || 0;
       const max = (maxPerSkill && maxPerSkill[i]) || this.max;
+      const last = this._lastCooldowns[i];
+      this._lastCooldowns[i] = cd <= 0 ? 0 : cd;
       if (cd <= 0) {
+        // Already drawn as ready: nothing to rewrite while the skill stays available.
+        if (last === 0) continue;
         ring.setAttribute('stroke-dashoffset', 0);
         label.textContent = SKILL_NAMES[i];
+        if (last > 0) this._pulseSkillReady(i);
       } else {
         const ratio = 1 - (cd / max);
         ring.setAttribute('stroke-dashoffset', this.circumference * (1 - ratio));
@@ -445,6 +464,20 @@ export class UI {
           : (cd > 0.02 ? cd.toFixed(2) + 's' : SKILL_NAMES[i]);
       }
     }
+  }
+
+  // One-shot pop + glow on a skill icon when it comes off cooldown.
+  _pulseSkillReady(i) {
+    const wrapper = this.skillWrappers[i];
+    if (!wrapper || typeof wrapper.animate !== 'function') return;
+    const glow = SKILL_COLORS[i];
+    const still = REDUCED_MOTION && REDUCED_MOTION.matches;
+    const peakScale = still ? 1 : READY_PULSE_SCALE;
+    wrapper.animate([
+      { transform: 'scale(1)', filter: 'drop-shadow(0 0 0 ' + glow + ') brightness(1)' },
+      { transform: 'scale(' + peakScale + ')', filter: 'drop-shadow(0 0 10px ' + glow + ') brightness(1.6)', offset: 0.3 },
+      { transform: 'scale(1)', filter: 'drop-shadow(0 0 0 ' + glow + ') brightness(1)' }
+    ], { duration: READY_PULSE_MS, easing: 'ease-out' });
   }
 
   _createFlashOverlay() {
