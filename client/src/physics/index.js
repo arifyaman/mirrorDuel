@@ -28,6 +28,7 @@ export class Physics {
     this._dashGhostPool = null; // built on first dash ghost, see effects.js
     this._fireSparkPool = null; // built on first ember or impact burst, see effects.js
     this._crescentMesh = null; // shared slash mesh, built on first slash, see effects.js
+    this._particleSphereMesh = null; // shared low-polygon particle sphere, built on first particle, see effects.js
     this._crescentMaterial = null; // shared slash material, built on first slash, see effects.js
     this.app = app;
     // Preset from quality.js; game.js replaces it with the ?quality= choice.

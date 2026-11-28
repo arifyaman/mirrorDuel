@@ -15,6 +15,29 @@ import { randomDirection, randomPick, randomRange, randomSpread } from '../rando
 import { impactCarry } from '../impact-carry.js';
 import { NO_SHADOW } from '../no-shadow.js';
 import { defineEffects, updateEffectTable, clearEffectTable } from '../effect-table.js';
+import { createParticleSphereMesh } from '../particle-sphere.js';
+
+// One low-polygon sphere mesh (particle-sphere.js) is shared by every trail
+// puff, ember, impact spark and explosion particle. It is built on first use
+// and kept for the whole session, like the crescent mesh.
+function getParticleSphereMesh(physics) {
+  if (!physics._particleSphereMesh) {
+    const mesh = createParticleSphereMesh(physics.app.graphicsDevice);
+    // Hold a reference of our own, so a destroyed particle's mesh instance
+    // dropping its reference never destroys the shared mesh.
+    mesh.incRefCount();
+    physics._particleSphereMesh = mesh;
+  }
+  return physics._particleSphereMesh;
+}
+
+// Gives `entity` a render component that draws the shared particle sphere
+// with `material`. The material is also set on the component itself, so
+// `entity.render.material` returns it like it does for a primitive.
+function addParticleSphere(physics, entity, material) {
+  const meshInstance = new MeshInstance(getParticleSphereMesh(physics), material, entity);
+  entity.addComponent('render', { material, meshInstances: [meshInstance], ...NO_SHADOW });
+}
 
 
 // Each particle owns its material, and entity.destroy() does not free
@@ -26,12 +49,12 @@ function destroyParticle(entity) {
 }
 
 // The short-lived particles (trail puffs, sparks, dash ghosts) are pooled the
-// same way: `physics[key]` is built on first use, `build` returns a new entity
+// same way: `physics[key]` is built on first use, `build(physics)` returns a new entity
 // with its own material, and at most `max` idle ones are kept.
 function particlePool(physics, key, build, max) {
   if (!physics[key]) {
     physics[key] = createPool(() => {
-      const entity = build();
+      const entity = build(physics);
       physics.app.root.addChild(entity);
       return entity;
     }, max);
@@ -191,7 +214,7 @@ export function createExplosion(physics, x, y, z, rgb) {
   const particles = [];
   for (let i = 0; i < EXPLOSION_PARTICLES; i++) {
     const e = new Entity('explode');
-    e.addComponent('render', { type: 'sphere', material, ...NO_SHADOW });
+    addParticleSphere(physics, e, material);
     const scale = randomRange(EXPLOSION_SCALE_MIN, EXPLOSION_SCALE_RANGE);
     e.setLocalScale(scale, scale, scale);
     e.setPosition(x + randomSpread(EXPLOSION_SPAWN_JITTER), y + randomSpread(EXPLOSION_SPAWN_JITTER), z + randomSpread(EXPLOSION_SPAWN_JITTER));
@@ -276,10 +299,10 @@ const FIRE_IMPACT_DRAG = 0.9;
 // being rebuilt about 36 times a second. Sized for three fireballs in the air.
 const FIRE_TRAIL_POOL_MAX = 48;
 
-function buildFireTrail() {
+function buildFireTrail(physics) {
   const entity = new Entity('fireTrail');
   const material = makeFireParticleMaterial(FIRE_PALETTE[1].trail[0], FIRE_TRAIL_EMISSIVE_INTENSITY, FIRE_TRAIL_OPACITY);
-  entity.addComponent('render', { type: 'sphere', material, ...NO_SHADOW });
+  addParticleSphere(physics, entity, material);
   return entity;
 }
 
@@ -293,10 +316,10 @@ function fireTrailPool(physics) {
 // of three fireballs plus one burst.
 const FIRE_SPARK_POOL_MAX = 32;
 
-function buildFireSpark() {
+function buildFireSpark(physics) {
   const entity = new Entity('fireSpark');
   const material = makeFireParticleMaterial(FIRE_PALETTE[1].sparks[0], FIRE_SPARK_EMISSIVE_INTENSITY, 1);
-  entity.addComponent('render', { type: 'sphere', material, ...NO_SHADOW });
+  addParticleSphere(physics, entity, material);
   return entity;
 }
 
