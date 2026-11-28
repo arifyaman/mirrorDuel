@@ -9,7 +9,7 @@ import { stepHurtBounce } from '../hurt-bounce.js';
 import { slashExpired, slashSweep, slashAlpha } from '../slash-timing.js';
 import { SLASH_HEIGHT, SLASH_SCALE_X, SLASH_SCALE_Z, slashSpawnX, slashSpawnZ, buildCrescentGeometry } from '../slash-placement.js';
 import { facingYawDeg } from '../facing.js';
-import { randomDirection, randomSpread } from '../random-dir.js';
+import { randomDirection, randomPick, randomSpread } from '../random-dir.js';
 import { impactCarry } from '../impact-carry.js';
 
 // Each particle owns its material, and entity.destroy() does not free
@@ -227,7 +227,7 @@ function firePalette(ownerId) {
 
 export function spawnFireTrailSegment(physics, ownerId, x, y, z) {
   const tones = firePalette(ownerId).trail;
-  const color = tones[(Math.random() * tones.length) | 0];
+  const color = randomPick(tones);
 
   // A reused puff still carries its faded look, so every field the fade
   // touches is set again here.
@@ -281,7 +281,7 @@ export function updateFireTrail(physics, dt) {
 
 export function spawnFireSpark(physics, ownerId, x, y, z) {
   const pal = firePalette(ownerId);
-  const color = pal.sparks[Math.floor(Math.random() * pal.sparks.length)];
+  const color = randomPick(pal.sparks);
 
   const spark = new Entity('fireSpark');
   spark.addComponent('render', { type: 'sphere' });
@@ -344,7 +344,7 @@ export function spawnFireImpactBurst(physics, ownerId, x, y, z, dirX = 0, dirZ =
   const count = 9;
   const particles = [];
   for (let i = 0; i < count; i++) {
-    const color = pal.sparks[Math.floor(Math.random() * pal.sparks.length)];
+    const color = randomPick(pal.sparks);
     const e = new Entity('fireImpact');
     e.addComponent('render', { type: 'sphere' });
     const mat = makeFireParticleMaterial(color, FIRE_SPARK_EMISSIVE_INTENSITY, 1);

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { randomDirection, randomSpread } from '../src/random-dir.js';
+import { randomDirection, randomPick, randomSpread } from '../src/random-dir.js';
 
 function seq(values) {
   let i = 0;
@@ -50,4 +50,23 @@ test('randomSpread draws one random number and stays inside the range', () => {
     const v = randomSpread(0.15);
     assert.ok(v >= -0.075 && v < 0.075);
   }
+});
+
+test('randomPick maps the random number onto equal slices of the list', () => {
+  const list = ['a', 'b', 'c', 'd'];
+  assert.equal(randomPick(list, () => 0), 'a');
+  assert.equal(randomPick(list, () => 0.24), 'a');
+  assert.equal(randomPick(list, () => 0.25), 'b');
+  assert.equal(randomPick(list, () => 0.74), 'c');
+  assert.equal(randomPick(list, () => 0.999), 'd');
+});
+
+test('randomPick draws one random number and never leaves the list', () => {
+  let calls = 0;
+  assert.equal(randomPick(['only'], () => { calls++; return 0.7; }), 'only');
+  assert.equal(calls, 1);
+  // A generator that returns exactly 1 still gives the last element.
+  assert.equal(randomPick([1, 2, 3], () => 1), 3);
+  const list = [10, 20, 30];
+  for (let i = 0; i < 200; i++) assert.ok(list.includes(randomPick(list)));
 });
