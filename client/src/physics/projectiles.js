@@ -5,6 +5,7 @@ import { NO_SHADOW } from '../no-shadow.js';
 import { FIREBALL_CORE_VS, FIREBALL_CORE_FS } from '../fireball-shader.js';
 import { projectileTravel } from '../projectile-motion.js';
 import { syncProjectiles } from '../projectile-sync.js';
+import { createPool } from '../pool.js';
 import { spawnFireTrailSegment, spawnFireSpark, spawnFireImpactBurst } from './effects.js';
 
 const CORE_SCALE = 0.18; // world diameter of the fireball core
@@ -66,15 +67,20 @@ function getAuraMaterial(pal) {
 // Builds the entity and the flight data for a fireball seen for the first time.
 function spawnProjectile(physics, proj) {
   const ownerId = proj.ownerId || 1;
-  const { entity, core } = createFireballCore(physics, proj.id, ownerId);
+  const rig = fireballPool(physics).acquire();
+  dressFireball(rig, ownerId);
+  const entity = rig.entity;
   // Placed once, on creation. updateProjectiles() owns the position from
   // here on: resetting it on every snapshot would leave a fireball that
   // has reached the end of its path at its start for a frame, and put its
-  // impact burst there.
+  // impact burst there. Placed before it is switched on, so a reused rig is
+  // never drawn where its last flight ended.
   entity.setPosition(proj.startX, proj.y, proj.startZ);
+  entity.enabled = true;
   return {
+    rig, // the pooled entities; handed back to the pool when the fireball ends
     entity,
-    core, // mesh instance of the shader core; carries this fireball's uniforms
+    core: rig.core, // mesh instance of the shader core; carries this fireball's uniforms
     ownerId,
     spawnTime: physics.clock.timeOfTick(proj.spawnTick),
     startX: proj.startX,
@@ -136,8 +142,7 @@ export function updateProjectiles(physics) {
 export function destroyProjectile(physics, id) {
   const data = physics.projectileEntities.get(id);
   if (data) {
-    if (data.entity.parent) data.entity.parent.removeChild(data.entity);
-    data.entity.destroy();
+    retireFireball(physics, data.rig);
     physics.projectileEntities.delete(id);
   }
 }
@@ -146,15 +151,59 @@ export function cleanupProjectiles(physics) {
   for (const [id] of physics.projectileEntities) {
     destroyProjectile(physics, id);
   }
+  // Leaving the room frees the parked rigs too, so nothing of the old room
+  // stays in the scene.
+  if (physics._fireballPool) physics._fireballPool.drain(destroyFireball);
   // The trail, embers and impact bursts are timed effects: clearAllEffects
   // drops them right after this, on the same room-leave path.
 }
 
-function createFireballCore(physics, id, ownerId) {
-  const pal = corePalette(ownerId);
-  const seed = Math.random() * 100;
+// Fireball rigs (core, aura and, if the preset has it, the light) that are not
+// in flight. A player can have a new fireball out every 1.5 seconds at best
+// and one flies for 0.6 seconds, so a fight keeps reusing the same one or two
+// rigs instead of building and destroying three entities, two mesh instances
+// and a light per shot. A perfect block adds a free shot, hence the headroom.
+const MAX_IDLE_FIREBALLS = 4;
 
-  const entity = new Entity('proj' + id);
+function fireballPool(physics) {
+  if (!physics._fireballPool) {
+    physics._fireballPool = createPool(() => buildFireball(physics), MAX_IDLE_FIREBALLS);
+  }
+  return physics._fireballPool;
+}
+
+// A parked rig is disabled, which takes its two meshes out of the draw lists
+// and its light out of the scene's light list, exactly as destroying it did.
+function retireFireball(physics, rig) {
+  rig.entity.enabled = false;
+  if (!fireballPool(physics).release(rig)) destroyFireball(rig);
+}
+
+function destroyFireball(rig) {
+  if (rig.entity.parent) rig.entity.parent.removeChild(rig.entity);
+  rig.entity.destroy();
+}
+
+// Everything that differs from one shot to the next: the owner's colours and
+// a fresh flicker phase. All four core uniforms are written here: the
+// material is shared by every fireball, so it has no sane default, and a
+// reused rig still carries the values of its last flight.
+function dressFireball(rig, ownerId) {
+  const pal = corePalette(ownerId);
+  const core = rig.core;
+  core.setParameter('uTime', 0);
+  core.setParameter('uSeed', Math.random() * 100);
+  core.setParameter('uColorCore', pal.core);
+  core.setParameter('uColorEdge', pal.edge);
+  rig.aura.material = getAuraMaterial(pal);
+  if (rig.light) rig.light.color = pal.light;
+}
+
+// Builds one rig, disabled and without an owner: dressFireball() gives it its
+// colours and spawnProjectile() switches it on.
+function buildFireball(physics) {
+  const entity = new Entity('proj');
+  entity.enabled = false;
   // The material goes in with the component: the render system applies
   // `material` before `type`, so the sphere is built with it straight away
   // instead of with the default material that is then swapped out.
@@ -162,27 +211,24 @@ function createFireballCore(physics, id, ownerId) {
   entity.setLocalScale(CORE_SCALE, CORE_SCALE, CORE_SCALE);
 
   // The material is shared by every fireball, so what differs per shot
-  // (colours, flicker phase, flight time) is set on the mesh instance. All
-  // four uniforms are written here: a shared material has no sane default.
+  // (colours, flicker phase, flight time) is set on the mesh instance.
   const core = entity.render.meshInstances[0];
-  core.setParameter('uTime', 0);
-  core.setParameter('uSeed', seed);
-  core.setParameter('uColorCore', pal.core);
-  core.setParameter('uColorEdge', pal.edge);
 
-  // Soft additive aura layer behind the shader core for bloom spread
-  const aura = new Entity('projAura' + id);
-  aura.addComponent('render', { type: 'sphere', material: getAuraMaterial(pal), ...NO_SHADOW });
+  // Soft additive aura layer behind the shader core for bloom spread. It is
+  // built with player 1's aura material so the sphere never gets the engine's
+  // default one; dressFireball() sets the owner's before it is ever drawn.
+  const aura = new Entity('projAura');
+  aura.addComponent('render', { type: 'sphere', material: getAuraMaterial(FIRE_CORE_PALETTE[1]), ...NO_SHADOW });
   aura.setLocalScale(AURA_SCALE, AURA_SCALE, AURA_SCALE);
   entity.addChild(aura);
 
   // Intense point light for projectile glow, tinted per-player. Skipped by
   // the quality presets that turn projectile lights off.
+  let light = null;
   if (physics.quality.projectileLights) {
-    const lightEntity = new Entity('projLight' + id);
+    const lightEntity = new Entity('projLight');
     lightEntity.addComponent('light', {
       type: 'omni',
-      color: pal.light,
       intensity: LIGHT_INTENSITY,
       range: LIGHT_RANGE
     });
@@ -190,10 +236,11 @@ function createFireballCore(physics, id, ownerId) {
     // land LIGHT_HEIGHT world units up; it then follows the core by itself.
     lightEntity.setLocalPosition(0, LIGHT_HEIGHT / CORE_SCALE, 0);
     entity.addChild(lightEntity);
+    light = lightEntity.light;
   }
 
   physics.app.root.addChild(entity);
-  return { entity, core };
+  return { entity, core, aura: aura.render, light };
 }
 
 // One shader material for every fireball of both players, built on the first

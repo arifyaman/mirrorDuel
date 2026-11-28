@@ -27,6 +27,7 @@ export class Physics {
     this._fireTrailPool = null; // built on first trail puff, see effects.js
     this._dashGhostPool = null; // built on first dash ghost, see effects.js
     this._fireSparkPool = null; // built on first ember or impact burst, see effects.js
+    this._fireballPool = null; // idle fireball rigs, built on the first shot, see projectiles.js
     this._crescentMesh = null; // shared slash mesh, built on first slash, see effects.js
     this._particleSphereMesh = null; // shared low-polygon particle sphere, built on first particle, see effects.js
     this._shieldMesh = null; // shared shield wedge mesh, built with the first shield, see shields.js
