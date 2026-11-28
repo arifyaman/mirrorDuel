@@ -4,7 +4,7 @@ import { createPool } from '../pool.js';
 import { PLAYER_PALETTE, playerPalette } from '../palette.js';
 import { toColor } from './to-color.js';
 import { gradientRgb } from '../color.js';
-import { REFERENCE_STEP, clampEffectDt, frameStep, ageStepMs, shrinkTo, dragFactor, lifeLeft, effectDone } from '../effect-clock.js';
+import { clampEffectDt, effectTick, shrinkTo, dragFactor, lifeLeft, effectDone } from '../effect-clock.js';
 import { stepHurtBounce } from '../hurt-bounce.js';
 import { slashExpired, slashSweep, slashAlpha } from '../slash-timing.js';
 import { SLASH_HEIGHT, SLASH_SCALE_X, SLASH_SCALE_Z, slashSpawnX, slashSpawnZ, buildCrescentGeometry } from '../slash-placement.js';
@@ -44,9 +44,7 @@ function destroyExplosion(exp) {
 }
 
 export function updateExplosions(physics, dt) {
-  const frames = frameStep(dt);
-  const step = REFERENCE_STEP * frames;
-  const elapsedStep = ageStepMs(frames);
+  const { frames, ageStep: elapsedStep, step } = effectTick(dt);
   const drag = dragFactor(EXPLOSION_DRAG, frames);
   for (let i = physics._explosions.length - 1; i >= 0; i--) {
     const exp = physics._explosions[i];
@@ -81,9 +79,7 @@ export function updateExplosions(physics, dt) {
 }
 
 export function updateDashTrails(physics, dt) {
-  const frames = frameStep(dt);
-  const ageStep = ageStepMs(frames);
-  const step = REFERENCE_STEP * frames;
+  const { frames, ageStep, step } = effectTick(dt);
   for (let i = physics._dashTrails.length - 1; i >= 0; i--) {
     const t = physics._dashTrails[i];
     t.elapsed += ageStep;
@@ -343,9 +339,7 @@ export function spawnFireTrailSegment(physics, ownerId, x, y, z) {
 }
 
 export function updateFireTrail(physics, dt) {
-  const frames = frameStep(dt);
-  const ageStep = ageStepMs(frames);
-  const step = REFERENCE_STEP * frames;
+  const { frames, ageStep, step } = effectTick(dt);
   for (let i = physics._fireTrails.length - 1; i >= 0; i--) {
     const t = physics._fireTrails[i];
     t.elapsed += ageStep;
@@ -389,9 +383,7 @@ export function spawnFireSpark(physics, ownerId, x, y, z) {
 }
 
 export function updateFireSparks(physics, dt) {
-  const frames = frameStep(dt);
-  const ageStep = ageStepMs(frames);
-  const step = REFERENCE_STEP * frames;
+  const { frames, ageStep, step } = effectTick(dt);
   const drag = dragFactor(FIRE_SPARK_DRAG, frames);
   for (let i = physics._fireSparks.length - 1; i >= 0; i--) {
     const p = physics._fireSparks[i];
@@ -442,9 +434,7 @@ export function spawnFireImpactBurst(physics, ownerId, x, y, z, dirX = 0, dirZ =
 }
 
 export function updateFireImpacts(physics, dt) {
-  const frames = frameStep(dt);
-  const ageStep = ageStepMs(frames);
-  const step = REFERENCE_STEP * frames;
+  const { frames, ageStep, step } = effectTick(dt);
   // Depends only on the frame, so it is worked out once for every burst.
   const drag = dragFactor(FIRE_IMPACT_DRAG, frames);
   for (let i = physics._fireImpacts.length - 1; i >= 0; i--) {

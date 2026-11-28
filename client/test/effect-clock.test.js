@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { frameStep, ageStepMs, shrinkTo, dragFactor, lifeLeft, effectDone, MAX_EFFECT_DT, REFERENCE_FPS } from '../src/effect-clock.js';
+import { effectTick, REFERENCE_STEP, frameStep, ageStepMs, shrinkTo, dragFactor, lifeLeft, effectDone, MAX_EFFECT_DT, REFERENCE_FPS } from '../src/effect-clock.js';
 
 const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} != ${b}`);
 
@@ -93,4 +93,23 @@ test('a broken duration ends the effect instead of producing NaN', () => {
     assert.equal(lifeLeft(10, duration), 0);
     assert.equal(effectDone(0, duration), true);
   }
+});
+
+test('effectTick matches the separate clock helpers', () => {
+  for (const dt of [0, 1 / 240, 1 / 60, 1 / 30, 0.2]) {
+    const frames = frameStep(dt);
+    const t = effectTick(dt);
+    assert.equal(t.frames, frames);
+    assert.equal(t.ageStep, ageStepMs(frames));
+    assert.equal(t.step, REFERENCE_STEP * frames);
+  }
+});
+
+test('effectTick clamps a hitch and reuses one object', () => {
+  const long = effectTick(5);
+  assert.equal(long.frames, MAX_EFFECT_DT * REFERENCE_FPS);
+  assert.equal(long.ageStep, MAX_EFFECT_DT * 1000);
+  const next = effectTick(1 / 60);
+  assert.equal(next, long);
+  assert.ok(Math.abs(next.frames - 1) < 1e-12);
 });

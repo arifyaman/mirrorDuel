@@ -68,7 +68,12 @@ One item is implemented per iteration, and new ideas are appended as they come u
 - [ ] The crescent render component keeps the default `castShadows: true`; the material is additive and should not darken the floor, so check in a browser whether it casts a shadow today and turn it off if it does (saves a shadow-pass draw per slash).
 - [ ] The shield entity and the cooldown/health bars may use the same "primitive first, then swap mesh or material" pattern; grep for `meshInstances[0].mesh =` / `.material =` after `addComponent('render'` and build them directly too.
 - [ ] `spawnCrescentSlash` sets `uTime`, `uAlpha` and `uSweep` at spawn and `updateSlashes` sets them again the same frame; check the frame order and drop the spawn-time writes if the update always runs before the first draw.
-- [ ] `updateFireImpacts` and `updateFireSparks` both compute `frames`, `ageStep` and `step` from the same `dt`; compute them once in the physics update and pass them in.
+- [x] The five particle updates (death explosion, dash ghosts, fire trail, embers, impact burst) now read `frames`, `ageStep` and `step` from one unit-tested `effectTick(dt)` in `client/src/effect-clock.js` instead of each repeating the same three lines; it returns one reused object, so it adds no per-frame allocation.
+- [ ] `effectTick(dt)` is still called once per effect list (five times a frame with the same `dt`); call it once in `Physics` and pass the result to the updates if a single per-frame effects entry point is added.
+- [ ] `updateDashTrails` and `updateFireTrail` never use drag or gravity; check whether they need `frames` at all and drop it from their destructuring if not.
+- [ ] `updateExplosions` names its age step `elapsedStep` while the other four updates call it `ageStep`; rename it so the five loops read the same.
+- [ ] `game.js` calls seven `physics.update*` methods in a row; add one `physics.updateEffects(dt)` so the frame order of the effects lives in one place.
+- [ ] `updateSlashes` and the hurt bounce age in seconds while the particle effects age in milliseconds; note the unit next to each `elapsed` field, or move all of them to seconds.
 - [ ] Slash entities are created and destroyed up to four times a second in a slash exchange; pool two or three per player and re-arm them instead (same pattern would suit dash ghosts).
 - [x] The player body, the dash ghost and the slash crescent now turn the server angle into an entity yaw through one shared, unit-tested `facingYawDeg` (`client/src/facing.js`) instead of three copies of the formula; a non-finite angle gives yaw 0 in all three (the slash had no such guard before).
 - [ ] Verify in a browser that both players, their dash ghosts and their slash crescents still face the cursor direction as before.

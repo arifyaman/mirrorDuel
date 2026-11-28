@@ -23,6 +23,21 @@ export function ageStepMs(frames) {
   return (frames / REFERENCE_FPS) * 1000;
 }
 
+// Everything a particle update needs from one frame time, worked out in one
+// place: `frames` (reference frames, for drag and gravity), `ageStep`
+// (milliseconds of ageing) and `step` (seconds of travel). The returned object
+// is reused on every call to keep the per-frame updates allocation-free, so
+// read it straight away and do not keep a reference to it.
+const tick = { frames: 0, ageStep: 0, step: 0 };
+
+export function effectTick(dt) {
+  const frames = frameStep(dt);
+  tick.frames = frames;
+  tick.ageStep = ageStepMs(frames);
+  tick.step = REFERENCE_STEP * frames;
+  return tick;
+}
+
 // Remaining life of a timed effect: 1 when it spawns, 0 at `duration`, linear
 // in between. Every particle effect drives its opacity and glow from this, and
 // is removed by `effectDone` at the same instant, so nothing is removed while
