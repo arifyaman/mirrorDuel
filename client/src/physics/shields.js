@@ -1,4 +1,5 @@
 import { nextShieldConeFraction, shieldElapsed } from '../game-constants.js';
+import { facingDirX, facingDirZ } from '../facing.js';
 import { Entity, ShaderMaterial, BLEND_NORMAL, CULLFACE_NONE, SEMANTIC_POSITION, SEMANTIC_NORMAL } from 'playcanvas';
 
 // Shader sources live at module scope: both players' shields share one program
@@ -154,9 +155,8 @@ export function updateAllShields(physics, dt) {
 
     const mat = sd.mat;
     mat.setParameter('uTime', sd.time);
-    const angle = sd.playerAngle || 0;
-    sd.facing[0] = Math.sin(angle);
-    sd.facing[1] = Math.cos(angle);
+    sd.facing[0] = facingDirX(sd.playerAngle);
+    sd.facing[1] = facingDirZ(sd.playerAngle);
     mat.setParameter('uFacing', sd.facing);
 
     mat.setParameter('uConeCos', Math.cos(coneFrac * SHIELD_MAX_HALF_CONE));

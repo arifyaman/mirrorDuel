@@ -8,3 +8,13 @@ const RAD_TO_DEG = 180 / Math.PI;
 export function facingYawDeg(angle) {
   return Number.isFinite(angle) ? (angle + Math.PI) * RAD_TO_DEG : 0;
 }
+
+// Unit facing vector on the XZ plane for a server facing angle: (sin, cos).
+// A missing or broken angle faces +Z (angle 0), matching facingYawDeg.
+export function facingDirX(angle) {
+  return Number.isFinite(angle) ? Math.sin(angle) : 0;
+}
+
+export function facingDirZ(angle) {
+  return Number.isFinite(angle) ? Math.cos(angle) : 1;
+}

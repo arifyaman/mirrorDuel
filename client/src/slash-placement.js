@@ -1,5 +1,7 @@
 // Where and how the slash crescent is placed. Purely visual: the server does
 // the hit test, the client only draws the arc in front of the attacker.
+import { facingDirX, facingDirZ } from './facing.js';
+
 export const SLASH_FORWARD_OFFSET = 0.3; // units in front of the attacker
 export const SLASH_HEIGHT = -0.25; // just below the player box centre (y = -0.2)
 export const SLASH_RADIUS = 1; // outer radius of the crescent mesh, before scaling
@@ -10,13 +12,14 @@ export const SLASH_TAPER_POWER = 1.3; // how sharply the tips narrow to a point
 export const SLASH_SCALE_X = 0.45;
 export const SLASH_SCALE_Z = 0.35;
 
-// The server angle is 0 when facing +Z and grows toward +X.
+// Spawn point in front of the attacker. A broken angle falls back to facing
+// +Z (see facing.js), so the crescent is never placed at NaN.
 export function slashSpawnX(x, angle) {
-  return x + Math.sin(angle) * SLASH_FORWARD_OFFSET;
+  return x + facingDirX(angle) * SLASH_FORWARD_OFFSET;
 }
 
 export function slashSpawnZ(z, angle) {
-  return z + Math.cos(angle) * SLASH_FORWARD_OFFSET;
+  return z + facingDirZ(angle) * SLASH_FORWARD_OFFSET;
 }
 
 // Flat crescent in the XZ plane, centred on -Z: a fixed outer radius and an

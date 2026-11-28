@@ -89,3 +89,10 @@ test('the crescent spans the full arc, symmetric left to right', () => {
   near(positions[last * 3], -positions[0]);
   near(positions[last * 3 + 2], positions[2]);
 });
+
+test('a broken angle places the crescent as if facing +Z, never at NaN', () => {
+  for (const bad of [NaN, Infinity, undefined]) {
+    near(slashSpawnX(2, bad), 2);
+    near(slashSpawnZ(-1, bad), -1 + SLASH_FORWARD_OFFSET);
+  }
+});
