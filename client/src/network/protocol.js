@@ -20,6 +20,11 @@ export const INPUT_FLAG_SLASH = 0x08;
 
 export const INPUT_SIZE = 13;
 
+// STATE_SNAPSHOT record sizes in bytes (must match the server encoder).
+const SNAPSHOT_PLAYER_BYTES = 37;      // id u8 + 9 f32
+const SNAPSHOT_PROJECTILE_BYTES = 32;  // id u8 + spawnTick u16 + 7 f32 + ownerId u8
+const POSITIONAL_EVENT_BYTES = 13;     // playerId u8 + 3 f32
+
 export function encodeJoinRoom(name) {
   const raw = new TextEncoder().encode(name);
   const buf = new Uint8Array(1 + raw.length);
@@ -47,7 +52,7 @@ function decodePositionalEvent(dv, off) {
   const x = dv.getFloat32(off, true); off += 4;
   const z = dv.getFloat32(off, true); off += 4;
   const angle = dv.getFloat32(off, true); off += 4;
-  return { playerId, x, z, angle, bytesRead: 13 };
+  return { playerId, x, z, angle, bytesRead: POSITIONAL_EVENT_BYTES };
 }
 
 // PONG payload: [timestamp: f64][opponentPingMs: f32 (optional)] — timestamp
@@ -74,6 +79,9 @@ export function encodePlayerInput(tick, moveX, moveZ, mouseX, mouseY, flags) {
   return buf;
 }
 
+// Returns null for a payload that is cut short inside the player or projectile
+// section, so a malformed snapshot is dropped instead of throwing a RangeError
+// out of the read loop (which would end it and freeze the game).
 export function decodeStateSnapshot(data) {
   if (data.length < 4) return null;
   const dv = new DataView(data.buffer, data.byteOffset, data.byteLength);
@@ -81,6 +89,8 @@ export function decodeStateSnapshot(data) {
   const tick = dv.getUint16(off, true); off += 2;
   const playerCount = dv.getUint8(off); off += 1;
 
+  // All player records plus the projectile count byte must be present.
+  if (off + playerCount * SNAPSHOT_PLAYER_BYTES + 1 > data.length) return null;
   const players = [];
   for (let i = 0; i < playerCount; i++) {
     const id = dv.getUint8(off); off += 1;
@@ -97,6 +107,7 @@ export function decodeStateSnapshot(data) {
   }
 
   const projCount = dv.getUint8(off); off += 1;
+  if (off + projCount * SNAPSHOT_PROJECTILE_BYTES > data.length) return null;
   const projectiles = [];
   for (let i = 0; i < projCount; i++) {
     const id = dv.getUint8(off); off += 1;
@@ -112,17 +123,20 @@ export function decodeStateSnapshot(data) {
     projectiles.push({ id, spawnTick, startX, y, startZ, dirX, dirZ, speed, maxReach, ownerId });
   }
 
-  // Parse events section
+  // Events are cosmetic (VFX and sound), so a bad event section never discards
+  // the player and projectile state above: parsing stops at the first event
+  // that is cut short or of an unknown type. An unknown type has an unknown
+  // payload size, so everything after it would be misread.
   const events = [];
   if (off < data.length) {
     const eventCount = dv.getUint8(off); off += 1;
     for (let i = 0; i < eventCount; i++) {
+      if (off + 1 + POSITIONAL_EVENT_BYTES > data.length) break;
       const eventType = dv.getUint8(off); off += 1;
-      if (eventType === EVENT_SLASH || eventType === EVENT_PERFECT_BLOCK || eventType === EVENT_SHIELD_BLOCK) {
-        const { playerId, x, z, angle, bytesRead } = decodePositionalEvent(dv, off);
-        off += bytesRead;
-        events.push({ type: eventType, playerId, x, z, angle });
-      }
+      if (eventType !== EVENT_SLASH && eventType !== EVENT_PERFECT_BLOCK && eventType !== EVENT_SHIELD_BLOCK) break;
+      const { playerId, x, z, angle, bytesRead } = decodePositionalEvent(dv, off);
+      off += bytesRead;
+      events.push({ type: eventType, playerId, x, z, angle });
     }
   }
 

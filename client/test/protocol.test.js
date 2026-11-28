@@ -135,6 +135,62 @@ test('decodeStateSnapshot honours the byte offset of a view into a larger buffer
   assert.deepEqual(snap, { tick: 0x1234, players: [], projectiles: [], events: [] });
 });
 
+// One valid snapshot: 1 player, 1 projectile, 2 events (slash, perfect block).
+function fullSnapshot() {
+  const w = new Writer(2 + 1 + PLAYER_BYTES + 1 + PROJECTILE_BYTES + 1 + 2 * EVENT_BYTES);
+  w.u16(7).u8(1);
+  w.u8(1).f32(-2, -0.2, 0.5, 1.5, 3, 100, 7, 6.5, 0.5);
+  w.u8(1);
+  w.u8(9).u16(5).f32(1, -0.2, 3, 0.6, -0.8, 13.5, 8).u8(2);
+  w.u8(2);
+  w.u8(EVENT_SLASH).u8(1).f32(-2, 0.5, 1.5);
+  w.u8(EVENT_PERFECT_BLOCK).u8(2).f32(2, -0.5, -1.5);
+  return w.buf;
+}
+
+test('decodeStateSnapshot never throws on a truncated payload, at any cut point', () => {
+  const full = fullSnapshot();
+  const stateEnd = 2 + 1 + PLAYER_BYTES + 1 + PROJECTILE_BYTES;
+  for (let len = 0; len < full.length; len++) {
+    let snap;
+    assert.doesNotThrow(() => { snap = decodeStateSnapshot(full.subarray(0, len)); }, `length ${len}`);
+    if (len < stateEnd) {
+      // Cut inside the player or projectile section: the snapshot is dropped.
+      assert.equal(snap, null, `length ${len}`);
+    } else {
+      // Cut inside the events: state is kept, only whole events are reported.
+      assert.equal(snap.players.length, 1, `length ${len}`);
+      assert.equal(snap.projectiles.length, 1, `length ${len}`);
+      const wholeEvents = Math.max(0, Math.floor((len - stateEnd - 1) / EVENT_BYTES));
+      assert.equal(snap.events.length, wholeEvents, `length ${len}`);
+    }
+  }
+  assert.equal(decodeStateSnapshot(full).events.length, 2);
+});
+
+test('decodeStateSnapshot rejects counts that claim more records than the payload holds', () => {
+  assert.equal(decodeStateSnapshot(new Uint8Array([0, 0, 2, 0, 0])), null);   // 2 players, none present
+  assert.equal(decodeStateSnapshot(new Uint8Array([0, 0, 0, 255, 0])), null); // 255 projectiles, none present
+});
+
+test('decodeStateSnapshot stops at an unknown event type instead of misreading later events', () => {
+  const full = fullSnapshot();
+  const firstEventType = 2 + 1 + PLAYER_BYTES + 1 + PROJECTILE_BYTES + 1;
+  const secondEventType = firstEventType + EVENT_BYTES;
+
+  const unknownSecond = full.slice();
+  unknownSecond[secondEventType] = 200;
+  assert.deepEqual(decodeStateSnapshot(unknownSecond).events, [
+    { type: EVENT_SLASH, playerId: 1, x: -2, z: 0.5, angle: 1.5 },
+  ]);
+
+  const unknownFirst = full.slice();
+  unknownFirst[firstEventType] = 200;
+  const snap = decodeStateSnapshot(unknownFirst);
+  assert.deepEqual(snap.events, []);
+  assert.equal(snap.players.length, 1);
+});
+
 test('decodeRoomCreated reads ids, a multi-byte opponent name and the LSB-first obstacle grid', () => {
   // Server TestEncodeRoomCreated: room 0x0102, player 2, "Ayşe", 20x20 grid.
   const name = new TextEncoder().encode('Ayşe');
