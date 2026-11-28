@@ -51,8 +51,14 @@ One item is implemented per iteration, and new ideas are appended as they come u
 - [ ] Verify with a screen reader (or the accessibility tree in devtools) that the end-of-round banner is announced once when shown and is absent from the tree after it fades out.
 - [ ] Verify in a browser with `prefers-reduced-motion: reduce` emulated that the end-of-round banner fades in without the scale pop.
 - [ ] Hit flash overlay and low-health vignette: both are decorative full-screen layers; mark them `aria-hidden="true"` at creation.
-- [ ] Camera shake: check whether it honours `prefers-reduced-motion`; if not, skip or halve the shake when the preference is set.
-- [ ] HUD cooldown rings: check that the ready-pulse animation is skipped under `prefers-reduced-motion`, sharing the one `REDUCED_MOTION` query (move it to a small `reduced-motion.js` helper if more than one file needs it).
+- [x] Camera shake: checked, it already honours `prefers-reduced-motion` (`addCameraShake` returns early).
+- [x] Reduced motion: the HUD ready pulse was already covered; the duplicated media query in `ui.js` and `scene.js` is now one `prefersReducedMotion()` helper in `reduced-motion.js` (unit tested), and the help button glyph stops its endless wiggle under the preference.
+- [ ] Verify in a browser with `prefers-reduced-motion: reduce` emulated that the help button glyph is still, and that camera shake, ready pulse scale and vignette breathing are all off.
+- [ ] Title screen (`game-title.js`): its letter jump animation ignores `prefers-reduced-motion`; skip the jump (keep the fade) via `prefersReducedMotion()`.
+- [ ] Nickname modal: the `nicknameShake` error wiggle ignores `prefers-reduced-motion`; replace it with a border colour flash under the preference.
+- [ ] Hurt bounce and death explosion are world-space motion; decide whether reduced motion should shorten them (probably keep, they carry gameplay information) and note the decision here.
+- [ ] Help and nickname modals: the 0.2s panel scale transition could be opacity only under `prefers-reduced-motion`.
+- [ ] Add an in-game "reduce effects" toggle (stored like the volume) that ORs with the OS preference in `prefersReducedMotion()`, for players who want no shake without changing OS settings.
 - [ ] Hit flash overlay (`showHitIndicator`): its colour and 0.25s fade are inline literals; name them next to the banner constants.
 - [ ] Banner show/clear state logic is untestable because it lives in the DOM-bound UI class; extract the "which result wins on a double knockout" decision into a pure function with a unit test.
 - [ ] `game.js` hit loop: a double knockout plays `playDeath()` and `createExplosion` twice in one frame; check whether the doubled death sound clips and cap it to one per snapshot if so.

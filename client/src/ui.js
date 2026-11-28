@@ -2,6 +2,7 @@ import { Color, Entity, StandardMaterial, Vec3, BLEND_NORMAL } from 'playcanvas'
 import { playerPalette } from './palette.js';
 import { HUD_SKILLS } from './skills.js';
 import { MAX_HEALTH, FIRE_COOLDOWN, DASH_COOLDOWN, SHIELD_COOLDOWN, SLASH_COOLDOWN, shieldActiveRemaining } from './game-constants.js';
+import { prefersReducedMotion } from './reduced-motion.js';
 
 // Health bar fill colour bands: green above 60%, yellow above 30%, red below.
 const HEALTH_BAND_HIGH = 0.6;
@@ -51,9 +52,6 @@ const LOW_HEALTH_MAX_OPACITY = 0.85;
 const LOW_HEALTH_MIN_OPACITY = 0.35;
 const LOW_HEALTH_PULSE_MS = 1100;
 const LOW_HEALTH_STEPS = 20;
-const REDUCED_MOTION = typeof window !== 'undefined' && window.matchMedia
-  ? window.matchMedia('(prefers-reduced-motion: reduce)')
-  : null;
 
 export class UI {
   constructor(app, circumference, cameraComponent) {
@@ -541,7 +539,7 @@ export class UI {
     const wrapper = this.skillWrappers[i];
     if (!wrapper || typeof wrapper.animate !== 'function') return;
     const glow = HUD_SKILLS[i].color;
-    const still = REDUCED_MOTION && REDUCED_MOTION.matches;
+    const still = prefersReducedMotion();
     const peakScale = still ? 1 : READY_PULSE_SCALE;
     wrapper.animate([
       { transform: 'scale(1)', filter: 'drop-shadow(0 0 0 ' + glow + ') brightness(1)' },
@@ -596,7 +594,7 @@ export class UI {
       this._lowHealthPulse = null;
       return;
     }
-    const still = REDUCED_MOTION && REDUCED_MOTION.matches;
+    const still = prefersReducedMotion();
     if (still || typeof this._lowHealthGlow.animate !== 'function') return;
     this._lowHealthPulse = this._lowHealthGlow.animate(
       [{ opacity: 1 }, { opacity: 0.55 }],
@@ -640,7 +638,7 @@ export class UI {
     label.style.transition = 'none';
     label.style.opacity = '0';
     // With reduced motion the banner only fades; it does not scale.
-    const still = REDUCED_MOTION && REDUCED_MOTION.matches;
+    const still = prefersReducedMotion();
     const startScale = still ? 1 : BANNER_START_SCALE;
     label.style.transform = `translate(-50%,-50%) scale(${startScale})`;
     label.setAttribute('aria-hidden', 'false');

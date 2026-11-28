@@ -1,4 +1,5 @@
 import { Color, Entity, StandardMaterial, Vec3, CameraFrame, TONEMAP_ACES, BLEND_NORMAL } from 'playcanvas';
+import { prefersReducedMotion } from './reduced-motion.js';
 
 // Camera shake: a short, decaying positional wobble used as hit feedback. It is
 // purely cosmetic - the offset is added on top of the follow position just for the
@@ -9,9 +10,6 @@ const SHAKE_AMPLITUDE = 0.14;     // world units at strength 1
 const SHAKE_MAX_STRENGTH = 2;
 const SHAKE_FREQ_X = 71;          // rad/s, deliberately not multiples of each other
 const SHAKE_FREQ_Y = 97;
-const REDUCED_MOTION = typeof window !== 'undefined' && window.matchMedia
-  ? window.matchMedia('(prefers-reduced-motion: reduce)')
-  : null;
 
 export class Scene {
   constructor(app) {
@@ -164,7 +162,7 @@ export class Scene {
   // Start (or strengthen) a camera shake. `strength` 1 is a normal hit on the local
   // player; overlapping shakes keep the stronger of the two rather than stacking.
   addCameraShake(strength = 1) {
-    if (REDUCED_MOTION && REDUCED_MOTION.matches) return;
+    if (prefersReducedMotion()) return;
     const s = Math.min(SHAKE_MAX_STRENGTH, strength);
     const remaining = this._shakeStrength * (this._shakeTime / SHAKE_DURATION);
     if (s < remaining) return;

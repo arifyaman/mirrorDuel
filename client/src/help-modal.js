@@ -27,6 +27,9 @@ function ensureStyles() {
       display: inline-block;
       animation: helpShake 3s ease-in-out infinite;
     }
+    @media (prefers-reduced-motion: reduce) {
+      #help-button-glyph { animation: none; }
+    }
     #help-backdrop {
       opacity: 0;
       transition: opacity 0.2s ease-out;
