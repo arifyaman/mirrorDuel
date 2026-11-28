@@ -33,6 +33,13 @@ export class GameTitle {
     this._still = false;
     this.jumpTime = 0;
     this._jump = { scale: 1, y: 0 };
+    // The two transforms are only written when what they are built from has
+    // changed: the mouse, the window size or the jump. An idle title costs no
+    // string building and no style recalculation per frame.
+    this._viewW = 0;
+    this._viewH = 0;
+    this._dirty = true;
+    this._subtitleScale = -1; // last scale written to the subtitle, -1 = none yet
     this.createElements();
   }
 
@@ -99,9 +106,20 @@ export class GameTitle {
     document.body.appendChild(this.container);
 
     window.addEventListener('mousemove', e => {
+      if (e.clientX === this.mouseX && e.clientY === this.mouseY) return;
       this.mouseX = e.clientX;
       this.mouseY = e.clientY;
+      this._dirty = true;
     });
+    // The window size is read here and on resize, not on every frame.
+    this._readViewSize();
+    window.addEventListener('resize', () => this._readViewSize());
+  }
+
+  _readViewSize() {
+    this._viewW = window.innerWidth;
+    this._viewH = window.innerHeight;
+    this._dirty = true;
   }
 
   triggerJump() {
@@ -119,22 +137,29 @@ export class GameTitle {
         this._still = true;
         this.container.style.transform = 'translateX(-50%)';
         this.subtitle.style.transform = 'none';
+        // Whatever comes after the still pose has to be written again.
+        this._dirty = true;
+        this._subtitleScale = -1;
       }
       return;
     }
     this._still = false;
 
-    // Mouse parallax offset
-    const centerX = window.innerWidth / 2;
-    const centerY = window.innerHeight / 2;
-    const dx = (this.mouseX - centerX) / centerX;
-    const dy = (this.mouseY - centerY) / centerY;
-
     let jump = NO_JUMP;
     if (this.jumping) {
       jump = titleJump(performance.now() - this.jumpTime, this._jump);
+      // The frame that ends the jump still writes, to put the title back at rest.
       if (jump === NO_JUMP) this.jumping = false;
+      this._dirty = true;
     }
+    if (!this._dirty) return;
+    this._dirty = false;
+
+    // Mouse parallax offset
+    const centerX = this._viewW / 2;
+    const centerY = this._viewH / 2;
+    const dx = (this.mouseX - centerX) / centerX;
+    const dy = (this.mouseY - centerY) / centerY;
 
     this.container.style.transform = `
       translateX(calc(-50% + ${dx * PARALLAX_X_PX}px))
@@ -143,7 +168,10 @@ export class GameTitle {
       rotateY(${dx * PARALLAX_TILT_Y_DEG}deg)
     `;
 
-    this.subtitle.style.transform = `scale(${jump.scale})`;
+    if (jump.scale !== this._subtitleScale) {
+      this._subtitleScale = jump.scale;
+      this.subtitle.style.transform = `scale(${jump.scale})`;
+    }
   }
 
   destroy() {
