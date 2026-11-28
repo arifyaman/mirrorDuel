@@ -80,7 +80,12 @@ One item is implemented per iteration, and new ideas are appended as they come u
 
 - [x] Soft audio tick when a skill comes off cooldown. (Fire, dash and shield each get a quiet sine blip at their own pitch, fired together with the HUD ready pulse through `UI.onSkillReady`; slash has none because of its 0.5s cooldown. Follows the mute button and master volume.)
 - [ ] Verify the ready tick in a browser: it must be audible but clearly quieter than the combat sounds, and the three pitches must be easy to tell apart; tune `READY_TICK_*` in `audio.js` if needed.
-- [ ] Ready tick: when the mirror mechanic halves a cooldown so two skills become ready in the same snapshot, the two ticks play at once; stagger them by about 40ms so they read as two cues.
+- [x] Ready tick: skills that become ready in the same snapshot no longer play as one chord. (`AudioEngine.playSkillReady` keeps the audio-context time of the next free slot and delays a tick so two starts are at least `READY_TICK_STAGGER` = 40ms apart, in the order fire, dash, shield. A lone tick is never delayed. In practice this mostly happens on a room reset, since the mirror mechanic only halves the same skill.)
+- [ ] Verify the staggered ready ticks in a browser on a room reset mid-cooldown: three ticks 40ms apart should read as a short arpeggio (1175, 880, 1319 Hz), not as noise; reorder the pitches to ascend if it sounds jumbled.
+- [ ] HUD ready pulse: stagger the icon pulse by the same 40ms per skill (Web Animations `delay`) so the visual cue stays in sync with the staggered ticks.
+- [ ] `audio.js`: the stagger slot (`_readyTickFreeAt`) survives a mute; skip scheduling oscillators entirely while muted to save the node churn, for every sound.
+- [ ] `audio.js`: unit test `_tone` cleanup (`onended` disconnects both the oscillator and the gain) with the Web Audio stub.
+- [ ] `audio.js`: `setVolume`/`setMuted` jump `masterGain.gain.value` instantly, which can click; ramp it over about 20ms with `setTargetAtTime`.
 - [ ] Ready tick: a room reset zeroes all cooldowns and currently plays up to three ticks at once; decide whether to suppress the cue on reset or replace it with one "round start" chime.
 - [ ] `ui.js`: unit test `_updateCooldowns` edge detection (first draw never counts as ready, ready fires once per cooldown) with a small DOM stub.
 - [ ] `audio.js`: `_tone` and `_noiseBurst` duplicate the gain envelope and cleanup code; share one envelope helper.

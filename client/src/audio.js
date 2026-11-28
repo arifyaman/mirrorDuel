@@ -7,6 +7,10 @@ const STORAGE_VOLUME_KEY = 'mirrorDuel_volume';
 export const READY_TICK_FREQS = [1175, 880, 1319];
 export const READY_TICK_GAIN = 0.07;
 export const READY_TICK_DURATION = 0.09;
+// Minimum gap between the starts of two ready ticks. Skills that become ready in
+// the same snapshot (a room reset zeroes every cooldown) are spread out by this
+// much, so they are heard as separate cues instead of one chord.
+export const READY_TICK_STAGGER = 0.04;
 
 // Procedural sci-fi SFX synth. No audio files — everything is generated on the
 // fly with oscillators + filtered noise + gain envelopes, reusing PlayCanvas's
@@ -15,6 +19,8 @@ export class AudioEngine {
   constructor(app) {
     this.ctx = app && app.soundManager ? app.soundManager.context : null;
     this._noiseBuffer = null;
+    // Audio-context time before which no further ready tick may start.
+    this._readyTickFreeAt = 0;
 
     const storedVolume = parseFloat(localStorage.getItem(STORAGE_VOLUME_KEY));
     this.volume = isNaN(storedVolume) ? 0.6 : storedVolume;
@@ -198,7 +204,10 @@ export class AudioEngine {
     if (!this.ctx) return;
     const freq = READY_TICK_FREQS[skillIndex];
     if (!freq) return;
-    this._tone(freq, freq * 1.06, READY_TICK_DURATION, { type: 'sine', gain: READY_TICK_GAIN, attack: 0.004 });
+    const now = this._now();
+    const delay = Math.max(0, this._readyTickFreeAt - now);
+    this._readyTickFreeAt = now + delay + READY_TICK_STAGGER;
+    this._tone(freq, freq * 1.06, READY_TICK_DURATION, { type: 'sine', gain: READY_TICK_GAIN, attack: 0.004, delay });
   }
 
   playUiClick() {
