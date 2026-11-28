@@ -35,8 +35,13 @@ One item is implemented per iteration, and new ideas are appended as they come u
 - [ ] AGENTS.md says the HUD shows key labels "R/Space/F/M" and four indicators in a triangle; the HUD has three rings (slash uses the world-space bar), so correct that HUD section.
 - [ ] The help modal's prose still names skills and keys by hand ("Fire, Dash, and Shield", "WASD"); build the skill list sentence from `SKILLS` so a rename cannot leave it stale.
 - [ ] HUD skill icons are built by an `if (i === 0) ... else if (i === 1)` chain inside `_createCooldownUI`; move each icon builder into a function referenced from the skill descriptor (or a parallel table in `ui.js`) to shorten that method.
-- [ ] HUD bottom label starts as `Skill 1..3` and is replaced by the skill name on the first snapshot; start it with the skill name so it never shows the placeholder.
-- [ ] The win/lose banner hexes in `ui.js` (`#ff2244` / `#00ff88`, each repeated three times in one template string) should be two named constants.
+- [x] HUD bottom label is created with the skill name (`HUD_SKILLS[i].name`) instead of the `Skill 1..3` placeholder, so the placeholder is never shown before the first snapshot.
+- [x] The win/lose banner colours in `ui.js` are two named constants (`BANNER_LOSE_COLOR`, `BANNER_WIN_COLOR`), and the banner font size scales with the viewport (`clamp(32px, 10vw, 72px)`, no wrap) so it fits on one line on a phone; 72px on desktop as before.
+- [ ] Verify in a browser at 360px width that the end-of-round banner fits on one line and is still 72px on a desktop window.
+- [ ] End-of-round banner: add a short scale-in (from 1.15 to 1) alongside the opacity fade, and a "waiting for rematch" sub-line under it.
+- [ ] `showDeathLabel` appends a new element per death and `clearDeathLabels` uses `document.querySelectorAll`; keep one reusable banner element on the UI object instead.
+- [ ] `_updateCooldowns` loops to a literal `3`; use `HUD_SKILLS.length` there and in `_createCooldownUI`.
+- [ ] The comment on `HUD_SKILLS` in `skills.js` still says "(Skill 1..3)"; reword now that the placeholder label is gone.
 - [ ] `createExplosion` takes a hex string and parses it per death; pass the palette RGB triple instead and drop the hex parsing.
 - [x] `applyPlayersLogic` no longer does per-snapshot busywork: the body material is rewritten and `update()`d only when the flash state changes (pure `flashState()` in `client/src/physics/player-flash.js`, unit tested), the edge overlay and forward indicator materials are no longer re-set to their creation values every snapshot (no `children.find` closure, no `new Color`, two fewer `update()` calls per player), `_prevPlayerPos` reuses one object per player, and the stale-entity sweep no longer builds a `Set` and an id array. Flash timings and intensities are named constants.
 - [ ] Verify in a browser that the hit flash (250ms), the perfect block flash (400ms, teal) and the return to the body colour still show on the player box now that the material is only updated on a state change.

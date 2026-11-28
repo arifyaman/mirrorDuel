@@ -28,6 +28,11 @@ const HUD_SHIELD_SLOT = 2;
 const RING_STROKE_WIDTH = '4';
 const RING_STROKE_WIDTH_ACTIVE = '7';
 const RING_ACTIVE_COLOR = '#cfe4ff';
+// End-of-round banner colours: red for the loser, green for the winner.
+const BANNER_LOSE_COLOR = '#ff2244';
+const BANNER_WIN_COLOR = '#00ff88';
+// Banner text scales with the viewport so it stays on one line on a phone.
+const BANNER_FONT_SIZE = 'clamp(32px, 10vw, 72px)';
 const ICON_DIM_TRANSITION = 'opacity 0.12s ease-out';
 // Low-health vignette: red edge glow on the local player's screen once their health
 // drops into the red health-bar band. It deepens as health falls and breathes slowly.
@@ -450,7 +455,7 @@ export class UI {
 
       const label = document.createElement('div');
       label.style.cssText = 'position:absolute;bottom:-18px;left:50%;transform:translateX(-50%);color:rgba(255,255,255,0.5);font-family:monospace;font-size:10px;white-space:nowrap;';
-      label.textContent = 'Skill ' + (i + 1);
+      label.textContent = HUD_SKILLS[i].name;
 
       wrapper.appendChild(svg);
       wrapper.appendChild(iconSvg);
@@ -602,12 +607,13 @@ export class UI {
     const label = document.createElement('div');
     label.textContent = isMe ? 'GOT SHIT ON!' : 'WINNER!';
     label.className = 'death-label';
+    const color = isMe ? BANNER_LOSE_COLOR : BANNER_WIN_COLOR;
     label.style.cssText = `
       position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);
-      font-family:'Impact','Arial Black',sans-serif;font-size:72px;font-weight:900;
+      font-family:'Impact','Arial Black',sans-serif;font-size:${BANNER_FONT_SIZE};font-weight:900;white-space:nowrap;
       letter-spacing:4px;text-transform:uppercase;pointer-events:none;z-index:200;
-      color:${isMe ? '#ff2244' : '#00ff88'};
-      text-shadow:0 0 20px ${isMe ? '#ff2244' : '#00ff88'}, 0 0 40px ${isMe ? '#ff2244' : '#00ff88'};
+      color:${color};
+      text-shadow:0 0 20px ${color}, 0 0 40px ${color};
       opacity:0;transition:opacity 0.3s ease-in;
     `;
     document.body.appendChild(label);
