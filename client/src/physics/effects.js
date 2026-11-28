@@ -5,7 +5,7 @@ import { PLAYER_PALETTE, playerPalette } from '../palette.js';
 import { toColor } from './to-color.js';
 import { gradientRgb } from '../color.js';
 import { clampEffectDt, effectTick, shrinkTo, dragFactor } from '../effect-clock.js';
-import { stepEffects } from '../effect-step.js';
+import { stepEffects, clearEffects } from '../effect-step.js';
 import { stepHurtBounce } from '../hurt-bounce.js';
 import { slashExpired, slashSweep, slashAlpha } from '../slash-timing.js';
 import { SLASH_HEIGHT, SLASH_SCALE_X, SLASH_SCALE_Z, slashSpawnX, slashSpawnZ, buildCrescentGeometry } from '../slash-placement.js';
@@ -469,47 +469,20 @@ function updateFireImpacts(physics, tick) {
   stepEffects(physics._fireImpacts, physics, tick, finishFireImpact, stepFireImpact, dragFactor(FIRE_IMPACT_DRAG, tick.frames));
 }
 
-function clearFireTrail(physics) {
-  for (const t of physics._fireTrails) {
-    destroyParticle(t.entity);
-  }
-  physics._fireTrails.length = 0;
+// What "drop it now" means for one live item of each effect when the room is
+// left; clearEffects() runs these over the whole list. Nothing goes back to a
+// pool here, because the pools are drained right after.
+function destroyParticleItem(item) {
+  destroyParticle(item.entity);
 }
 
-function clearFireSparks(physics) {
-  for (const p of physics._fireSparks) {
-    destroyParticle(p.entity);
-  }
-  physics._fireSparks.length = 0;
+function destroyFireImpact(imp) {
+  for (const p of imp.particles) destroyParticle(p.entity);
 }
 
-function clearFireImpacts(physics) {
-  for (const imp of physics._fireImpacts) {
-    for (const p of imp.particles) {
-      destroyParticle(p.entity);
-    }
-  }
-  physics._fireImpacts.length = 0;
-}
-
-function clearExplosions(physics) {
-  for (const exp of physics._explosions) destroyExplosion(exp);
-  physics._explosions.length = 0;
-}
-
-function clearDashTrails(physics) {
-  for (const t of physics._dashTrails) {
-    destroyParticle(t.entity);
-  }
-  physics._dashTrails.length = 0;
-}
-
-// The crescent mesh and material are shared and cached, so only the entities go.
-function clearSlashes(physics) {
-  for (const s of physics._slashes) {
-    s.entity.destroy();
-  }
-  physics._slashes.length = 0;
+// The crescent mesh and material are shared and cached, so only the entity goes.
+function destroySlash(s) {
+  s.entity.destroy();
 }
 
 function clearHurtBounces(physics) {
@@ -655,13 +628,17 @@ function createCrescentMaterial() {
 // raw frame time. Function declarations are hoisted, so the table can name
 // updates and clears defined anywhere in this file.
 const EFFECTS = defineEffects([
-  { name: 'explosions', update: updateExplosions, clear: clearExplosions },
-  { name: 'dashTrails', update: updateDashTrails, clear: clearDashTrails },
-  { name: 'slashes', update: (physics, _tick, dt) => updateSlashes(physics, dt), clear: clearSlashes },
+  { name: 'explosions', update: updateExplosions, clear: (physics) => clearEffects(physics._explosions, destroyExplosion) },
+  { name: 'dashTrails', update: updateDashTrails, clear: (physics) => clearEffects(physics._dashTrails, destroyParticleItem) },
+  {
+    name: 'slashes',
+    update: (physics, _tick, dt) => updateSlashes(physics, dt),
+    clear: (physics) => clearEffects(physics._slashes, destroySlash),
+  },
   { name: 'hurtBounces', update: (physics, _tick, dt) => updateHurtBounces(physics, dt), clear: clearHurtBounces },
-  { name: 'fireTrail', update: updateFireTrail, clear: clearFireTrail },
-  { name: 'fireSparks', update: updateFireSparks, clear: clearFireSparks },
-  { name: 'fireImpacts', update: updateFireImpacts, clear: clearFireImpacts },
+  { name: 'fireTrail', update: updateFireTrail, clear: (physics) => clearEffects(physics._fireTrails, destroyParticleItem) },
+  { name: 'fireSparks', update: updateFireSparks, clear: (physics) => clearEffects(physics._fireSparks, destroyParticleItem) },
+  { name: 'fireImpacts', update: updateFireImpacts, clear: (physics) => clearEffects(physics._fireImpacts, destroyFireImpact) },
 ]);
 
 // The one per-frame entry point for every timed effect.

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { stepEffects } from '../src/effect-step.js';
+import { stepEffects, clearEffects } from '../src/effect-step.js';
 
 const tick = { frames: 1, ageStep: 10, step: 0.016 };
 
@@ -58,4 +58,30 @@ test('the five particle effects in physics/effects.js all run through stepEffect
   }
   // Only the slash crescent keeps a hand-written loop (its clock is in seconds).
   assert.equal(src.match(/swapRemove\(/g).length, 1);
+});
+
+test('clearEffects destroys every item once, in order, and empties the same array', () => {
+  const list = [{ name: 'a' }, { name: 'b' }, { name: 'c' }];
+  const same = list;
+  const destroyed = [];
+  clearEffects(list, (item) => destroyed.push(item.name));
+  assert.deepEqual(destroyed, ['a', 'b', 'c']);
+  assert.equal(same.length, 0);
+});
+
+test('clearEffects on an empty list destroys nothing', () => {
+  const list = [];
+  clearEffects(list, () => assert.fail('nothing to destroy'));
+  assert.equal(list.length, 0);
+});
+
+// Every list effect is cleared through clearEffects, so no hand-written
+// "destroy each, set length 0" loop can come back and miss a step.
+test('physics/effects.js has no hand-written list clear', () => {
+  const src = readFileSync(new URL('../src/physics/effects.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(src, /\.length = 0/);
+  const lists = ['_explosions', '_dashTrails', '_slashes', '_fireTrails', '_fireSparks', '_fireImpacts'];
+  for (const name of lists) {
+    assert.match(src, new RegExp(`clearEffects\\(physics\\.${name}, destroy\\w+\\)`), name);
+  }
 });

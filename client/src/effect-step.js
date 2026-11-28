@@ -23,3 +23,11 @@ export function stepEffects(list, physics, tick, retire, update, extra) {
     update(item, life, tick, extra);
   }
 }
+
+// Drops every item of an effect list at once (the room was left): `destroy(item)`
+// frees what the item owns, then the list is emptied in place so that anything
+// holding the array sees it empty.
+export function clearEffects(list, destroy) {
+  for (let i = 0; i < list.length; i++) destroy(list[i]);
+  list.length = 0;
+}
