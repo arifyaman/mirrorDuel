@@ -191,6 +191,38 @@ test('decodeStateSnapshot stops at an unknown event type instead of misreading l
   assert.equal(snap.players.length, 1);
 });
 
+test('decodeStateSnapshot drops a snapshot with a NaN or infinite player or projectile float', () => {
+  const playerFloats = 2 + 1 + 1;                            // first float of the player record
+  const projFloats = 2 + 1 + PLAYER_BYTES + 1 + 1 + 2;       // first float of the projectile record
+  const cases = [];
+  for (let i = 0; i < 9; i++) cases.push(playerFloats + i * 4);
+  for (let i = 0; i < 7; i++) cases.push(projFloats + i * 4);
+  for (const off of cases) {
+    for (const bad of [NaN, Infinity, -Infinity]) {
+      const buf = fullSnapshot();
+      new DataView(buf.buffer).setFloat32(off, bad, true);
+      assert.equal(decodeStateSnapshot(buf), null, `offset ${off} value ${bad}`);
+    }
+  }
+  assert.notEqual(decodeStateSnapshot(fullSnapshot()), null);
+});
+
+test('decodeStateSnapshot skips only the event that carries a NaN or infinite float', () => {
+  const firstEventFloats = 2 + 1 + PLAYER_BYTES + 1 + PROJECTILE_BYTES + 1 + 1 + 1;
+  for (let i = 0; i < 3; i++) {
+    for (const bad of [NaN, Infinity, -Infinity]) {
+      const buf = fullSnapshot();
+      new DataView(buf.buffer).setFloat32(firstEventFloats + i * 4, bad, true);
+      const snap = decodeStateSnapshot(buf);
+      assert.equal(snap.players.length, 1);
+      assert.equal(snap.projectiles.length, 1);
+      assert.deepEqual(snap.events, [
+        { type: EVENT_PERFECT_BLOCK, playerId: 2, x: 2, z: -0.5, angle: -1.5 },
+      ]);
+    }
+  }
+});
+
 test('decodeRoomCreated reads ids, a multi-byte opponent name and the LSB-first obstacle grid', () => {
   // Server TestEncodeRoomCreated: room 0x0102, player 2, "Ayşe", 20x20 grid.
   const name = new TextEncoder().encode('Ayşe');
