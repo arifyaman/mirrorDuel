@@ -88,8 +88,9 @@ export class Game {
     this.networkClient.onDisconnect(() => this.network.onDisconnect());
     this.networkClient.onJoin((roomId, myPlayerId, opponentName, obstacleGrid, gridWidth, gridHeight) => {
       this.network.onJoin(myPlayerId, opponentName);
-      // Always rebuild: a room without a grid must clear the cubes of a
-      // previous room (createObstacles treats a null grid as an empty arena).
+      // Always pass the grid on: a room without one must clear the cubes of a
+      // previous room (createObstacles treats a null grid as an empty arena,
+      // and does nothing when the map is the one already on screen).
       this.scene.createObstacles(obstacleGrid, gridWidth, gridHeight);
     });
     this.networkClient.onSnap((tick, players, projectiles, events) => this.onSnap(tick, players, projectiles, events));

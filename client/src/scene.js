@@ -1,6 +1,7 @@
 import { Color, Entity, StandardMaterial, Vec3, CameraFrame, TONEMAP_ACES, BLEND_NORMAL } from 'playcanvas';
 import { prefersReducedMotion } from './reduced-motion.js';
 import { NO_SHADOW } from './no-shadow.js';
+import { sameObstacleMap } from './obstacle-grid.js';
 
 // Camera shake: a short, decaying positional wobble used as hit feedback. It is
 // purely cosmetic - the offset is added on top of the follow position just for the
@@ -24,6 +25,10 @@ export class Scene {
     this._playerPositions = [];
     this.cameraTargetMid = { x: 0, y: 0, z: 0 };
     this.obstacleEntities = [];
+    // The map the current cubes were built from (null = empty arena).
+    this.obstacleGrid = null;
+    this.obstacleGridWidth = 0;
+    this.obstacleGridHeight = 0;
     this.obstacleMaterial = null; // shared by every obstacle cube, built on the first map
     this.cameraFrame = null; // post-processing, built by applyPostProcessing()
     this._shakeTime = 0;
@@ -236,9 +241,17 @@ export class Scene {
   // the same half-integer tile-center formula as the server's
   // BuildObstaclesFromGrid() in server/internal/config/map.go:
   //   x = col - width/2 + 0.5, z = row - height/2 + 0.5
-  // Safe to call more than once (e.g. on reconnect) — previous obstacle
-  // entities are destroyed first.
+  // Safe to call more than once (e.g. on reconnect): a changed map replaces
+  // the previous cubes, an unchanged one is a no-op.
   createObstacles(grid, width, height) {
+    // ROOM_CREATED arrives again whenever the room changes (an opponent
+    // joins, a reconnect), but the map only changes when the server restarts,
+    // so the usual case is "same map": keep the cubes that are already there.
+    if (sameObstacleMap(grid, width, height, this.obstacleGrid, this.obstacleGridWidth, this.obstacleGridHeight)) return;
+    this.obstacleGrid = grid;
+    this.obstacleGridWidth = width;
+    this.obstacleGridHeight = height;
+
     this.obstacleEntities.forEach((e) => e.destroy());
     this.obstacleEntities = [];
 
