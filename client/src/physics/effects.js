@@ -6,7 +6,8 @@ import { gradientRgb } from '../color.js';
 import { REFERENCE_STEP, clampEffectDt, frameStep, ageStepMs } from '../effect-clock.js';
 import { stepHurtBounce } from '../hurt-bounce.js';
 import { slashExpired, slashSweep, slashAlpha } from '../slash-timing.js';
-import { SLASH_HEIGHT, SLASH_SCALE_X, SLASH_SCALE_Z, slashSpawnX, slashSpawnZ, slashYawDeg, buildCrescentGeometry } from '../slash-placement.js';
+import { SLASH_HEIGHT, SLASH_SCALE_X, SLASH_SCALE_Z, slashSpawnX, slashSpawnZ, buildCrescentGeometry } from '../slash-placement.js';
+import { facingYawDeg } from '../facing.js';
 
 // Each particle owns its material, and entity.destroy() does not free
 // materials, so both go together or the materials pile up over a session.
@@ -447,8 +448,7 @@ export function createDashGhost(physics, playerId, x, y, z, angle) {
   ghost.render.material = mat;
   ghost.setLocalScale(DASH_GHOST_SCALE, DASH_GHOST_SCALE, DASH_GHOST_SCALE);
   ghost.setPosition(x, y, z);
-  const angleDeg = Number.isFinite(angle) ? (angle + Math.PI) * (180 / Math.PI) : 0;
-  ghost.setEulerAngles(0, angleDeg, 0);
+  ghost.setEulerAngles(0, facingYawDeg(angle), 0);
   physics.app.root.addChild(ghost);
   physics._dashTrails.push({
     entity: ghost,
@@ -478,7 +478,7 @@ export function spawnCrescentSlash(physics, playerId, x, z, angle) {
   meshInstance.setParameter('uColorCore', palette.slashCore);
   meshInstance.setParameter('uColorEdge', palette.slashEdge);
   entity.setPosition(slashSpawnX(x, angle), SLASH_HEIGHT, slashSpawnZ(z, angle));
-  entity.setEulerAngles(0, slashYawDeg(angle), 0);
+  entity.setEulerAngles(0, facingYawDeg(angle), 0);
   entity.setLocalScale(SLASH_SCALE_X, 1, SLASH_SCALE_Z);
   physics.app.root.addChild(entity);
 

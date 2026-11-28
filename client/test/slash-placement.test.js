@@ -12,7 +12,6 @@ import {
   SLASH_THICKNESS,
   SLASH_SEGMENTS,
   SLASH_TAPER_POWER,
-  slashYawDeg,
   buildCrescentGeometry,
 } from '../src/slash-placement.js';
 
@@ -48,12 +47,6 @@ test('the spawn point is always the forward offset away', () => {
     const dz = slashSpawnZ(-3, a) + 3;
     near(Math.hypot(dx, dz), SLASH_FORWARD_OFFSET);
   }
-});
-
-test('yaw is the facing angle turned half a circle, in degrees', () => {
-  near(slashYawDeg(0), 180);
-  near(slashYawDeg(Math.PI / 2), 270);
-  near(slashYawDeg(-Math.PI / 2), 90);
 });
 
 test('the crescent mesh has one outer/inner vertex pair per arc step', () => {

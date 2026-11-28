@@ -4,6 +4,7 @@ import { createDashGhost } from './effects.js';
 import { cleanupProjectiles } from './projectiles.js';
 import { playerPalette, INDICATOR_COLORS } from '../palette.js';
 import { toColor } from './to-color.js';
+import { facingYawDeg } from '../facing.js';
 import { isShieldActive } from '../game-constants.js';
 import {
   flashState, flashEmissive, flashIntensity, hasPlayer,
@@ -52,8 +53,7 @@ export function applyPlayersLogic(physics, players) {
     // The hurt bounce is a visual-only Y offset on top of the server position.
     const bounce = physics._hurtBounces.get(p.id);
     entity.setPosition(p.x, bounce ? p.y + bounce.offset : p.y, p.z);
-    const angleDeg = (typeof p.angle === 'number' && !isNaN(p.angle)) ? (p.angle + Math.PI) * (180 / Math.PI) : 0;
-    entity.setEulerAngles(0, angleDeg, 0);
+    entity.setEulerAngles(0, facingYawDeg(p.angle), 0);
     entity.enabled = p.health > 0;
 
     const indicator = physics.indicatorEntities.get(p.id);

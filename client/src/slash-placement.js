@@ -19,11 +19,6 @@ export function slashSpawnZ(z, angle) {
   return z + Math.cos(angle) * SLASH_FORWARD_OFFSET;
 }
 
-// Entity yaw in degrees for a server facing angle in radians.
-export function slashYawDeg(angle) {
-  return (angle + Math.PI) * (180 / Math.PI);
-}
-
 // Flat crescent in the XZ plane, centred on -Z: a fixed outer radius and an
 // inner edge that meets it at both tips. Vertices come in outer/inner pairs
 // along the arc. u runs along the arc (0..1), v is 1 on the outer edge and
