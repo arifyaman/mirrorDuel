@@ -11,6 +11,7 @@ One item is implemented per iteration, and new ideas are appended as they come u
 - [x] `ui.js` health bars: fill colour is only written (and `material.update()` only called) when the green/yellow/red band changes instead of every snapshot, band thresholds and colours are named constants, and the per-bar materials are now destroyed with the bar instead of leaking.
 - [x] `game.js` hot path: no more per-frame camera-position objects, per-snapshot `players.map(...)` position array or per-player `_prevCooldowns` records (now mutated in place); removed the `[CLIENT HIT]` / `[DEATH]` console logging from the snapshot path and fixed the mis-indented constructor line.
 - [x] `game.js` snapshot tracking: remembered health and cooldowns are now cleared on every join and disconnect (`resetSnapshotTracking()`), so values from a previous room can no longer cause a false hit flash, death explosion, skill sound or a stuck "dead" input lock; a player seen for the first time is seeded from its current cooldowns instead of zero, so joining mid-cooldown plays no phantom skill sound.
+- [x] Server: `network/protocol_test.go` pins the wire layout byte-for-byte (message/event type values, 37-byte player and 32-byte projectile records and their field order, embedded events, `ROOM_CREATED` with multi-byte names and the obstacle bitmask, PING/PONG incl. the optional ping extension, `PLAYER_INPUT` and `JOIN_ROOM` decoding with short/overrunning payloads).
 
 ## Shaders / VFX
 
@@ -50,11 +51,14 @@ One item is implemented per iteration, and new ideas are appended as they come u
 
 - [ ] Replace magic event type numbers (1, 2, 3) and input flags (0x01..0x08) in `game.js` with named constants from `protocol.js`.
 - [ ] `game.js` passes hard-coded `[3, 7, 7]` cooldown maxima and an unused-looking `COOLDOWN_MAX`; consolidate into one constants table.
-- [ ] Add server tests for `network/protocol.go` encode/decode round trips.
 - [ ] Add server tests for room logic (mirror cooldown, knockback clamp, obstacle resolution).
 - [ ] Add a client-side unit test (vitest) that unpacks an obstacle bitmask the same way `scene.js` does, to pin the client/server bit order.
 - [ ] Add a server test asserting the `Default()` balance numbers match AGENTS.md, so accidental balance edits fail CI.
 - [ ] Extract the snapshot diffing in `game.js` `onSnap()` (skill-activation and hit detection) into a small pure module so it can be unit tested without PlayCanvas.
+- [ ] AGENTS.md says a snapshot projectile is 31 bytes, but both server and client use 32 (trailing `ownerId: u8`); the optional `lastPing`/`opponentPingMs` f32 on PING/PONG is undocumented too.
+- [ ] `EncodeRoomCreated` writes `uint8(len(opponentName))` but copies the whole name, so a name over 255 bytes would corrupt the frame; check where names are length-limited and add a test (clamp only at the join boundary, no protocol change).
+- [ ] Add a test for the length-prefixed frame parsing in `network/session.go` (coalesced and partial reads), extracting the parser from the stream read loop if needed.
+- [ ] Add a client-side vitest that decodes a snapshot fixture produced with the server's byte layout, so the two codecs are pinned against each other.
 - [ ] AGENTS.md mentions `src/physics.js` but the code lives in `src/physics/`; also `EVENT_SHIELD_BLOCK` (type 3) and opponent ping are undocumented.
 
 ## New Cosmetic Features
