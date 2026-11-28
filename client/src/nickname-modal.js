@@ -1,5 +1,5 @@
 import { REDUCED_MOTION_QUERY } from './reduced-motion.js';
-import { cleanNickname, MAX_NICKNAME_LENGTH } from './nickname.js';
+import { cleanNickname, limitNicknameInput, MAX_NICKNAME_LENGTH } from './nickname.js';
 
 const STYLE_ID = 'nickname-modal-styles';
 const STORAGE_KEY = 'mirrorDuel.nickname';
@@ -138,7 +138,6 @@ export class NicknameModal {
     this.input = document.createElement('input');
     this.input.id = 'nickname-input';
     this.input.type = 'text';
-    this.input.maxLength = MAX_NICKNAME_LENGTH;
     this.input.autocomplete = 'off';
     this.input.spellcheck = false;
     this.input.style.cssText = `
@@ -195,6 +194,16 @@ export class NicknameModal {
     this.input.addEventListener('keydown', e => {
       if (e.key === 'Enter') this._trySubmit();
     });
+    // Cap by whole characters instead of `maxlength` (UTF-16 units), so 12 emoji fit.
+    // Skipped during IME composition, where rewriting the value would break the
+    // composition; the `compositionend` pass and the submit cleanup catch it after.
+    const limitInput = e => {
+      if (e.isComposing) return;
+      const limited = limitNicknameInput(this.input.value);
+      if (limited !== this.input.value) this.input.value = limited;
+    };
+    this.input.addEventListener('input', limitInput);
+    this.input.addEventListener('compositionend', limitInput);
 
     this.backdrop.appendChild(this.panel);
     document.body.appendChild(this.backdrop);
@@ -239,7 +248,8 @@ export class NicknameModal {
     } catch (e) {
       // ignore
     }
-    this.input.value = (suggested && suggested.trim()) || randomNickname();
+    // A stored name is cleaned like a typed one, so a hand-edited value cannot prefill an over-long name.
+    this.input.value = cleanNickname(suggested) || randomNickname();
 
     this.isOpen = true;
     this.backdrop.style.display = 'flex';

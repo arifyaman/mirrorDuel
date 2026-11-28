@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cleanNickname, MAX_NICKNAME_LENGTH } from '../src/nickname.js';
+import { cleanNickname, limitNicknameInput, MAX_NICKNAME_LENGTH } from '../src/nickname.js';
 
 test('a normal name is returned unchanged', () => {
   assert.equal(cleanNickname('Arif'), 'Arif');
@@ -43,4 +43,33 @@ test('an empty, blank or non-string name gives an empty string', () => {
   assert.equal(cleanNickname(' \t\n'), '');
   assert.equal(cleanNickname(null), '');
   assert.equal(cleanNickname(undefined), '');
+});
+
+test('the live input cap keeps spaces so a name with a space can be typed', () => {
+  assert.equal(limitNicknameInput('ab '), 'ab ');
+  assert.equal(limitNicknameInput(' ab'), ' ab');
+});
+
+test('the live input cap allows twelve emoji and drops the thirteenth whole', () => {
+  const twelve = '\u{1F600}'.repeat(12);
+  assert.equal(limitNicknameInput(twelve), twelve);
+  assert.equal(limitNicknameInput(twelve + '\u{1F600}'), twelve);
+  assert.equal(limitNicknameInput('abcdefghijklm'), 'abcdefghijkl');
+});
+
+test('the live input cap removes control characters and tolerates non-strings', () => {
+  assert.equal(limitNicknameInput('a\tb\x00c'), 'abc');
+  assert.equal(limitNicknameInput(null), '');
+});
+
+test('a live-capped value always survives the submit cleanup within the limit', () => {
+  const typed = limitNicknameInput('  ' + '\u{1F600}'.repeat(20));
+  assert.equal(Array.from(typed).length, MAX_NICKNAME_LENGTH);
+  assert.ok(Array.from(cleanNickname(typed)).length <= MAX_NICKNAME_LENGTH);
+});
+
+test('a stored over-long or blank name is cleaned to a usable suggestion or nothing', () => {
+  assert.equal(cleanNickname('x'.repeat(500)), 'x'.repeat(12));
+  assert.equal(cleanNickname('   '), '');
+  assert.equal(cleanNickname(null), '');
 });

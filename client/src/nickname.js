@@ -17,3 +17,14 @@ export function cleanNickname(raw, maxLength = MAX_NICKNAME_LENGTH) {
   // Cutting can end right after an inner space, so trim once more.
   return Array.from(cleaned).slice(0, maxLength).join('').trim();
 }
+
+// Live cap for the nickname text field, applied on every `input` event in place
+// of the `maxlength` attribute (which counts UTF-16 units and so allows only 6
+// emoji). Unlike cleanNickname it does not trim, so a space can still be typed
+// in the middle of a name; the final trim happens on submit.
+export function limitNicknameInput(raw, maxLength = MAX_NICKNAME_LENGTH) {
+  if (typeof raw !== 'string') return '';
+  const cleaned = raw.replace(UNSHOWABLE, '');
+  if (cleaned.length <= maxLength) return cleaned;
+  return Array.from(cleaned).slice(0, maxLength).join('');
+}
