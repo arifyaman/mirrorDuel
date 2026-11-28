@@ -14,10 +14,14 @@ const SHIELD_VS = `
     varying vec3 vNormalW;
     varying vec3 vPositionW;
     varying vec3 vNormalObj;
+    varying vec2 vOffsetXZ; // world-space XZ offset from the shield centre
 
     void main(void) {
         vec4 posW = matrix_model * vec4(aPosition, 1.0);
         vPositionW = posW.xyz;
+        // The shield sits on its player, so the model matrix translation is the
+        // centre: no separate position uniform is needed.
+        vOffsetXZ = posW.xz - matrix_model[3].xz;
         vNormalW = normalize(matrix_normal * aNormal);
         vNormalObj = aNormal;
         gl_Position = matrix_viewProjection * posW;
@@ -30,11 +34,11 @@ const SHIELD_FS = `
     varying vec3 vNormalW;
     varying vec3 vPositionW;
     varying vec3 vNormalObj;
+    varying vec2 vOffsetXZ;
 
     uniform vec3 uColor;
     uniform vec3 view_position; // set per camera by the engine
     uniform float uTime;
-    uniform vec3 uPlayerPos;
     uniform float uPlayerAngle;
     uniform float uConeCos;  // cos(current half cone angle), computed on the CPU
     uniform float uConeFrac;
@@ -82,7 +86,7 @@ const SHIELD_FS = `
         vec3 finalColor = baseCol * pulse + rimColor * 0.8;
         float alpha = clamp(hexLine * 0.6 + fresnel * 0.55 + 0.15, 0.0, 1.0);
 
-        vec2 dirXZ = normalize(vPositionW.xz - uPlayerPos.xz);
+        vec2 dirXZ = normalize(vOffsetXZ);
         vec2 facing = vec2(sin(uPlayerAngle), cos(uPlayerAngle));
         float dp = dot(dirXZ, facing);
 
@@ -119,12 +123,11 @@ export function createShieldEntity(physics, id, color) {
 
   mat.setParameter('uColor', color);
   mat.setParameter('uTime', 0);
-  mat.setParameter('uPlayerPos', [0, 0, 0]);
   mat.setParameter('uConeCos', 1);
   mat.setParameter('uConeFrac', 0);
   mat.setParameter('uPlayerAngle', 0);
 
-  return { entity, mat, time: 0, shieldCooldown: 0, playerAngle: 0, playerPos: { x: 0, y: 0, z: 0 }, posUniform: [0, 0, 0] };
+  return { entity, mat, time: 0, shieldCooldown: 0, playerAngle: 0, playerPos: { x: 0, y: 0, z: 0 } };
 }
 
 export function updateAllShields(physics, dt) {
@@ -142,12 +145,6 @@ export function updateAllShields(physics, dt) {
 
     const mat = sd.mat;
     mat.setParameter('uTime', sd.time);
-    // Reused per-shield array: the engine compares uniform values component-wise on upload
-    const pos = sd.posUniform;
-    pos[0] = sd.playerPos.x;
-    pos[1] = sd.playerPos.y;
-    pos[2] = sd.playerPos.z;
-    mat.setParameter('uPlayerPos', pos);
     mat.setParameter('uPlayerAngle', sd.playerAngle || 0);
 
     const coneFrac = shieldConeFraction(shieldElapsed(sd.shieldCooldown));

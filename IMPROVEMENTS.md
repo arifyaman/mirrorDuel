@@ -44,7 +44,10 @@ One item is implemented per iteration, and new ideas are appended as they come u
 - [ ] Improve red/blue contrast for colour-blind readability (shift blue toward cyan, red toward orange in emissive only).
 - [ ] Replace the 36 grid-line box entities with a single floor material that draws the grid procedurally.
 - [ ] Give the boundary walls an animated energy shimmer.
-- [ ] Shield shader: `uPlayerPos` equals the shield entity's world position; derive it from `matrix_model[3].xyz` in the vertex shader and drop the uniform.
+- [x] Shield shader: `uPlayerPos` equals the shield entity's world position; derive it from `matrix_model[3].xyz` in the vertex shader and drop the uniform.
+- [ ] Verify in a browser that the shield cone still opens toward the facing direction and follows the player while moving and dashing, now that the cone centre comes from the model matrix instead of `uPlayerPos`.
+- [ ] Shield shader: `uPlayerAngle` is only used for `sin`/`cos` per fragment; upload the facing as a `vec2` computed once on the CPU (as done for `uConeCos`).
+- [ ] Shield: the sphere is a root entity repositioned every frame from `sd.playerPos`; parent it to the player entity (as done for the player light) and drop `playerPos` and the per-frame `setPosition`, checking that the hurt bounce offset is acceptable.
 - [x] Shield open/close timing in `updateAllShields` hard-codes the 7s cooldown and 1s duration; name them in one client constants table next to the HUD maxima.
 - [ ] Verify in a browser that the shield fresnel and fireball hotspot look identical with `view_position` (also during camera shake).
 - [ ] Shield block ripple: drive a real hit ripple from `EVENT_SHIELD_BLOCK` (bright ring expanding from the impact direction across the cone), replacing the dead `uHitTime` branch that was removed.
