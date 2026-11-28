@@ -83,13 +83,14 @@ A 3D arena-style 1v1 multiplayer game built with PlayCanvas (client) and Go WebT
 - Each skill only mirrors the same skill on the opponent (not cross-skill)
 
 ### HUD
-- **4 Skill Indicators**: Triangle layout (bottom-right), each with custom SVG icon and cooldown ring
+- **3 Skill Indicators**: Triangle layout (bottom-right), each with custom SVG icon and cooldown ring
   - Fire (Skill 1): Crosshair icon, red ring, 3s cooldown, **R** key
   - Dash (Skill 2): Lightning bolt icon, gold ring, 7s cooldown, **Space** key
   - Shield (Skill 3): Shield icon with cross, blue ring, 7s cooldown, **F** key
-  - Slash (Skill 4): Scythe icon, cyan ring, 0.5s cooldown, **Mousedown**
-- **Cooldown Display**: Animated ring (per-skill max values [3, 7, 7, 0.5]), text shows time remaining or skill name when available
-- **Key Labels**: R/Space/F/M shown above each skill icon
+  - Slash has no HUD ring: its 0.5s cooldown (**Mousedown**) is shown only by the cyan world-space bar above the local player
+- **Cooldown Display**: Animated ring (per-skill max values [3, 7, 7]), text shows time remaining or skill name when available
+- **Key Labels**: R/Space/F shown above each skill icon
+- **World-Space Cooldown Bars**: Four thin bars above the local player (fire, dash, shield, slash) in the skill colours, each visible only while that skill is on cooldown
 - **Health Bars**: 3D world-space bars above each player, hidden when dead
 - **Ping Indicator**: Top-right corner text showing round-trip latency (`"{ms}ms"`), color-coded green (≤60ms) / yellow (61-120ms) / red (>120ms), `"--"` while disconnected
 
@@ -215,7 +216,7 @@ mirrorDuel/
 
 ### `internal/network/protocol.go`
 - **Length-Prefixed Framing**: `encodeFrame(msgType, data)` → `[length: u32 LE][msgType: u8][payload]`
-- **Encoding**: `encodeStateSnapshot()` - 37 bytes per player, 31 bytes per projectile; events embedded in snapshot tail
+- **Encoding**: `encodeStateSnapshot()` - 37 bytes per player, 32 bytes per projectile; events embedded in snapshot tail
 - **Decoding**: `decodePlayerInput()` - validates 13-byte input
 - **Read Loop**: Handles multiple coalesced messages per read
 
@@ -267,7 +268,7 @@ mirrorDuel/
 
 ### StateSnapshot Details
 - **Player**: `[id: u8][x: f32][y: f32][z: f32][angle: f32][cooldown: f32][health: f32][dashCooldown: f32][shieldCooldown: f32][slashCooldown: f32]` (37 bytes, 9 floats)
-- **Projectile**: `[id: u8][spawnTick: u16][startX: f32][y: f32][startZ: f32][dirX: f32][dirZ: f32][speed: f32][maxReach: f32]` (31 bytes)
+- **Projectile**: `[id: u8][spawnTick: u16][startX: f32][y: f32][startZ: f32][dirX: f32][dirZ: f32][speed: f32][maxReach: f32][ownerId: u8]` (32 bytes) - `ownerId` is the firing player's ID, used by the client for per-player fireball colours
 - **Event**: `[eventType: u8][payload: varies]` — event sub-types: EVENT_SLASH(1) = `[playerId: u8][x: f32][z: f32][angle: f32]` (13 bytes), EVENT_PERFECT_BLOCK(2) = `[playerId: u8][x: f32][z: f32][angle: f32]` (13 bytes)
 
 ## Git & Deployment

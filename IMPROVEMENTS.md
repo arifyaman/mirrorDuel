@@ -44,7 +44,7 @@ One item is implemented per iteration, and new ideas are appended as they come u
 - [ ] Verify in a browser (ideally with throttled / jittery network in devtools) that a fireball flying its full 8 units bursts at the end of its path and never blinks back to the caster, and that the floor glow under a flying fireball looks as before.
 - [ ] A fireball waiting at the end of its path keeps its core, aura and light at full strength until the server removes it; if that reads as a hang under high jitter, shrink it over the wait (cosmetic only).
 - [x] Trail spacing and ember lift in `updateProjectiles` are named constants (`TRAIL_BACK_OFFSET`, `SPARK_LIFT`) next to `TRAIL_INTERVAL` / `SPARK_INTERVAL`; same values.
-- [ ] AGENTS.md documents a 31-byte projectile without `ownerId`, while the client and server both use 32 bytes with a trailing owner id; correct the three places in the doc (no wire change).
+- [x] AGENTS.md now documents the projectile as 32 bytes with the trailing `ownerId: u8`, matching `SnapshotProjectileSize` on the server and `SNAPSHOT_PROJECTILE_BYTES` on the client (doc only, no wire change).
 - [ ] `proj.ownerId || 1` in `applyProjectilesLogic` and `|| FIRE_CORE_PALETTE[1]` in `corePalette` are two fallbacks for the same case; keep one.
 - [x] The fireball id bookkeeping (which ids are new, kept, or dropped by the server) is a small engine-free module (`client/src/projectile-sync.js`) with injected create / remove callbacks, covered by `client/test/projectile-sync.test.js` (spawn, keep, remove, two ending in one snapshot, id reuse). `projectiles.js` passes module-level callbacks plus the physics object as context, so the 60Hz path still allocates nothing.
 - [ ] Verify in a browser that fireballs still spawn at the caster, fly, and burst where they end after the bookkeeping split.
@@ -67,7 +67,7 @@ One item is implemented per iteration, and new ideas are appended as they come u
 - [ ] Cooldown bars pop in and out at full opacity; fade the bar out over its last 10% of fill (opacity only, quantised) so the "ready" moment is softer and matches the HUD ready pulse.
 - [x] Skill name, key label and accent colour live in one frozen descriptor table (`client/src/skills.js`, replacing `skill-colors.js`): the HUD rings, key labels and ready labels in `ui.js` and the four skill sections of `help-modal.js` all read from it, so the HUD and the help modal can no longer disagree on a key or a name. Same text and colours as before (the help modal upper-cases the key). Covered by `client/test/skills.test.js`.
 - [ ] Verify in a browser that the help modal still shows the key badges `R`, `SPACE`, `F`, `CLICK` in the skill colours and that the HUD key labels read `R`, `Space`, `F`.
-- [ ] AGENTS.md says the HUD shows key labels "R/Space/F/M" and four indicators in a triangle; the HUD has three rings (slash uses the world-space bar), so correct that HUD section.
+- [x] AGENTS.md HUD section now describes three rings (fire, dash, shield) with key labels R/Space/F, and the four world-space cooldown bars above the local player (slash is shown only there).
 - [ ] The help modal's prose still names skills and keys by hand ("Fire, Dash, and Shield", "WASD"); build the skill list sentence from `SKILLS` so a rename cannot leave it stale.
 - [ ] HUD skill icons are built by an `if (i === 0) ... else if (i === 1)` chain inside `_createCooldownUI`; move each icon builder into a function referenced from the skill descriptor (or a parallel table in `ui.js`) to shorten that method.
 - [x] HUD bottom label is created with the skill name (`HUD_SKILLS[i].name`) instead of the `Skill 1..3` placeholder, so the placeholder is never shown before the first snapshot.
@@ -358,3 +358,8 @@ One item is implemented per iteration, and new ideas are appended as they come u
 - [ ] Audio: there is no limiter after the master gain; check whether a `DynamicsCompressorNode` with gentle settings is worth adding to stop clipping when a fireball, impact and death land together at full volume.
 - [ ] `game.js` hit loop: the camera shake is also added once per damaged player in a snapshot; check that `addCameraShake` takes the stronger of the two instead of summing them.
 - [ ] Verify in a browser (two tabs, mutual fireball kill) that a double knockout plays one death sound, spawns both explosions and shows the defeat banner on both sides.
+- [ ] AGENTS.md "Binary Decoding" under `protocol.js` lists only `EVENT_SLASH`; add `EVENT_PERFECT_BLOCK(2)` there and check any other event types the client decodes against the server constants.
+- [ ] AGENTS.md project structure lists `physics.js` and `network.js` as single files; the client now has `src/physics/` and many small modules (`palette.js`, `skills.js`, `cooldown-bars.js`, ...), so refresh the tree.
+- [ ] Add a client unit test that encodes a snapshot by hand with one 32-byte projectile (owner id 2) followed by an event and checks `decodeStateSnapshot` reads both, so a projectile size drift is caught by tests instead of by docs.
+- [ ] Add a Go test asserting `len(encodeStateSnapshot(...))` equals the header plus `SnapshotPlayerSize` / `SnapshotProjectileSize` multiples plus event bytes, if not already covered.
+- [ ] AGENTS.md "Projectile Skill" has a duplicated "(flag 0x01) (flag 0x01)"; remove the repeat.
