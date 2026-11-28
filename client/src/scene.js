@@ -315,6 +315,20 @@ export class Scene {
     this.obstacleEntity = entity;
   }
 
+  // Re-applies a quality preset's shadow settings to the sun: the scene is
+  // built with the URL-default preset before the pre-join modal picks one, and
+  // the post-processing that follows it is rebuilt when the app starts.
+  applyQuality(quality) {
+    this.quality = quality;
+    const sun = this.app.root.findByName('sun');
+    const light = sun && sun.light;
+    if (light) {
+      light.shadowResolution = quality.shadowResolution;
+      light.shadowType = SHADOW_FILTERS[quality.shadowType];
+      light.shadowDistance = quality.shadowDistance;
+    }
+  }
+
   applyPostProcessing() {
     const quality = this.quality;
     this.cameraFrame = new CameraFrame(this.app, this.cameraComponent);

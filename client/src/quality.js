@@ -70,3 +70,15 @@ export function qualityName(search) {
 export function qualitySettings(search) {
   return QUALITY_PRESETS[qualityName(search)];
 }
+
+// A one-line summary of a preset, shown under the segmented control in the
+// pre-join modal. Derived from the preset itself, so it cannot drift from it.
+export function presetDescription(name) {
+  const preset = Object.hasOwn(QUALITY_PRESETS, name) ? QUALITY_PRESETS[name] : QUALITY_PRESETS[DEFAULT_QUALITY];
+  const parts = [`${preset.maxPixelRatio}x render`];
+  parts.push(preset.taa ? 'TAA' : 'no TAA');
+  parts.push(preset.bloom ? 'bloom' : 'no bloom');
+  parts.push(`${preset.shadowResolution}px shadows`);
+  if (preset.projectileLights) parts.push('fireball lights');
+  return parts.join(' - ');
+}

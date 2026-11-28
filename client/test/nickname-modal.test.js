@@ -34,7 +34,7 @@ test('the join control is a real button', () => {
 test('a second activation while the modal closes does not submit twice', () => {
   const modal = new NicknameModal(null);
   const names = [];
-  modal.show(name => names.push(name));
+  modal.show(payload => names.push(payload.name));
   modal.input.value = 'Ada';
   modal.submitBtn.dispatch('click');
   modal.submitBtn.dispatch('click');
@@ -45,7 +45,7 @@ test('a second activation while the modal closes does not submit twice', () => {
 test('an empty name shows the error and marks the field invalid, typing clears it', () => {
   const modal = new NicknameModal(null);
   const names = [];
-  modal.show(name => names.push(name));
+  modal.show(payload => names.push(payload.name));
   modal.input.value = '   ';
   modal.submitBtn.dispatch('click');
   assert.deepEqual(names, []);
@@ -113,4 +113,81 @@ test('the page behind is inert while the modal is open and restored after joinin
   modal.input.value = 'Ada';
   modal.submitBtn.dispatch('click');
   assert.equal(page.inert, false);
+});
+
+test('the pre-join controls start from the URL switches', () => {
+  globalThis.window.location = { search: '?quality=low&perf=1' };
+  const modal = new NicknameModal(null);
+  modal.show(() => {});
+  assert.equal(modal._quality, 'low');
+  assert.equal(modal.perfToggle.checked, true);
+});
+
+test('the pre-join controls default to high quality with the overlay off', () => {
+  globalThis.window.location = { search: '' };
+  const modal = new NicknameModal(null);
+  modal.show(() => {});
+  assert.equal(modal._quality, 'high');
+  assert.equal(modal.perfToggle.checked, false);
+});
+
+test('the payload carries the chosen pre-join parameters', () => {
+  const modal = new NicknameModal(null);
+  const payloads = [];
+  modal.show(payload => payloads.push(payload));
+  modal.input.value = 'Ada';
+  const lowBtn = modal.qualityButtons[0];
+  lowBtn.dispatch('click');
+  modal.perfToggle.checked = true;
+  modal.submitBtn.dispatch('click');
+  assert.deepEqual(payloads, [{ name: 'Ada', quality: 'low', perf: true }]);
+});
+
+test('an unknown quality falls back to the default', () => {
+  const modal = new NicknameModal(null);
+  const payloads = [];
+  modal.show(payload => payloads.push(payload));
+  modal.input.value = 'Ada';
+  modal._quality = 'ultra';
+  modal.submitBtn.dispatch('click');
+  assert.equal(payloads[0].quality, 'high');
+});
+
+test('a second show resets the pre-join controls to the URL defaults', () => {
+  globalThis.window.location = { search: '?quality=medium' };
+  const modal = new NicknameModal(null);
+  modal.show(() => {});
+  modal._selectQuality('low');
+  modal.perfToggle.checked = true;
+  modal.show(() => {});
+  assert.equal(modal._quality, 'medium');
+  assert.equal(modal.perfToggle.checked, false);
+});
+
+test('the selected button is marked, the description updates and one button keeps Tab', () => {
+  const modal = new NicknameModal(null);
+  modal.show(() => {});
+  modal._selectQuality('medium');
+  const [lowBtn, mediumBtn, highBtn] = modal.qualityButtons;
+  assert.equal(mediumBtn.getAttribute('aria-checked'), 'true');
+  assert.equal(lowBtn.getAttribute('aria-checked'), 'false');
+  assert.equal(highBtn.getAttribute('aria-checked'), 'false');
+  assert.equal(mediumBtn.tabIndex, 0);
+  assert.equal(lowBtn.tabIndex, -1);
+  assert.match(modal.qualityDesc.textContent, /TAA/);
+  assert.match(modal.qualityDesc.textContent, /no bloom/);
+});
+
+test('arrow keys move the selection between presets', () => {
+  const modal = new NicknameModal(null);
+  modal.show(() => {});
+  modal._selectQuality('medium');
+  const event = { key: 'ArrowRight', preventDefault() { this.prevented = true; }, prevented: false };
+  modal.qualityButtons[1].dispatch('keydown', event);
+  assert.equal(modal._quality, 'high');
+  assert.equal(event.prevented, true);
+
+  const back = { key: 'ArrowLeft', preventDefault() { this.prevented = true; }, prevented: false };
+  modal.qualityButtons[2].dispatch('keydown', back);
+  assert.equal(modal._quality, 'medium');
 });

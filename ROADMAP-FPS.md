@@ -138,6 +138,16 @@ Full-screen cost:
   - [x] First pass (iteration 21), see "Regression review" below. To be repeated at the end of the run, after whatever the remaining iterations change.
 - [ ] Final summary section: what changed, expected impact, what to profile by hand with `?perf=1` and `?quality=low` vs `high`.
 
+## Post-run fix: frozen device options (commit 57f05dc, found in a browser)
+
+- The page crashed on start in a real browser: `Cannot add property xrCompatible, object is not extensible` in `new Application()`.
+  Item (n) of iteration 11 had frozen `GRAPHICS_DEVICE_OPTIONS`.
+- The cause: the engine's WebGL device runs `initOptions.xrCompatible ?? (initOptions.xrCompatible = ...)`, and with the key absent the assignment always executes, which throws in strict mode (ESM) on a frozen object.
+- Why nothing caught it: every test runs on the engine's null device, whose constructor never executes the WebGL code that mutates the options.
+  Lesson: an object handed to an external library must stay mutable unless the library's contract guarantees it will not write to it, and the null device cannot cover browser-only WebGL paths (same exposure as the overlay's `gpu` and `snap` lines).
+- The fix: `device-options.js` now exports a plain mutable object, and the test pins `Object.isExtensible` instead of `Object.isFrozen`.
+  Tests 623 pass, the build is green, and the page opens again in a browser.
+
 ## Regression review (iteration 21, first pass, by tests and code reading, not seen in a browser)
 
 What was checked, and what backs each point:

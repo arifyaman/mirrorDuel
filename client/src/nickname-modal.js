@@ -3,6 +3,8 @@ import { trapFocus } from './focus-trap.js';
 import { inertBackground } from './background-inert.js';
 import { createDialogFade, DIALOG_FADE_CSS } from './dialog-fade.js';
 import { cleanNickname, limitNicknameInput, MAX_NICKNAME_LENGTH } from './nickname.js';
+import { QUALITY_PRESETS, DEFAULT_QUALITY, qualityName, presetDescription } from './quality.js';
+import { perfEnabled } from './perf-stats.js';
 
 const STYLE_ID = 'nickname-modal-styles';
 const STORAGE_KEY = 'mirrorDuel.nickname';
@@ -12,6 +14,24 @@ const HINT_TEXT = `Max ${MAX_NICKNAME_LENGTH} characters`;
 const HINT_EMPTY_TEXT = 'Please enter a name';
 const HINT_COLOR = '#888';
 const HINT_ERROR_COLOR = '#ff6666';
+const QUALITY_LABEL_ID = 'nickname-quality-label';
+const QUALITY_DESC_ID = 'nickname-quality-desc';
+const PERF_TOGGLE_ID = 'nickname-perf';
+const PRESET_ORDER = ['low', 'medium', 'high'];
+
+// The query string the URL was loaded with, so the URL's own ?quality=/?perf=1
+// switches are the defaults. Guarded the same way qualityName()/perfEnabled() are.
+function currentSearch() {
+  return typeof window !== 'undefined' && window.location && typeof window.location.search === 'string'
+    ? window.location.search
+    : '';
+}
+
+// The name from a control's value, or the default when it is not a known preset.
+function normalizeQuality(raw) {
+  const name = String(raw || '').trim().toLowerCase();
+  return Object.hasOwn(QUALITY_PRESETS, name) ? name : DEFAULT_QUALITY;
+}
 
 function ensureStyles() {
   if (document.getElementById(STYLE_ID)) return;
@@ -73,6 +93,53 @@ function ensureStyles() {
       outline: 2px solid #fff;
       outline-offset: 2px;
     }
+    .nickname-quality-btn {
+      background: rgba(0,0,0,0.4);
+      color: #aaaaaa;
+      border: 1px solid #444;
+      box-shadow: none;
+    }
+    .nickname-quality-btn:hover {
+      border-color: #ffaa44;
+      color: #ffcc66;
+    }
+    .nickname-quality-btn:focus-visible {
+      outline: 2px solid #fff;
+      outline-offset: 2px;
+    }
+    .nickname-quality-btn[aria-checked="true"] {
+      border-color: #ffaa44;
+      background: rgba(255,170,68,0.16);
+      color: #ffcc66;
+      box-shadow: 0 0 10px rgba(255,170,68,0.45), inset 0 0 6px rgba(255,170,68,0.25);
+    }
+    .nickname-quality-btn:active {
+      transform: scale(0.97);
+    }
+    .nickname-perf-switch {
+      background: rgba(0,0,0,0.5);
+      border: 1px solid #555;
+      border-radius: 10px;
+      transition: background 0.2s ease-out, border-color 0.2s ease-out, box-shadow 0.2s ease-out;
+    }
+    .nickname-perf-knob {
+      border-radius: 50%;
+      background: #999;
+      transition: transform 0.2s ease-out, background 0.2s ease-out;
+    }
+    #nickname-perf:focus-visible + .nickname-perf-switch {
+      outline: 2px solid #fff;
+      outline-offset: 2px;
+    }
+    #nickname-perf:checked + .nickname-perf-switch {
+      background: rgba(255,170,68,0.22);
+      border-color: #ffaa44;
+      box-shadow: 0 0 8px rgba(255,170,68,0.35);
+    }
+    #nickname-perf:checked + .nickname-perf-switch .nickname-perf-knob {
+      transform: translateX(16px);
+      background: #ffcc66;
+    }
   `;
   document.head.appendChild(style);
 }
@@ -88,16 +155,20 @@ export class NicknameModal {
     this.isOpen = false;
     this._onSubmit = null;
     this._releaseBackground = () => {};
-    const { backdrop, input, hint, submitBtn } = this._createModal();
+    const { backdrop, input, hint, qualityButtons, qualityDesc, perfToggle, submitBtn } = this._createModal();
     this.backdrop = backdrop;
     this._fade = createDialogFade(backdrop);
     this.input = input;
     this.hint = hint;
+    this._quality = DEFAULT_QUALITY;
+    this.qualityButtons = qualityButtons;
+    this.qualityDesc = qualityDesc;
+    this.perfToggle = perfToggle;
     this.submitBtn = submitBtn;
     this._hintIsError = false;
     this._setHint(false);
-    // Tab and Shift+Tab wrap between the name field and the button instead of reaching the page behind.
-    this._releaseFocusTrap = trapFocus([this.input, this.submitBtn], () => this.isOpen);
+    // Tab and Shift+Tab wrap between the controls instead of reaching the page behind.
+    this._releaseFocusTrap = trapFocus([this.input, ...this.qualityButtons, this.perfToggle, this.submitBtn], () => this.isOpen);
   }
 
   /** Builds the dialog and returns the elements the modal keeps; the panel is only needed here. */
@@ -196,10 +267,128 @@ export class NicknameModal {
       font-family: 'Courier New', monospace;
       font-size: 11px;
       text-align: center;
-      margin-bottom: 18px;
+      margin-bottom: 14px;
       min-height: 14px;
     `;
     panel.appendChild(hint);
+
+    // The pre-join parameters: quality and the perf overlay, chosen before the
+    // room is joined and read by the game from the payload. Defaults are the
+    // URL's ?quality=/?perf=1 switches, so a shared link keeps its settings.
+    const qualitySection = document.createElement('div');
+    qualitySection.style.cssText = 'margin-bottom: 12px;';
+    const qualityLabel = document.createElement('div');
+    qualityLabel.id = QUALITY_LABEL_ID;
+    qualityLabel.textContent = 'Quality';
+    qualityLabel.style.cssText = `
+      font-family: 'Courier New', monospace;
+      font-size: 11px;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      color: #cccccc;
+      margin-bottom: 6px;
+    `;
+    const qualityGroup = document.createElement('div');
+    qualityGroup.setAttribute('role', 'radiogroup');
+    qualityGroup.setAttribute('aria-labelledby', QUALITY_LABEL_ID);
+    qualityGroup.style.cssText = `
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    `;
+    const qualityButtons = PRESET_ORDER.map(name => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.classList.add('nickname-quality-btn');
+      btn.textContent = name.charAt(0).toUpperCase() + name.slice(1);
+      btn.setAttribute('role', 'radio');
+      btn.setAttribute('aria-checked', 'false');
+      btn.tabIndex = -1;
+      btn.style.cssText = `
+        text-align: center;
+        font-family: 'Courier New', monospace;
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 1px;
+        padding: 8px 4px;
+        border-radius: 6px;
+        cursor: pointer;
+        transition: border-color 0.15s ease-out, color 0.15s ease-out, background 0.15s ease-out, box-shadow 0.15s ease-out, transform 0.1s ease-out;
+      `;
+      btn.addEventListener('click', () => this._selectQuality(name));
+      btn.addEventListener('keydown', e => this._onQualityKey(e));
+      qualityGroup.appendChild(btn);
+      return btn;
+    });
+    const qualityDesc = document.createElement('div');
+    qualityDesc.id = QUALITY_DESC_ID;
+    qualityDesc.setAttribute('aria-live', 'polite');
+    qualityDesc.style.cssText = `
+      font-family: 'Courier New', monospace;
+      font-size: 10px;
+      text-align: center;
+      color: #888;
+      min-height: 14px;
+      margin-top: 6px;
+    `;
+    qualitySection.appendChild(qualityLabel);
+    qualitySection.appendChild(qualityGroup);
+    qualitySection.appendChild(qualityDesc);
+    panel.appendChild(qualitySection);
+
+    const perfRow = document.createElement('label');
+    perfRow.style.cssText = `
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 18px;
+      cursor: pointer;
+    `;
+    const perfText = document.createElement('span');
+    perfText.textContent = 'Show perf overlay';
+    perfText.style.cssText = `
+      font-family: 'Courier New', monospace;
+      font-size: 11px;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      color: #cccccc;
+    `;
+    const perfToggle = document.createElement('input');
+    perfToggle.type = 'checkbox';
+    perfToggle.id = PERF_TOGGLE_ID;
+    perfToggle.checked = false;
+    perfToggle.style.cssText = `
+      position: absolute;
+      opacity: 0;
+      width: 1px;
+      height: 1px;
+      pointer-events: none;
+    `;
+    const perfSwitch = document.createElement('span');
+    perfSwitch.classList.add('nickname-perf-switch');
+    perfSwitch.setAttribute('aria-hidden', 'true');
+    perfSwitch.style.cssText = `
+      position: relative;
+      display: block;
+      flex: 0 0 auto;
+      width: 36px;
+      height: 20px;
+    `;
+    const perfKnob = document.createElement('span');
+    perfKnob.classList.add('nickname-perf-knob');
+    perfKnob.style.cssText = `
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 14px;
+      height: 14px;
+    `;
+    perfSwitch.appendChild(perfKnob);
+    perfRow.appendChild(perfText);
+    perfRow.appendChild(perfToggle);
+    perfRow.appendChild(perfSwitch);
+    panel.appendChild(perfRow);
 
     // A real button, so it is reachable with Tab and reacts to Enter and Space.
     const submitBtn = document.createElement('button');
@@ -246,7 +435,33 @@ export class NicknameModal {
 
     backdrop.appendChild(panel);
     document.body.appendChild(backdrop);
-    return { backdrop, input, hint, submitBtn };
+    return { backdrop, input, hint, qualityButtons, qualityDesc, perfToggle, submitBtn };
+  }
+
+  /** Sets the chosen preset: the buttons, the description line and the stored field. */
+  _selectQuality(name) {
+    const quality = normalizeQuality(name);
+    this._quality = quality;
+    for (let i = 0; i < this.qualityButtons.length; i++) {
+      const on = PRESET_ORDER[i] === quality;
+      this.qualityButtons[i].setAttribute('aria-checked', on ? 'true' : 'false');
+      this.qualityButtons[i].tabIndex = on ? 0 : -1;
+    }
+    this.qualityDesc.textContent = presetDescription(quality);
+  }
+
+  // Arrow keys move between the presets (the radiogroup pattern: one Tab stop).
+  _onQualityKey(e) {
+    const index = PRESET_ORDER.indexOf(this._quality);
+    let next = -1;
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') next = Math.min(index + 1, PRESET_ORDER.length - 1);
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') next = Math.max(index - 1, 0);
+    else if (e.key === 'Home') next = 0;
+    else if (e.key === 'End') next = PRESET_ORDER.length - 1;
+    else return;
+    e.preventDefault();
+    this._selectQuality(PRESET_ORDER[next]);
+    this.qualityButtons[next].focus();
   }
 
   /** Shows the length hint, or the empty-name error, and marks the input to match. */
@@ -281,14 +496,17 @@ export class NicknameModal {
       // localStorage unavailable (private browsing, etc.) - not critical.
     }
 
+    const quality = normalizeQuality(this._quality);
+    const perf = this.perfToggle.checked === true;
+
     if (this.audio) this.audio.playUiClick();
     this.close();
-    if (this._onSubmit) this._onSubmit(cleaned);
+    if (this._onSubmit) this._onSubmit({ name: cleaned, quality, perf });
   }
 
   /**
-   * Shows the modal and invokes onSubmit(name) once a valid name is
-   * confirmed. The modal cannot be dismissed without submitting.
+   * Shows the modal and invokes onSubmit({ name, quality, perf }) once a
+   * valid name is confirmed. The modal cannot be dismissed without submitting.
    */
   show(onSubmit) {
     this._onSubmit = onSubmit;
@@ -302,6 +520,9 @@ export class NicknameModal {
     }
     // A stored name is cleaned like a typed one, so a hand-edited value cannot prefill an over-long name.
     this.input.value = cleanNickname(suggested) || randomNickname();
+    // Pre-join parameters start from the URL's ?quality=/?perf=1 switches.
+    this._selectQuality(qualityName(currentSearch()));
+    this.perfToggle.checked = perfEnabled(currentSearch());
 
     // A second show() while open must not lose the first release function.
     this._releaseBackground();
@@ -320,8 +541,10 @@ export class NicknameModal {
   close() {
     this.isOpen = false;
     this._releaseBackground();
-    // Drop focus, so game keys (Space, Enter) no longer reach the input or the button.
+    // Drop focus, so game keys (Space, Enter) no longer reach the dialog controls.
     this.input.blur();
+    for (const btn of this.qualityButtons) btn.blur();
+    this.perfToggle.blur();
     this.submitBtn.blur();
     this._fade.hide();
   }

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  DEFAULT_QUALITY, QUALITY_PRESETS, SHADOW_TYPES, qualityName, qualitySettings,
+  DEFAULT_QUALITY, QUALITY_PRESETS, SHADOW_TYPES, qualityName, qualitySettings, presetDescription,
 } from '../src/quality.js';
 
 const sceneSource = readFileSync(new URL('../src/scene.js', import.meta.url), 'utf8');
@@ -116,4 +116,19 @@ test('the scene reads its shadow and post-processing settings from the preset', 
   }
   // No hard-coded shadow map size left behind.
   assert.ok(!/shadowResolution:\s*\d/.test(sceneSource));
+});
+
+test('the description line summarizes the preset without inventing numbers', () => {
+  assert.equal(
+    presetDescription('low'),
+    '0.75x render - no TAA - no bloom - 512px shadows'
+  );
+  const high = presetDescription('high');
+  assert.match(high, /TAA/);
+  assert.match(high, /bloom/);
+  assert.match(high, /1024px shadows/);
+  assert.match(high, /fireball lights/);
+  // Unknown and missing names summarize the default.
+  assert.equal(presetDescription('ultra'), presetDescription(DEFAULT_QUALITY));
+  assert.equal(presetDescription(undefined), presetDescription(DEFAULT_QUALITY));
 });

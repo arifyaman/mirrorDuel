@@ -205,5 +205,8 @@ test('destroying the overlay leaves nothing behind', () => {
 test('the game only loads the overlay behind the perf switch', () => {
   const game = readFileSync(new URL('../src/game.js', import.meta.url), 'utf8');
   assert.ok(!/^import .*perf-overlay/m.test(game), 'perf-overlay.js must not be a static import');
-  assert.match(game, /if \(perfEnabled\(window\.location\.search\)\) \{\s*import\('\.\/perf-overlay\.js'\)/);
+  // The overlay is loaded only when the user asks for it: from the pre-join
+  // modal (or its URL default), never unconditionally.
+  assert.match(game, /if \(this\._perfOverlay\) \{\s*import\('\.\/perf-overlay\.js'\)/);
+  assert.match(game, /this\._perfOverlay = perfEnabled\(window\.location\.search\)/);
 });

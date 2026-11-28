@@ -32,7 +32,7 @@ import { shouldPlayDeathSound } from './round-result.js';
 import { forgetAbsentPlayers, deadPlayerLeft } from './snapshot-memory.js';
 import { OPPONENT_UNKNOWN, hasOpponent, nextOpponentState, opponentJustLeft, opponentPingVisible, statusLine } from './room-status.js';
 import { perfEnabled } from './perf-stats.js';
-import { qualitySettings } from './quality.js';
+import { QUALITY_PRESETS, DEFAULT_QUALITY, qualitySettings } from './quality.js';
 import { PIXEL_BUDGET, budgetPixelRatio } from './pixel-budget.js';
 import { GRAPHICS_DEVICE_OPTIONS } from './device-options.js';
 import { trackCssSize } from './css-size.js';
@@ -59,6 +59,8 @@ export class Game {
       graphicsDeviceOptions: GRAPHICS_DEVICE_OPTIONS
     });
     this.quality = qualitySettings(window.location.search);
+    // The perf overlay flag comes from the URL until the pre-join modal sets it.
+    this._perfOverlay = perfEnabled(window.location.search);
     // Before the canvas is sized: the cap only takes effect on the next resize.
     this.app.graphicsDevice.maxPixelRatio = this.quality.maxPixelRatio;
     // The presets below the default also cap the pixels they render, which
@@ -122,6 +124,17 @@ export class Game {
     if (this.scene) this.scene.pixelRatioCap = ratio;
   }
 
+  // Applies a preset picked in the pre-join modal. The scene was built with the
+  // URL-default preset, so its shadow settings are re-applied here; the
+  // post-processing is rebuilt when the app starts, from the new preset.
+  _applyQuality(name) {
+    const quality = QUALITY_PRESETS[name] || QUALITY_PRESETS[DEFAULT_QUALITY];
+    this.quality = quality;
+    this.physics.quality = quality;
+    if (this.scene) this.scene.applyQuality(quality);
+    this._applyPixelBudget();
+  }
+
   start() {
     this.app.on('start', () => this._onAppStarted());
     this.networkClient.onStatus(state => this.onStatus(state));
@@ -136,10 +149,12 @@ export class Game {
     this.networkClient.onSnap((tick, players, projectiles, events) => this.onSnap(tick, players, projectiles, events));
 
     this.app.on('update', (dt) => this.update(dt));
-    this.app.start();
 
-    this.nicknameModal.show((name) => {
+    this.nicknameModal.show(({ name, quality, perf }) => {
       this.myNickname = name;
+      this._perfOverlay = perf;
+      this._applyQuality(quality);
+      this.app.start();
       this.networkClient.connect(name);
     });
   }
@@ -149,9 +164,9 @@ export class Game {
     // After the post-processing is set up, so the effect shaders are built
     // for the real render passes; the first rendered frame compiles them.
     this.app.once('frameend', this.physics.warmUpShaders());
-    // ?perf=1 only: the overlay code is a separate chunk that a normal session
-    // never downloads or runs.
-    if (perfEnabled(window.location.search)) {
+    // Only when the pre-join modal (or the ?perf=1 URL switch) asks for it:
+    // the overlay code is a separate chunk that a normal session never downloads or runs.
+    if (this._perfOverlay) {
       import('./perf-overlay.js').then((m) => m.attachPerfOverlay(this.app, this.networkClient));
     }
   }
