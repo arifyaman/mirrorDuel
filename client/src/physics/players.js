@@ -87,14 +87,16 @@ export function applyPlayersLogic(physics, players) {
         sd = createShieldEntity(physics, p.id, shieldColor);
         physics._playerShields.set(p.id, sd);
       }
-      sd.active = true;
       sd.shieldCooldown = p.shieldCooldown || 0;
+    }
+    if (sd) {
+      // Keep following the player while down too: a shield that was cut short
+      // is still drawn for a few frames while it collapses.
+      sd.active = shieldActive;
       sd.playerAngle = p.angle || 0;
       sd.playerPos.x = p.x;
       sd.playerPos.y = p.y;
       sd.playerPos.z = p.z;
-    } else if (sd) {
-      sd.active = false;
     }
   }
 

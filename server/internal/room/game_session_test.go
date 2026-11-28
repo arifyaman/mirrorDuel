@@ -650,3 +650,32 @@ func TestDeadPlayerIgnoresInput(t *testing.T) {
 		t.Errorf("dead player's input buffer not drained")
 	}
 }
+
+// The shield's active window is derived from its remaining cooldown, so the
+// mirror halving ends an opponent's raised shield early. The client relies on
+// this (it derives the shield visual from the same cooldown), so pin it.
+func TestMirrorShieldEndsOpponentsActiveShield(t *testing.T) {
+	s, p1, p2 := newDuel(t)
+
+	press(p2, flagShield)
+	s.TickStep()
+	if !p2.ShieldActive {
+		t.Fatalf("P2 shield not active after activation")
+	}
+
+	press(p1, flagShield)
+	s.TickStep()
+	if want := s.Config.Shield.Cooldown * 0.5; p2.ShieldCooldown > want {
+		t.Fatalf("P2 shield cooldown = %v, want at most %v after mirror", p2.ShieldCooldown, want)
+	}
+
+	// P2's next processed input re-evaluates the active window.
+	press(p2, 0)
+	s.TickStep()
+	if p2.ShieldActive {
+		t.Errorf("P2 shield still active after its cooldown was halved")
+	}
+	if !p1.ShieldActive {
+		t.Errorf("P1 shield should stay active")
+	}
+}

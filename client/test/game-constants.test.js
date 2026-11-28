@@ -4,7 +4,8 @@ import { readFileSync } from 'node:fs';
 import {
   MAX_HEALTH, FIRE_COOLDOWN, DASH_COOLDOWN, SHIELD_COOLDOWN, SLASH_COOLDOWN,
   SHIELD_ACTIVE_DURATION, SHIELD_OPEN_DURATION, SHIELD_CLOSE_DURATION, HUD_COOLDOWN_MAX,
-  shieldElapsed, isShieldActive, shieldConeFraction,
+  SHIELD_COLLAPSE_DURATION, shieldElapsed, isShieldActive, shieldConeFraction,
+  nextShieldConeFraction,
 } from '../src/game-constants.js';
 
 const serverConfig = readFileSync(
@@ -69,4 +70,27 @@ test('shield cone fraction never leaves 0..1 and has no jump', () => {
     assert.ok(Math.abs(f - prev) < 0.05, `jump at ${t}`);
     prev = f;
   }
+});
+
+test('an active shield follows the timed cone curve whatever was drawn before', () => {
+  assert.equal(nextShieldConeFraction(0, true, 0.5, 0.016), 1);
+  assert.equal(nextShieldConeFraction(1, true, SHIELD_ACTIVE_DURATION, 0.016), 0);
+  assert.equal(nextShieldConeFraction(0.2, true, SHIELD_OPEN_DURATION / 2, 0.016),
+    shieldConeFraction(SHIELD_OPEN_DURATION / 2));
+});
+
+test('a shield cut short collapses over SHIELD_COLLAPSE_DURATION instead of popping', () => {
+  // Elapsed is ignored once the shield is down (the mirror halving makes it jump).
+  const half = nextShieldConeFraction(1, false, 3.75, SHIELD_COLLAPSE_DURATION / 2);
+  assert.ok(Math.abs(half - 0.5) < 1e-9);
+  assert.equal(nextShieldConeFraction(half, false, 3.75, SHIELD_COLLAPSE_DURATION), 0);
+  // Much shorter than the normal close, so it does not look like a live shield.
+  assert.ok(SHIELD_COLLAPSE_DURATION < SHIELD_CLOSE_DURATION);
+});
+
+test('a shield that closed on its own ends within one frame and stays closed', () => {
+  // One 60Hz snapshot before the end of the normal close the cone is at ~0.055.
+  const last = shieldConeFraction(SHIELD_ACTIVE_DURATION - 1 / 60);
+  assert.equal(nextShieldConeFraction(last, false, SHIELD_ACTIVE_DURATION, 1 / 60), 0);
+  assert.equal(nextShieldConeFraction(0, false, 5, 1 / 60), 0);
 });

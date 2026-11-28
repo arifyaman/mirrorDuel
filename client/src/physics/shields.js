@@ -1,4 +1,4 @@
-import { shieldConeFraction, shieldElapsed } from '../game-constants.js';
+import { nextShieldConeFraction, shieldElapsed } from '../game-constants.js';
 import { Entity, ShaderMaterial, BLEND_NORMAL, CULLFACE_NONE, SEMANTIC_POSITION, SEMANTIC_NORMAL } from 'playcanvas';
 
 // Shader sources live at module scope: both players' shields share one program
@@ -128,7 +128,7 @@ export function createShieldEntity(physics, id, color) {
   const facing = new Float32Array([0, 1]);
   mat.setParameter('uFacing', facing);
 
-  return { entity, mat, facing, time: 0, shieldCooldown: 0, playerAngle: 0, playerPos: { x: 0, y: 0, z: 0 } };
+  return { entity, mat, facing, time: 0, coneFrac: 0, active: false, shieldCooldown: 0, playerAngle: 0, playerPos: { x: 0, y: 0, z: 0 } };
 }
 
 // Half angle of the fully open shield cone (the server blocks within a 100 degree cone).
@@ -136,7 +136,8 @@ const SHIELD_MAX_HALF_CONE = 50 * Math.PI / 180;
 
 export function updateAllShields(physics, dt) {
   for (const sd of physics._playerShields.values()) {
-    const coneFrac = sd.active ? shieldConeFraction(shieldElapsed(sd.shieldCooldown)) : 0;
+    const coneFrac = nextShieldConeFraction(sd.coneFrac, sd.active, shieldElapsed(sd.shieldCooldown), dt);
+    sd.coneFrac = coneFrac;
     if (coneFrac <= 0) {
       // Fully closed (or not raised): skip the draw instead of discarding every
       // fragment, and restart the pattern clock so uTime stays small. It only

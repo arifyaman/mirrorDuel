@@ -17,6 +17,9 @@ export const HUD_COOLDOWN_MAX = [FIRE_COOLDOWN, DASH_COOLDOWN, SHIELD_COOLDOWN];
 // Shield visual open/close animation lengths (cosmetic, inside the active duration).
 export const SHIELD_OPEN_DURATION = 0.3;
 export const SHIELD_CLOSE_DURATION = 0.3;
+// Time a fully open cone takes to snap shut when the shield is cut short (death, or
+// the opponent raising their own shield: the mirror halving ends it on the server).
+export const SHIELD_COLLAPSE_DURATION = 0.1;
 
 // Seconds since the shield was raised, derived from the remaining cooldown the
 // snapshot carries (the cooldown starts counting down at activation).
@@ -42,4 +45,13 @@ export function shieldConeFraction(elapsed) {
     return 1 - Math.min((elapsed - closeStart) / SHIELD_CLOSE_DURATION, 1);
   }
   return 1;
+}
+
+// Cone fraction to draw this frame. While the shield is up it follows the timed
+// open/hold/close curve; once it is down the cone shrinks from wherever it was at a
+// fixed rate, so a shield that is cut short collapses quickly instead of vanishing
+// in one frame. A shield that closed on its own is already near 0 and ends at once.
+export function nextShieldConeFraction(prevFrac, active, elapsed, dt) {
+  if (active) return shieldConeFraction(elapsed);
+  return Math.max(0, prevFrac - dt / SHIELD_COLLAPSE_DURATION);
 }
