@@ -8,6 +8,7 @@ import { clampEffectDt, effectTick, shrinkTo, dragFactor, lifeLeft, effectDone }
 import { stepHurtBounce } from '../hurt-bounce.js';
 import { slashExpired, slashSweep, slashAlpha } from '../slash-timing.js';
 import { SLASH_HEIGHT, SLASH_SCALE_X, SLASH_SCALE_Z, slashSpawnX, slashSpawnZ, buildCrescentGeometry } from '../slash-placement.js';
+import { CRESCENT_VS, CRESCENT_FS } from '../slash-shader.js';
 import { facingYawDeg } from '../facing.js';
 import { randomDirection, randomPick, randomRange, randomSpread } from '../random-dir.js';
 import { impactCarry } from '../impact-carry.js';
@@ -631,63 +632,12 @@ function getCrescentMaterial(physics) {
   return physics._crescentMaterial;
 }
 
-const CRESCENT_VSHADER = `
-  attribute vec3 aPosition;
-  attribute vec2 aUv0;
-
-  uniform mat4 matrix_model;
-  uniform mat4 matrix_viewProjection;
-
-  varying vec2 vUv;
-
-  void main(void) {
-    vUv = aUv0;
-    gl_Position = matrix_viewProjection * matrix_model * vec4(aPosition, 1.0);
-  }
-`;
-
-// vUv.x runs along the arc (sweep direction), vUv.y from the inner edge (0) to the outer edge (1).
-const CRESCENT_FSHADER = `
-  precision mediump float;
-
-  varying vec2 vUv;
-
-  uniform float uTime;
-  uniform float uAlpha;
-  uniform float uSweep;
-  uniform vec3 uColorCore;
-  uniform vec3 uColorEdge;
-
-  const float SWEEP_EDGE = 0.021;
-
-  void main(void) {
-    float u = vUv.x;
-    float v = vUv.y;
-
-    float reveal = smoothstep(u + SWEEP_EDGE, u - SWEEP_EDGE, uSweep);
-    float endFade = smoothstep(0.0, 0.05, u) * smoothstep(1.0, 0.95, u);
-
-    vec3 col = mix(uColorEdge, uColorCore, pow(v, 1.6));
-
-    // Outer rim (v^4) and travelling streaks (s^6) both add core colour;
-    // the integer powers are plain multiplies instead of pow().
-    float v2 = v * v;
-    float streak = sin(u * 40.0 - uTime * 9.0) * 0.5 + 0.5;
-    float streak2 = streak * streak;
-    col += (v2 * v2 * 1.4 + streak2 * streak2 * streak2 * 0.35) * uColorCore;
-
-    float alpha = reveal * endFade * uAlpha * smoothstep(0.0, 0.25, v);
-
-    gl_FragColor = vec4(col, alpha);
-  }
-`;
-
 function createCrescentMaterial() {
   const mat = new ShaderMaterial({
     uniqueName: 'crescentSlash',
     attributes: { aPosition: SEMANTIC_POSITION, aUv0: SEMANTIC_TEXCOORD0 },
-    vertexGLSL: CRESCENT_VSHADER,
-    fragmentGLSL: CRESCENT_FSHADER,
+    vertexGLSL: CRESCENT_VS,
+    fragmentGLSL: CRESCENT_FS,
   });
   mat.blendType = BLEND_NORMAL;
   mat.depthWrite = false;
