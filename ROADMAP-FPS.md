@@ -97,6 +97,7 @@ Full-screen cost:
 - [x] (j) Player glow and edge layers: removed (iteration 9). Both were children of the body, so their local scales (0.65 and 0.52) were multiplied by the body's 0.5: they were 0.325 and 0.26 unit boxes centred inside the opaque 0.5 unit body and no pixel of them ever passed the depth test. A player is now 2 boxes (body and indicator) instead of 4.
   - [ ] Left for a person to decide: the glow shell was probably meant to be larger than the body (a visible halo). Making it visible would change the look, so it was not done. Also still open: AGENTS.md says the forward indicator is opponent only, the code shows it for both players.
 - [x] (o) Shader warm-up (`client/src/physics/warm-up.js`, iteration 16). This is about single long frames, not the average: the engine builds a shader when something that needs it is first drawn, and its forward pass compiles and links it synchronously (`device.setShader(shader, false)` in the forward renderer), so the frame waits. The first fireball, the first shield and the first slash of a session each did that in the middle of a fight. One of every effect is now drawn for a single frame at app start (while the nickname dialog is up), 4.5 units under the floor, through the same spawn code as the real ones. See the results log.
+- [x] (p) Frame budget measured and pinned (iteration 17): `npm run bench` in `client/` runs the real scene, post-processing and effects on the engine's null device and prints the draw calls per frame and the JavaScript time per frame for every preset, idle and in a fight. `client/test/frame-budget.test.js` pins the idle draw calls of every preset pass by pass, so a change that adds a draw to every frame fails a test. See "Frame budget" below.
 - [ ] (l) Found in iteration 4, a look issue rather than an FPS one, left alone for now: sun shadows switch off (hard cut) when the camera zooms out, see "Shadow reach" below. Needs a decision by a person looking at it in a browser.
 - [x] (k) Snapshot-rate work that could be skipped (iteration 14): a health bar is now moved only when its player moved and resized only when the health changed, instead of 3 transform writes per player on every snapshot. The name labels were already diffed; the cooldown bars change on every snapshot while they are shown.
 
@@ -133,6 +134,47 @@ Shadow texel size at `shadowDistance` 30 (world units per texel):
 | 2048 (old default) | 0.0287 | 0.0341 | 17 |
 | 1024 (default and `medium`) | 0.0575 | 0.0682 | 8.7 |
 | 512 (`low`) | 0.1149 | 0.1364 | 4.4 |
+
+## Frame budget (iteration 17, measured on the engine's null device, not in a browser)
+
+Measured with `cd client && npm run bench` (`client/scripts/frame-bench.js`, harness in `client/test-helpers/headless-game.js`).
+The null device runs the whole engine frame (culling, sorting, light clustering, every render pass) and stops only at the GPU calls.
+So the draw calls are the ones a browser makes, and the time is the engine and game JavaScript alone: no WebGL call, no GPU work.
+It is a lower bound of the main-thread cost of a frame and it is not an FPS number.
+The canvas is 1920x1080, the map has 12 blocking tiles, and the health and cooldown bars of `ui.js` are not in the scene (up to 8 more forward draws and 4 more pre-pass draws).
+
+Idle 1v1, draw calls per frame by render pass (exact, pinned by the test):
+
+| Pass | low | medium | high |
+|------|-----|--------|------|
+| TAA depth pre-pass | 0 | 8 | 8 |
+| Sun shadow | 4 | 4 | 4 |
+| Forward | 12 | 12 | 12 |
+| TAA resolve | 0 | 1 | 1 |
+| Bloom (scene half, 9 down, 8 up) | 0 | 0 | 18 |
+| Compose | 1 | 1 | 1 |
+| Total | 17 | 26 | 44 |
+
+For comparison, the same idle frame on `high` before iteration 5 was about 59 forward, 53 pre-pass and 15 shadow draws plus the same 21 post-processing draws, so about 148 (worked out from the baseline table, not measured).
+
+The fight scenario is busier than the cooldowns allow, as an upper bound: each player always has a fireball in the air and one player dashes without a pause (about 24 trail puffs, 35 dash ghosts and 8 embers alive at once, plus impact bursts).
+
+| Preset | Scenario | Draws per frame, average | Peak | Lights | JavaScript ms per frame |
+|--------|----------|--------------------------|------|--------|-------------------------|
+| low | idle | 17 | 17 | 3 | 0.02-0.03 |
+| low | fight | 100 | 111 | 3 | 0.09 |
+| medium | idle | 26 | 26 | 3 | 0.03 |
+| medium | fight | 109 | 120 | 5 | 0.09-0.10 |
+| high | idle | 44 | 44 | 3 | 0.03 |
+| high | fight | 127 | 139 | 5 | 0.10 |
+
+What this says:
+
+- The JavaScript side of a frame is about 0.03 ms idle and 0.1 ms in the busiest fight, on the machine this ran on (two runs, same numbers within 10%). That is 0.2% and 0.6% of a 16.7 ms frame. Even if the WebGL calls a browser adds cost ten times that, the main thread is not what limits the frame rate.
+- A fight adds draws to the forward pass only: no effect is in the shadow pass or the TAA pre-pass, and the post-processing does not grow with the scene (pinned by the test).
+- After a fight the frame goes back to exactly the idle budget (pinned by the test), so nothing leaks into the draw lists.
+- A CPU profile of the fight scenario is flat: the largest single function is the engine's forward draw loop at under 5% of the time, and nothing of the game's own code is above 2%.
+- So what is left to gain is on the GPU: the pixels shaded by the full-screen passes (pre-pass, forward, TAA, bloom, compose), which is what the presets and the pixel ratio control. That can only be measured in a browser with `?perf=1`.
 
 ## Post-processing cost (iteration 5, read from the engine source, not measured)
 
@@ -186,6 +228,7 @@ Its cost is the pre-pass (which is why merging static geometry pays off twice, p
 | 14 | (k), (f), (h) Per-snapshot UI work | Counted in a test on the engine's null device and a counting fake DOM: health bar transform writes over 100 snapshots with both players standing still 600 -> 0; a snapshot in which one player moved writes 2 (that player's background and fill) instead of 6; a health change writes 2 (fill size and fill position). Read from the engine: every `setPosition` or `setLocalScale`, even with the value the entity already has, marks the entity dirty, so its world matrix and the mesh instance's bounding box were rebuilt for all 4 bar boxes after every snapshot. Allocations per snapshot in `ui.js`: 1 `Set` and 2 closures -> 0. DOM writes per idle snapshot: 0 (already the case, now pinned). The bars end up at the same positions and sizes as before, checked over a sequence with movement, damage, death and respawn. Draw calls, triangles and lights unchanged. The saving is small: main-thread time only, and only while players stand still. Tests 479 -> 485. Not seen in a browser. |
 | 15 | (i) Fireball rigs reused | Built and destroyed per shot once the pool is warm: 3 entities, 2 render components with a mesh instance each and 1 light component -> 0. Each of those destroys also took the mesh instances out of the layer's draw lists and the light out of the scene's light list, and each build put them back; a parked rig is disabled, which does the same list work but allocates nothing. Checked on the engine's null device: a parked rig has no mesh instance in the frame's visible list and its light is not counted in `app.stats.scene.lights` (so idle draw calls and lights are what they were), a reused rig carries the new owner's four core uniforms, aura material and light colour and a fresh flicker seed, two fireballs in flight never share a rig, and leaving the room leaves no rig and no light behind. Draw calls, triangles and lights while a fireball flies are unchanged. The saving is small: a fireball spawns at most about once every 1.5 seconds per player, so this removes a short burst of allocation and component set-up on the frame a shot appears, not steady per-frame cost. Tests 485 -> 491. Not seen in a browser. |
 | 16 | (o) Shader warm-up | Counted on the engine's null device with the real scene and post-processing (the engine reports every program it has to build): shaders first built during a fight, after both players are on screen, 4 -> 0 on all three presets. The four are the shield, the fireball core, the slash crescent and the unlit additive material shared by the fireball aura and the fire particles; the dash ghost and the death explosion already got the program of the boundary walls. They are now built in the first frame of the app instead, so the cost is moved to the start, not removed. Not measured: how long each compile takes, that depends on the browser and the driver, so no stall time is claimed here. What the warm-up draws: 30 meshes for one frame (fireball core and aura, a trail puff, a dash ghost, 24 explosion particles, a slash, a closed shield) at (0, -5, -4), inside the view and behind the floor from the rest camera and from anywhere the camera follow can take it (computed in the test). After that frame the explosion, slash and shield are freed and the fireball rig, the puff and the ghost sit in their pools, so the first real shot and dash build no entity either. Lights: the fireball light is on for that one frame, 4.5 units under the floor with a range of 1.2. Steady-state draw calls, triangles and lights unchanged. Tests 491 -> 498. Not seen in a browser. |
+| 17 | (p) Frame budget bench and test | No render change. First measured numbers of the run (null device, see "Frame budget"): idle draws per frame 17 / 26 / 44 on low / medium / high, busiest fight 100 / 109 / 127 on average with peaks of 111 / 120 / 139, lights 3 idle and 5 in the fight (3 on low). JavaScript time per frame 0.03 ms idle and 0.10 ms in the fight on `high`. The idle numbers are pinned pass by pass in `client/test/frame-budget.test.js`. Tests 498 -> 505. Not seen in a browser. |
 
 ## Ideas rejected
 
@@ -200,4 +243,5 @@ Its cost is the pre-pass (which is why merging static geometry pays off twice, p
 - Merging the four boundary walls into one mesh (e3): the walls are blended and still write depth, and the engine sorts blended draws back to front by the centre of each mesh. Four walls sort as four objects (the far wall first, the near wall close to last); one merged mesh would sort as a single object at the arena centre, so everything see-through on the far half of the arena (fireball particles, dash ghosts, shields, slashes, health bars) would be drawn before the far wall instead of after it. The shield and the slash do not write depth, so the far wall would then be blended over them. Keeping the order needs two or three meshes and a custom sort, for a saving of 3 draw calls.
 - Taking the floor out of the sun's shadow pass (found in iteration 11): nothing is below the floor, so its shadow is never seen, and it is the largest thing in the shadow map. But the engine fits the shadow camera's depth range to the bounding box of the casters (plus 0.1), and the shadow lookup does not clamp the depth of a receiver outside that range. With the floor as a caster the range always covers the whole floor. Without it the range would only cover the players and obstacles, and floor pixels past the far end of it would compare against the cleared depth and could turn fully shadowed. That cannot be ruled out without looking at it in a browser, and the saving is 1 depth-only draw.
 - Non-clustered (forward) lights instead of clustered lighting: the light data would come from uniforms instead of texture fetches, but the engine then compiles a new shader variant for every number of lights on screen, so the first fireball, the second fireball and so on would each cause a compile hitch in the middle of a fight.
+- Drawing the fire particles and dash ghosts with hardware instancing (iteration 17): it would take the busiest fight from about 105 forward draws to about 20. But the measured JavaScript cost of that whole frame is 0.1 ms (see "Frame budget"), so the most it could save is a few hundredths of a millisecond of engine time plus the WebGL calls of about 85 small draws. Against that, the standard material has no per-instance colour, opacity or glow, so it needs a custom shader that has to match the lit dash ghost exactly, and the engine sorts an instanced mesh as one object, which changes how the blended ghosts sort against the walls, shields and slashes. Too much risk to the look for a saving that cannot be seen.
 - Quantising the HUD ring's `stroke-dashoffset` (candidate h): the ring is 201 SVG units long and drawn at 52/80 scale, so about 131 CSS pixels. A 3 second cooldown at 60 snapshots per second moves it 0.73 pixels per snapshot and a 7 second one 0.31 pixels. A step small enough not to show (a quarter of a pixel) would skip no write at all; a half pixel step would skip none for fire and 38% for dash and shield, and a whole pixel would make the 7 second rings advance in visible steps about 19 times a second.

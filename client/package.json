@@ -5,7 +5,8 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "test": "node --test"
+    "test": "node --test",
+    "bench": "node scripts/frame-bench.js"
   },
   "dependencies": {
     "playcanvas": "^2.20.3"
