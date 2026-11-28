@@ -9,6 +9,7 @@ import { sameObstacleMap } from './obstacle-grid.js';
 import { buildObstacleGeometry } from './obstacle-mesh.js';
 import { buildBoxGeometry, majorGridBoxes, minorGridBoxes } from './grid-mesh.js';
 import { QUALITY_PRESETS, DEFAULT_QUALITY } from './quality.js';
+import { applyLightClusterSettings } from './light-clusters.js';
 
 // Engine shadow filter for each quality.js shadowType name.
 const SHADOW_FILTERS = {
@@ -147,6 +148,9 @@ export class Scene {
     });
     sun.setEulerAngles(55, 30, 0);
     this.app.root.addChild(sun);
+
+    // The omni lights (players, fireballs) are created later, in physics/.
+    applyLightClusterSettings(this.app.scene.lighting);
 
     // Ambient fill so unlit faces aren't pure black
     this.app.scene.ambientLight = new Color(0.15, 0.16, 0.2);
