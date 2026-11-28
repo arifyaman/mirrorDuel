@@ -8,6 +8,7 @@ import { stepHurtBounce } from '../hurt-bounce.js';
 import { slashExpired, slashSweep, slashAlpha } from '../slash-timing.js';
 import { SLASH_HEIGHT, SLASH_SCALE_X, SLASH_SCALE_Z, slashSpawnX, slashSpawnZ, buildCrescentGeometry } from '../slash-placement.js';
 import { facingYawDeg } from '../facing.js';
+import { randomDirection } from '../random-dir.js';
 
 // Each particle owns its material, and entity.destroy() does not free
 // materials, so both go together or the materials pile up over a session.
@@ -46,11 +47,10 @@ export function updateExplosions(physics, dt) {
     for (const p of exp.particles) {
       if (elapsed > p.nextDirChange) {
         const jitter = 0.6 + Math.random() * 1.2;
-        const theta2 = Math.random() * Math.PI * 2;
-        const phi2 = Math.random() * Math.PI;
-        p.vx += Math.sin(phi2) * Math.cos(theta2) * jitter;
-        p.vy += Math.sin(phi2) * Math.sin(theta2) * jitter;
-        p.vz += Math.cos(phi2) * jitter;
+        const dir = randomDirection();
+        p.vx += dir.x * jitter;
+        p.vy += dir.y * jitter;
+        p.vz += dir.z * jitter;
         p.nextDirChange = elapsed + 20 + Math.random() * 100;
       }
       p.vx *= drag;
@@ -141,14 +141,13 @@ export function createExplosion(physics, x, y, z, rgb) {
     e.setPosition(x + (Math.random() - 0.5) * 0.2, y + (Math.random() - 0.5) * 0.2, z + (Math.random() - 0.5) * 0.2);
     physics.app.root.addChild(e);
     const speed = 1.5 + Math.random() * 3;
-    const theta = Math.random() * Math.PI * 2;
-    const phi = Math.random() * Math.PI;
+    const dir = randomDirection();
     particles.push({
       entity: e,
       initialScale: scale,
-      vx: Math.sin(phi) * Math.cos(theta) * speed,
-      vy: Math.sin(phi) * Math.sin(theta) * speed,
-      vz: Math.cos(phi) * speed,
+      vx: dir.x * speed,
+      vy: dir.y * speed,
+      vz: dir.z * speed,
       nextDirChange: 20 + Math.random() * 80,
     });
   }
@@ -263,15 +262,14 @@ export function spawnFireSpark(physics, ownerId, x, y, z) {
   physics.app.root.addChild(spark);
 
   const speed = 0.8 + Math.random() * 1.8;
-  const theta = Math.random() * Math.PI * 2;
-  const phi = Math.random() * Math.PI;
+  const dir = randomDirection();
 
   physics._fireSparks.push({
     entity: spark,
     initialScale: scale,
-    vx: Math.sin(phi) * Math.cos(theta) * speed,
-    vy: Math.abs(Math.sin(phi) * Math.sin(theta) * speed) + 0.5,
-    vz: Math.cos(phi) * speed,
+    vx: dir.x * speed,
+    vy: Math.abs(dir.y * speed) + 0.5,
+    vz: dir.z * speed,
     elapsed: 0,
     duration: 220 + Math.random() * 160
   });
@@ -320,14 +318,13 @@ export function spawnFireImpactBurst(physics, ownerId, x, y, z) {
     e.setPosition(x + (Math.random() - 0.5) * 0.1, y + (Math.random() - 0.5) * 0.1, z + (Math.random() - 0.5) * 0.1);
     physics.app.root.addChild(e);
     const speed = 1.0 + Math.random() * 2.2;
-    const theta = Math.random() * Math.PI * 2;
-    const phi = Math.random() * Math.PI;
+    const dir = randomDirection();
     particles.push({
       entity: e,
       initialScale: scale,
-      vx: Math.sin(phi) * Math.cos(theta) * speed,
-      vy: Math.sin(phi) * Math.sin(theta) * speed,
-      vz: Math.cos(phi) * speed
+      vx: dir.x * speed,
+      vy: dir.y * speed,
+      vz: dir.z * speed
     });
   }
   physics._fireImpacts.push({ particles, elapsed: 0, duration: 420 });
