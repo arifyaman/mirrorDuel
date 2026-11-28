@@ -2,8 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   OPPONENT_UNKNOWN, OPPONENT_WAITING, OPPONENT_PRESENT, OPPONENT_LEFT,
-  hasOpponent, nextOpponentState, opponentJustLeft, statusLine,
+  hasOpponent, nextOpponentState, opponentJustLeft, opponentPingVisible, statusLine,
 } from '../src/room-status.js';
+import { PingReadout } from '../src/ping-display.js';
 
 test('only a player with another id counts as an opponent', () => {
   assert.equal(hasOpponent([{ id: 1 }], 1), false);
@@ -57,4 +58,25 @@ test('an opponent has just left only on the first snapshot without them', () => 
   assert.equal(opponentJustLeft(OPPONENT_UNKNOWN, OPPONENT_WAITING), false);
   assert.equal(opponentJustLeft(OPPONENT_WAITING, OPPONENT_WAITING), false);
   assert.equal(opponentJustLeft(OPPONENT_LEFT, OPPONENT_PRESENT), false);
+});
+
+test('the opponent ping is only shown while connected with an opponent in the room', () => {
+  assert.equal(opponentPingVisible('connected', OPPONENT_PRESENT), true);
+  assert.equal(opponentPingVisible('connected', OPPONENT_LEFT), false);
+  assert.equal(opponentPingVisible('connected', OPPONENT_WAITING), false);
+  assert.equal(opponentPingVisible('connected', OPPONENT_UNKNOWN), false);
+  assert.equal(opponentPingVisible('reconnecting', OPPONENT_PRESENT), false);
+  assert.equal(opponentPingVisible('disconnected', OPPONENT_PRESENT), false);
+});
+
+test('a stale opponent ping is blanked as soon as the opponent leaves', () => {
+  const el = { textContent: '', style: { color: '' } };
+  const readout = new PingReadout(el, 'opp: ', '');
+  readout.set(42, opponentPingVisible('connected', OPPONENT_PRESENT));
+  assert.equal(el.textContent, 'opp: 42ms');
+  // The network client still holds 42 until the next PONG says otherwise.
+  readout.set(42, opponentPingVisible('connected', OPPONENT_LEFT));
+  assert.equal(el.textContent, '');
+  readout.set(42, opponentPingVisible('connected', OPPONENT_PRESENT));
+  assert.equal(el.textContent, 'opp: 42ms');
 });

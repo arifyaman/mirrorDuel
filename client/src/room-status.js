@@ -49,6 +49,13 @@ export function opponentJustLeft(prev, next) {
   return prev === OPPONENT_PRESENT && next === OPPONENT_LEFT;
 }
 
+// True when the opponent ping readout may show a number. The server only reports
+// "no opponent" in its next PONG (about once per second), so without this the
+// readout keeps the previous opponent's ping for up to a second after they left.
+export function opponentPingVisible(connection, opponent) {
+  return connection === 'connected' && opponent === OPPONENT_PRESENT;
+}
+
 // The { text, color } to show. The room part only applies while connected; an
 // unknown connection state is shown as is, in the "down" colour.
 export function statusLine(connection, opponent) {
