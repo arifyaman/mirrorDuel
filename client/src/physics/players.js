@@ -1,4 +1,4 @@
-import { Entity, StandardMaterial, BLEND_NORMAL } from 'playcanvas';
+import { Entity, StandardMaterial } from 'playcanvas';
 import { createShieldEntity, destroyShield } from './shields.js';
 import { createDashGhost } from './effects.js';
 import { cleanupProjectiles } from './projectiles.js';
@@ -113,7 +113,7 @@ export function applyPlayersLogic(physics, players) {
   }
 }
 
-// The body, glow, edge and indicator materials are created per player, and
+// The body and indicator materials are created per player, and
 // entity.destroy() does not free materials, so collect them before the entity goes.
 function destroyEntityWithMaterials(entity) {
   const materials = [];
@@ -179,35 +179,12 @@ function createGlowingPlayer(physics, id, color, emissiveColor, lightColor, ligh
   entity.addComponent('render', { type: 'box', material });
   entity.setLocalScale(PLAYER_SCALE, PLAYER_SCALE, PLAYER_SCALE);
 
-  // Only the body above casts a shadow; the glow, edge and indicator layers
-  // are light, not solid shapes.
-  // Outer glow layer (slightly larger, brighter)
-  const glow = new Entity('glow' + id);
-  const glowMat = new StandardMaterial();
-  glowMat.diffuse = emissiveColor;
-  glowMat.emissive = emissiveColor;
-  glowMat.emissiveIntensity = 3.0;
-  glowMat.opacity = 0.6;
-  glowMat.blendType = BLEND_NORMAL;
-  glowMat.alphaWrite = false;
-  glowMat.update();
-  glow.addComponent('render', { type: 'box', material: glowMat, ...NO_SHADOW });
-  glow.setLocalScale(0.65, 0.65, 0.65);
-
-  entity.addChild(glow);
-
-  // Inner bright edge (wireframe-like overlay)
-  const edges = new Entity('edges' + id);
-  const edgeMat = new StandardMaterial();
-  edgeMat.diffuse = emissiveColor;
-  edgeMat.emissive = emissiveColor;
-  edgeMat.emissiveIntensity = 2.0;
-  edgeMat.update();
-  edges.addComponent('render', { type: 'box', material: edgeMat, ...NO_SHADOW });
-  edges.setLocalScale(0.52, 0.52, 0.52);
-
-  entity.addChild(edges);
-
+  // The body is the only box of the player apart from the indicator. There
+  // used to be a blended glow shell and an emissive edge box as children, but
+  // their local scales (0.65 and 0.52) were multiplied by the body's 0.5, so
+  // both sat entirely inside the opaque body and never reached the screen;
+  // they only cost draw calls. See ROADMAP-FPS.md item (j).
+  // The indicator is light, not a solid shape, so only the body casts a shadow.
   // Green forward indicator (bright glowing)
   const indicator = new Entity('indicator' + id);
   const indMat = new StandardMaterial();
