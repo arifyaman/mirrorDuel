@@ -18,6 +18,14 @@ const SKILL_COLORS = ['#ff4444', '#ffaa00', '#4488ff'];
 // values the ring already shows.
 const READY_PULSE_MS = 380;
 const READY_PULSE_SCALE = 1.22;
+// Low-health vignette: red edge glow on the local player's screen once their health
+// drops into the red health-bar band. It deepens as health falls and breathes slowly.
+// Purely cosmetic, driven by the health value the snapshot already carries.
+const MAX_HEALTH = 100;
+const LOW_HEALTH_MAX_OPACITY = 0.85;
+const LOW_HEALTH_MIN_OPACITY = 0.35;
+const LOW_HEALTH_PULSE_MS = 1100;
+const LOW_HEALTH_STEPS = 20;
 const REDUCED_MOTION = typeof window !== 'undefined' && window.matchMedia
   ? window.matchMedia('(prefers-reduced-motion: reduce)')
   : null;
@@ -43,6 +51,7 @@ export class UI {
     this.container = null;
     this._createCooldownElements();
     this._createFlashOverlay();
+    this._createLowHealthVignette();
   }
 
   update(players, cooldowns, maxPerSkill, myPlayerId, names) {
@@ -51,6 +60,7 @@ export class UI {
     this._updateSkillCooldownBars(players, myPlayerId);
     this._updateSlashCooldownBars(players, myPlayerId);
     this._updateCooldowns(cooldowns, maxPerSkill);
+    this._updateLowHealthVignette(players, myPlayerId);
   }
 
   _updateNameLabels(players, names) {
@@ -117,7 +127,7 @@ export class UI {
       bar.bg.enabled = !dead;
       bar.fill.enabled = !dead;
       if (dead) continue;
-      const ratio = Math.max(0, Math.min(1, p.health / 100));
+      const ratio = Math.max(0, Math.min(1, p.health / MAX_HEALTH));
       const fullWidth = 1.6;
       bar.fill.setLocalScale(fullWidth * ratio, 0.08, 0.08);
       bar.bg.setPosition(p.x, p.y + 1.4, p.z);
@@ -486,6 +496,54 @@ export class UI {
     document.body.appendChild(this.flashOverlay);
   }
 
+  // Two layers: the outer one carries the strength (eased with a CSS transition), the
+  // inner one carries the red edge gradient and the breathing loop, so the two never
+  // fight over the same opacity. The centre stays fully transparent to keep the duel
+  // readable.
+  _createLowHealthVignette() {
+    this.lowHealthVignette = document.createElement('div');
+    this.lowHealthVignette.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:140;opacity:0;transition:opacity 0.4s ease-out;';
+    const glow = document.createElement('div');
+    glow.style.cssText = 'width:100%;height:100%;background:radial-gradient(ellipse at center, rgba(255,0,0,0) 55%, rgba(255,20,30,0.28) 80%, rgba(200,0,20,0.6) 100%);';
+    this.lowHealthVignette.appendChild(glow);
+    document.body.appendChild(this.lowHealthVignette);
+    this._lowHealthGlow = glow;
+    this._lowHealthPulse = null;
+    this._lowHealthStep = 0;
+  }
+
+  _updateLowHealthVignette(players, myPlayerId) {
+    let health = MAX_HEALTH;
+    for (const p of players) {
+      if (p.id === myPlayerId) { health = p.health; break; }
+    }
+    // 0 when healthy or dead (the death label takes over), rising to 1 near zero
+    // health. Quantised so the DOM is only written when the look actually changes.
+    const ratio = health / MAX_HEALTH;
+    const danger = ratio > 0 && ratio < HEALTH_BAND_MID ? 1 - ratio / HEALTH_BAND_MID : 0;
+    const step = danger > 0 ? Math.max(1, Math.round(danger * LOW_HEALTH_STEPS)) : 0;
+    if (step === this._lowHealthStep) return;
+    const wasActive = this._lowHealthStep > 0;
+    this._lowHealthStep = step;
+    this.lowHealthVignette.style.opacity = step === 0
+      ? '0'
+      : String(LOW_HEALTH_MIN_OPACITY + (LOW_HEALTH_MAX_OPACITY - LOW_HEALTH_MIN_OPACITY) * (step / LOW_HEALTH_STEPS));
+
+    const active = step > 0;
+    if (active === wasActive) return;
+    if (!active) {
+      if (this._lowHealthPulse) this._lowHealthPulse.cancel();
+      this._lowHealthPulse = null;
+      return;
+    }
+    const still = REDUCED_MOTION && REDUCED_MOTION.matches;
+    if (still || typeof this._lowHealthGlow.animate !== 'function') return;
+    this._lowHealthPulse = this._lowHealthGlow.animate(
+      [{ opacity: 1 }, { opacity: 0.55 }],
+      { duration: LOW_HEALTH_PULSE_MS, iterations: Infinity, direction: 'alternate', easing: 'ease-in-out' }
+    );
+  }
+
   showHitIndicator() {
     this.flashOverlay.style.transition = 'none';
     this.flashOverlay.style.background = 'rgba(255,0,0,0.35)';
@@ -543,6 +601,11 @@ export class UI {
     }
     if (this.flashOverlay && this.flashOverlay.parentNode) {
       this.flashOverlay.parentNode.removeChild(this.flashOverlay);
+    }
+    if (this._lowHealthPulse) this._lowHealthPulse.cancel();
+    this._lowHealthPulse = null;
+    if (this.lowHealthVignette && this.lowHealthVignette.parentNode) {
+      this.lowHealthVignette.parentNode.removeChild(this.lowHealthVignette);
     }
   }
 }

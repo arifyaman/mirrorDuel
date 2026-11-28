@@ -17,6 +17,7 @@ One item is implemented per iteration, and new ideas are appended as they come u
 - [x] Shield and fireball shaders: dropped the custom `uCameraPos` uniform in favour of the engine's built-in per-camera `view_position`, removing one uniform, the camera-position plumbing through `game.js`/`physics/index.js`, and a fresh array per shield and per projectile every frame; `uPlayerPos` now reuses one array per shield, the per-snapshot `playerPos` object is mutated in place, and a destroyed shield frees its material.
 - [x] Shield shader: the four never-changing uniforms (`uHexScale`, `uLineWidth`, `uFresnelPower`, `uPulseSpeed`) are GLSL constants, the dead hit-ripple branch (`uHitTime` was never driven, so it always evaluated to zero) is gone, the per-fragment `cos()` of the cone angle moved to the CPU (`uConeCos`), two redundant `normalize()` calls were dropped, and both players' shields share one `uniqueName` so the program is compiled once instead of twice. Shader sources are module constants instead of being rebuilt per shield.
 - [x] Server: `room/game_session_test.go` covers the duel rules through `TickStep()` (same-skill-only mirror halving, fire/dash/shield heal with no overheal and no heal on slash, projectile damage + knockback split and max-reach expiry, shield front cone vs behind, one perfect-block free shot per activation, dash evasion, dash distance and floor clamp, no skills mid-dash, shield active duration, slash range/cone/shield/dodge table, obstacle blocking for projectiles and movement, strafe speed, dead players ignoring input, `Reset()`); room package statement coverage is 66.7%, the rest being `room_manager.go`.
+- [x] Low-health vignette: a red edge glow on the local player's screen once their health enters the red health-bar band (under 30%), deepening as health falls and breathing slowly (no breathing under `prefers-reduced-motion`); the centre stays clear, it is hidden when dead or healed back up, the DOM is only written when the quantised strength changes, and it is removed with the HUD on disconnect.
 
 ## Shaders / VFX
 
@@ -50,8 +51,12 @@ One item is implemented per iteration, and new ideas are appended as they come u
 ## Feel / Juice
 
 - [ ] Soft audio tick when a skill comes off cooldown.
-- [ ] Low-health vignette pulse on the local player.
 - [ ] Floating damage numbers on hit.
+- [ ] Verify the low-health vignette in a browser (strength at 29% vs 5% health, breathing rate, stacking with the hit flash and the death label) and tune `LOW_HEALTH_*` in `ui.js` if it obscures the arena edges.
+- [ ] Low-health heartbeat: a quiet low thump in `audio.js` synced to the vignette breathing, muted with the audio button.
+- [ ] Tint the low-health vignette toward the local player's colour band instead of always red, or confirm red reads fine for player 1 (who is red).
+- [ ] `ui.js` `MAX_HEALTH = 100` duplicates the server `MaxHealth`; move it to the shared client constants table with the cooldown maxima.
+- [ ] `showDeathLabel` uses a fixed 72px font; clamp it with `min(72px, 12vw)` so it fits narrow screens.
 - [ ] Health bar: brief white "damage chunk" trail that shrinks toward the new value after a hit.
 - [ ] Health bars: billboard toward the camera so they keep a constant apparent thickness when zoomed out.
 - [ ] Check HUD and modals for readability at narrow widths (under 480px).
