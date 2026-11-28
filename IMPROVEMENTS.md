@@ -67,7 +67,12 @@ One item is implemented per iteration, and new ideas are appended as they come u
 - [ ] Verify in a browser that freeing particle materials leaves no visual glitch (no particle flashing default-white on its last frame) and that the material count stays flat after many deaths and fireballs.
 - [ ] Verify the frame-rate independent particles in a browser at 60Hz and 120Hz+ (explosion spread, spark arc height, dash ghost drift should match the old 60Hz look).
 - [ ] Explosion direction jitter uses `Math.random()` three times plus four trig calls per particle per change; precompute a small table of unit vectors and index it.
-- [ ] Effect arrays are trimmed with `splice(i, 1)` inside the loop; use swap-remove to avoid shifting, since particle order does not matter.
+- [x] Effect arrays (explosions, dash ghosts, slashes, fire trails, sparks, impacts) are trimmed with an O(1) `swapRemove()` (`client/src/swap-remove.js`, unit tested incl. every removal pattern in a backward loop) instead of `splice(i, 1)`, so an expiring particle no longer shifts the rest of the array.
+- [ ] Verify in a browser that swap-remove changed nothing visible: a long fireball trail and a dash ghost trail must fade in the same order as before (oldest first), with no particle skipped or frozen.
+- [ ] `ui.js` and `players.js`: check the remaining per-snapshot loops for `splice`/`filter`/`indexOf` on live lists and use `swapRemove()` or in-place compaction where order does not matter.
+- [ ] Fire trail: segments expire strictly oldest-first, so a ring buffer with a head index would avoid any removal work at all; measure whether the trail length makes it worthwhile.
+- [ ] `effects.js`: the five particle update functions repeat the same `now`/`frames`/`step` preamble and expire-then-remove block; share one `forEachLive(list, dt, update)` helper.
+- [ ] `effects.js`: `performance.now()` is read once per update function (six times per frame); read it once in `Physics.update` and pass it down.
 - [ ] Pool the particle entities (dash ghosts, fire trail segments, sparks) instead of creating and destroying an entity per particle.
 
 ## Performance / Smoothness

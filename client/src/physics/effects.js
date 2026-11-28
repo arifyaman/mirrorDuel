@@ -1,4 +1,5 @@
 import { Color, Entity, ShaderMaterial, StandardMaterial, Vec3, BLEND_ADDITIVE, BLEND_NORMAL, CULLFACE_BACK, SEMANTIC_POSITION, SEMANTIC_TEXCOORD0, createMesh } from 'playcanvas';
+import { swapRemove } from '../swap-remove.js';
 
 // The particle effects were tuned as per-frame steps at 60Hz. `frameStep(dt)`
 // turns the real frame time into a number of those reference frames, so drift,
@@ -30,7 +31,7 @@ export function updateExplosions(physics, dt) {
       for (const p of exp.particles) {
         destroyParticle(p.entity);
       }
-      physics._explosions.splice(i, 1);
+      swapRemove(physics._explosions, i);
       continue;
     }
     const t = elapsed / exp.duration;
@@ -69,7 +70,7 @@ export function updateDashTrails(physics, dt) {
     const elapsed = now - t.createdAt;
     if (elapsed >= t.duration) {
       destroyParticle(t.entity);
-      physics._dashTrails.splice(i, 1);
+      swapRemove(physics._dashTrails, i);
       continue;
     }
     const alpha = 1 - elapsed / t.duration;
@@ -93,7 +94,7 @@ export function updateSlashes(physics, dt) {
       // The mesh and material are shared by every slash, so only the entity goes.
       if (s.entity.parent) s.entity.parent.removeChild(s.entity);
       s.entity.destroy();
-      physics._slashes.splice(i, 1);
+      swapRemove(physics._slashes, i);
       continue;
     }
 
@@ -233,7 +234,7 @@ export function updateFireTrail(physics, dt) {
     const elapsed = now - t.createdAt;
     if (elapsed >= t.duration) {
       destroyParticle(t.entity);
-      physics._fireTrails.splice(i, 1);
+      swapRemove(physics._fireTrails, i);
       continue;
     }
     const alpha = 1 - elapsed / t.duration;
@@ -293,7 +294,7 @@ export function updateFireSparks(physics, dt) {
     const elapsed = now - p.startTime;
     if (elapsed >= p.duration) {
       destroyParticle(p.entity);
-      physics._fireSparks.splice(i, 1);
+      swapRemove(physics._fireSparks, i);
       continue;
     }
     const decay = 1 - elapsed / p.duration;
@@ -358,7 +359,7 @@ export function updateFireImpacts(physics, dt) {
       for (const p of imp.particles) {
         destroyParticle(p.entity);
       }
-      physics._fireImpacts.splice(i, 1);
+      swapRemove(physics._fireImpacts, i);
       continue;
     }
     const decay = 1 - elapsed / imp.duration;
