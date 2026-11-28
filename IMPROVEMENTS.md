@@ -13,6 +13,7 @@ One item is implemented per iteration, and new ideas are appended as they come u
 - [x] `game.js` snapshot tracking: remembered health and cooldowns are now cleared on every join and disconnect (`resetSnapshotTracking()`), so values from a previous room can no longer cause a false hit flash, death explosion, skill sound or a stuck "dead" input lock; a player seen for the first time is seeded from its current cooldowns instead of zero, so joining mid-cooldown plays no phantom skill sound.
 - [x] Server: `network/protocol_test.go` pins the wire layout byte-for-byte (message/event type values, 37-byte player and 32-byte projectile records and their field order, embedded events, `ROOM_CREATED` with multi-byte names and the obstacle bitmask, PING/PONG incl. the optional ping extension, `PLAYER_INPUT` and `JOIN_ROOM` decoding with short/overrunning payloads).
 - [x] HUD: each skill icon pops and glows once in its skill colour the moment its cooldown reaches zero (Web Animations API, no scale under `prefers-reduced-motion`), and a ready icon is no longer rewritten to the DOM on every snapshot.
+- [x] Camera shake on hits: a short (0.24s) quadratically decaying wobble, full strength when the local player is hit, 40% when the opponent is hit, double on a death; skipped under `prefers-reduced-motion`. The offset is added only for the rendered frame and removed at `frameend`, so the follow lerp and the mouse aim raycast never see it.
 
 ## Shaders / VFX
 
@@ -39,7 +40,6 @@ One item is implemented per iteration, and new ideas are appended as they come u
 
 ## Feel / Juice
 
-- [ ] Subtle camera shake on taking damage (cosmetic offset only, applied after the follow lerp).
 - [ ] Soft audio tick when a skill comes off cooldown.
 - [ ] Low-health vignette pulse on the local player.
 - [ ] Floating damage numbers on hit.
@@ -51,6 +51,10 @@ One item is implemented per iteration, and new ideas are appended as they come u
 - [ ] Give the in-world slash/fire/shield/dash cooldown bars the same ready cue (brief emissive flash) as the HUD icons.
 - [ ] Aim point goes stale when the camera follows without the mouse moving (`input.js` only re-raycasts on `mousemove`); investigate re-projecting the last screen position each frame, and confirm it is a pure client input fix before touching it.
 - [ ] Hit flash overlay: use a radial edge vignette instead of a flat full-screen red so the centre of the arena stays readable when hit.
+- [ ] Scale hit camera shake by damage dealt (health delta) so a slash nudges and a projectile punches, and add a small directional kick away from the hit source.
+- [ ] Tiny camera shake / FOV punch on perfect block.
+- [ ] `scene.js` and `ui.js` each define their own `REDUCED_MOTION` media query; move it to one shared module and use it for the title jump and hurt bounce too.
+- [ ] Verify camera shake together with TAA in a browser (jittered history may ghost on fast wobble); lower `SHAKE_AMPLITUDE` or frequency if it smears.
 
 ## Code Quality
 

@@ -1,5 +1,18 @@
 import { Color, Entity, StandardMaterial, Vec3, CameraFrame, TONEMAP_ACES, BLEND_NORMAL } from 'playcanvas';
 
+// Camera shake: a short, decaying positional wobble used as hit feedback. It is
+// purely cosmetic - the offset is added on top of the follow position just for the
+// rendered frame and removed again at 'frameend', so the follow lerp and the mouse
+// aim raycast (which run between frames) always see the unshaken camera.
+const SHAKE_DURATION = 0.24;      // seconds until the wobble has fully decayed
+const SHAKE_AMPLITUDE = 0.14;     // world units at strength 1
+const SHAKE_MAX_STRENGTH = 2;
+const SHAKE_FREQ_X = 71;          // rad/s, deliberately not multiples of each other
+const SHAKE_FREQ_Y = 97;
+const REDUCED_MOTION = typeof window !== 'undefined' && window.matchMedia
+  ? window.matchMedia('(prefers-reduced-motion: reduce)')
+  : null;
+
 export class Scene {
   constructor(app) {
     this.app = app;
@@ -12,6 +25,11 @@ export class Scene {
     this._playerPositions = [];
     this.cameraTargetMid = { x: 0, y: 0, z: 0 };
     this.obstacleEntities = [];
+    this._shakeTime = 0;
+    this._shakeStrength = 0;
+    this._shakeApplied = false;
+    this._cameraRest = new Vec3();
+    this.app.on('frameend', this._removeCameraShake, this);
     this.createFloor();
     this.createCamera();
     this.createLighting();
@@ -140,6 +158,41 @@ export class Scene {
       pos.y + (baseY - pos.y) * lerpFactor,
       pos.z + (baseZ + target.z * this.cameraFollowFactor - pos.z) * lerpFactor
     );
+    this._applyCameraShake(dt || 0.016);
+  }
+
+  // Start (or strengthen) a camera shake. `strength` 1 is a normal hit on the local
+  // player; overlapping shakes keep the stronger of the two rather than stacking.
+  addCameraShake(strength = 1) {
+    if (REDUCED_MOTION && REDUCED_MOTION.matches) return;
+    const s = Math.min(SHAKE_MAX_STRENGTH, strength);
+    const remaining = this._shakeStrength * (this._shakeTime / SHAKE_DURATION);
+    if (s < remaining) return;
+    this._shakeStrength = s;
+    this._shakeTime = SHAKE_DURATION;
+  }
+
+  _applyCameraShake(dt) {
+    if (this._shakeTime <= 0) return;
+    this._shakeTime = Math.max(0, this._shakeTime - dt);
+    if (this._shakeTime === 0) return;
+    // Quadratic decay: punchy at the start, settles without a visible snap.
+    const k = this._shakeTime / SHAKE_DURATION;
+    const amp = SHAKE_AMPLITUDE * this._shakeStrength * k * k;
+    const t = SHAKE_DURATION - this._shakeTime;
+    const rest = this._cameraRest.copy(this.cameraNode.getPosition());
+    this.cameraNode.setPosition(
+      rest.x + Math.sin(t * SHAKE_FREQ_X) * amp,
+      rest.y + Math.cos(t * SHAKE_FREQ_Y) * amp,
+      rest.z
+    );
+    this._shakeApplied = true;
+  }
+
+  _removeCameraShake() {
+    if (!this._shakeApplied) return;
+    this._shakeApplied = false;
+    this.cameraNode.setPosition(this._cameraRest);
   }
 
   setPlayerPositions(positions) {

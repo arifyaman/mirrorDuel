@@ -20,6 +20,10 @@ const DT = 0.01667;
 const COOLDOWN_CIRCUMFERENCE = 2 * Math.PI * 32;
 const COOLDOWN_MAX = 3;
 const PITCH_BY_PLAYER = { 1: 1.0, 2: 0.92 };
+// Camera shake strength per hit (cosmetic only, see Scene.addCameraShake)
+const SHAKE_HIT_TAKEN = 1;
+const SHAKE_HIT_DEALT = 0.4;
+const SHAKE_DEATH = 2;
 
 export class Game {
   constructor() {
@@ -147,7 +151,9 @@ export class Game {
         this.physics.bouncePlayer(p.id);
         this.audio.playHit(isMe);
         if (isMe) this.ui.showHitIndicator();
-        if (p.health <= 0 && prev > 0) {
+        const died = p.health <= 0 && prev > 0;
+        this.scene.addCameraShake(died ? SHAKE_DEATH : isMe ? SHAKE_HIT_TAKEN : SHAKE_HIT_DEALT);
+        if (died) {
           const explosionColor = p.id === 1 ? '#ff4444' : '#4488ff';
           this.physics.createExplosion(p.x, p.y, p.z, explosionColor);
           this.ui.showDeathLabel(isMe);
