@@ -59,7 +59,11 @@ export async function createHeadlessGame(qualityName = 'high', width = 1920, hei
   const draw = device.draw.bind(device);
   device.draw = (...args) => {
     draws[passName] = (draws[passName] || 0) + 1;
-    return draw(...args);
+    draw(...args);
+    // The WebGL device drops its bound vertex buffers after every draw; the
+    // null device's draw() does nothing, so the list would grow by one entry
+    // per draw call for as long as the app runs.
+    device.clearVertexBuffer();
   };
 
   const game = {
