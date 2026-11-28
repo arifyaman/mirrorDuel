@@ -173,21 +173,22 @@ export function decodeRoomCreated(data) {
   const opponentName = new TextDecoder().decode(data.subarray(off, off + nameLen));
   off += nameLen;
 
-  // Obstacle grid, appended after the name (may be absent on older servers).
+  // Obstacle grid, appended after the name. It is either absent altogether
+  // (older servers: no obstacles) or complete. A grid section cut short is a
+  // malformed frame and is rejected, so the caller never has to guess between
+  // "this room has no obstacles" and "the obstacles got lost".
   let obstacleGrid = null;
   let gridWidth = 0;
   let gridHeight = 0;
-  if (off + 2 <= data.length) {
+  if (off < data.length) {
+    if (off + 2 > data.length) return null;
     gridWidth = dv.getUint8(off); off += 1;
     gridHeight = dv.getUint8(off); off += 1;
-    const bitmaskLen = Math.ceil((gridWidth * gridHeight) / 8);
-    if (off + bitmaskLen <= data.length) {
-      const bitmask = data.slice(off, off + bitmaskLen);
-      obstacleGrid = new Array(gridWidth * gridHeight);
-      for (let i = 0; i < obstacleGrid.length; i++) {
-        obstacleGrid[i] = (bitmask[i >> 3] & (1 << (i & 7))) !== 0;
-      }
-      off += bitmaskLen;
+    const cells = gridWidth * gridHeight;
+    if (off + Math.ceil(cells / 8) > data.length) return null;
+    obstacleGrid = new Array(cells);
+    for (let i = 0; i < cells; i++) {
+      obstacleGrid[i] = (data[off + (i >> 3)] & (1 << (i & 7))) !== 0;
     }
   }
 

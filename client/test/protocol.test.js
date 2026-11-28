@@ -244,7 +244,7 @@ test('decodeRoomCreated reads ids, a multi-byte opponent name and the LSB-first 
   assert.deepEqual(blocked, [1, 3, 5, 7, 8, 10, 12, 14, 16, 399]);
 });
 
-test('decodeRoomCreated handles no opponent, a missing grid and a truncated bitmask', () => {
+test('decodeRoomCreated handles no opponent and a missing grid', () => {
   assert.equal(decodeRoomCreated(new Uint8Array(3)), null);
 
   // Older server: no grid section at all.
@@ -252,10 +252,30 @@ test('decodeRoomCreated handles no opponent, a missing grid and a truncated bitm
     roomId: 7, myPlayerId: 1, opponentName: '', gridWidth: 0, gridHeight: 0, obstacleGrid: null,
   });
 
-  // Grid size present but the bitmask is cut short: no grid rather than a wrong one.
-  const cut = decodeRoomCreated(new Uint8Array([7, 0, 1, 0, 20, 20, 0xFF]));
-  assert.equal(cut.opponentName, '');
-  assert.equal(cut.obstacleGrid, null);
+  // A declared 0x0 grid is complete: an empty grid, not a missing one.
+  assert.deepEqual(decodeRoomCreated(new Uint8Array([7, 0, 1, 0, 0, 0])).obstacleGrid, []);
+});
+
+test('decodeRoomCreated rejects a frame whose obstacle grid is cut short', () => {
+  const bitmask = new Uint8Array(50).fill(0xFF);
+  const full = new Uint8Array([7, 0, 1, 2, 65, 66, 20, 20, ...bitmask]);
+  assert.equal(decodeRoomCreated(full).obstacleGrid.length, 400);
+
+  // Every prefix that ends inside the grid section (width only, sizes only,
+  // partial bitmask) is malformed; the prefix ending right after the name is
+  // the valid "no grid" frame.
+  const gridStart = 6;
+  assert.equal(decodeRoomCreated(full.subarray(0, gridStart)).obstacleGrid, null);
+  for (let len = gridStart + 1; len < full.length; len++) {
+    assert.equal(decodeRoomCreated(full.subarray(0, len)), null, `length ${len}`);
+  }
+});
+
+test('decodeRoomCreated reads the grid from a view with a byte offset', () => {
+  // The frame parser hands over subarrays of its read buffer.
+  const backing = new Uint8Array([9, 9, 9, 7, 0, 1, 0, 2, 2, 0b0110]);
+  const room = decodeRoomCreated(backing.subarray(3));
+  assert.deepEqual(room.obstacleGrid, [false, true, true, false]);
 });
 
 test('decodeRoomCreated rejects a frame whose opponent name is cut short', () => {

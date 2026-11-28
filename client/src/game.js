@@ -89,9 +89,9 @@ export class Game {
     this.networkClient.onDisconnect(() => this.network.onDisconnect());
     this.networkClient.onJoin((roomId, myPlayerId, opponentName, obstacleGrid, gridWidth, gridHeight) => {
       this.network.onJoin(myPlayerId, opponentName);
-      if (obstacleGrid) {
-        this.scene.createObstacles(obstacleGrid, gridWidth, gridHeight);
-      }
+      // Always rebuild: a room without a grid must clear the cubes of a
+      // previous room (createObstacles treats a null grid as an empty arena).
+      this.scene.createObstacles(obstacleGrid, gridWidth, gridHeight);
     });
     this.networkClient.onSnap((tick, players, projectiles, events) => this.onSnap(tick, players, projectiles, events));
 
