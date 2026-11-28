@@ -10,6 +10,14 @@ const HIT_FLASH_INTENSITY = 5.0;
 const PERFECT_FLASH_INTENSITY = 8.0;
 const PERFECT_FLASH_EMISSIVE = [0.2, 1.0, 0.8];
 
+// The player box is a uniformly scaled entity, so a child's local offset is
+// multiplied by this scale in world space.
+const PLAYER_SCALE = 0.5;
+// World-space height of each player's point light above the player origin.
+const PLAYER_LIGHT_HEIGHT = 0.8;
+const PLAYER_LIGHT_RANGE = 6;
+const PLAYER_LIGHT_DEFAULT_INTENSITY = 3.0;
+
 // Flash state last written to each player entity's body material. A new entity
 // has no entry, so its first snapshot always applies the idle look.
 const appliedFlash = new WeakMap();
@@ -47,21 +55,12 @@ export function applyPlayersLogic(physics, players) {
       mat.update();
     }
 
-    entity.setPosition(p.x, p.y, p.z);
-
+    // The hurt bounce is a visual-only Y offset on top of the server position.
     const bounce = physics._hurtBounces.get(p.id);
-    if (bounce) {
-      entity.setPosition(p.x, p.y + bounce.offset, p.z);
-    }
+    entity.setPosition(p.x, bounce ? p.y + bounce.offset : p.y, p.z);
     const angleDeg = (typeof p.angle === 'number' && !isNaN(p.angle)) ? (p.angle + Math.PI) * (180 / Math.PI) : 0;
     entity.setEulerAngles(0, angleDeg, 0);
     entity.enabled = p.health > 0;
-
-    // Update point light position
-    const light = physics.playerLights.get(p.id);
-    if (light) {
-      light.setPosition(p.x, p.y + 0.8, p.z);
-    }
 
     const indicator = physics.indicatorEntities.get(p.id);
     if (indicator) {
@@ -148,7 +147,6 @@ export function destroyPlayerEntity(physics, id) {
     physics.playerEntities.delete(id);
   }
   physics.indicatorEntities.delete(id);
-  physics.playerLights.delete(id);
   destroyShield(physics, id);
   clearPlayerState(physics, id);
 }
@@ -182,7 +180,7 @@ function createGlowingPlayer(physics, id, color, emissiveColor, lightColor, ligh
   material.receiveShadows = true;
   material.update();
   entity.render.material = material;
-  entity.setLocalScale(0.5, 0.5, 0.5);
+  entity.setLocalScale(PLAYER_SCALE, PLAYER_SCALE, PLAYER_SCALE);
 
   // Outer glow layer (slightly larger, brighter)
   const glow = new Entity('glow' + id);
@@ -228,21 +226,21 @@ function createGlowingPlayer(physics, id, color, emissiveColor, lightColor, ligh
 
   entity.addChild(indicator);
 
-  // Real point light that illuminates the floor
+  // Real point light that illuminates the floor. It is a child of the player,
+  // so it follows the player (and the hurt bounce) without any per-snapshot work.
   const lightEntity = new Entity('pointLight' + id);
   lightEntity.addComponent('light', {
     type: 'omni',
     color: lightColor,
-    intensity: lightIntensity || 3.0,
-    range: 6,
+    intensity: lightIntensity || PLAYER_LIGHT_DEFAULT_INTENSITY,
+    range: PLAYER_LIGHT_RANGE,
     shadow: false
   });
-  lightEntity.setPosition(0, 0.8, 0);
+  lightEntity.setLocalPosition(0, PLAYER_LIGHT_HEIGHT / PLAYER_SCALE, 0);
   entity.addChild(lightEntity);
 
   physics.app.root.addChild(entity);
   physics.playerEntities.set(id, entity);
   physics.indicatorEntities.set(id, indicator);
-  physics.playerLights.set(id, lightEntity);
   return entity;
 }

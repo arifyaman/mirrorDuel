@@ -10,7 +10,6 @@ export class Physics {
     this.clock = new SimClock();
     this.playerEntities = new Map();
     this.indicatorEntities = new Map();
-    this.playerLights = new Map();
     this.projectileEntities = new Map();
     this._explosions = [];
     this._playerFlash = new Map();
