@@ -66,3 +66,22 @@ test('a repeated open or close plays the click only once', () => {
   modal.close();
   assert.equal(audio.clicks, 2);
 });
+
+test('Tab stays on the close button while the help is open, and is left alone when it is closed', () => {
+  const modal = new HelpModal(null);
+  const press = () => {
+    const event = { key: 'Tab', prevented: false, preventDefault() { this.prevented = true; } };
+    globalThis.window.dispatch('keydown', event);
+    return event;
+  };
+  assert.equal(press().prevented, false);
+
+  modal.open();
+  modal.closeBtn.focused = false;
+  globalThis.document.activeElement = modal.button;
+  assert.equal(press().prevented, true);
+  assert.equal(modal.closeBtn.focused, true);
+
+  modal.close();
+  assert.equal(press().prevented, false);
+});

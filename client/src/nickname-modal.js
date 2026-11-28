@@ -1,4 +1,5 @@
 import { REDUCED_MOTION_QUERY } from './reduced-motion.js';
+import { trapFocus } from './focus-trap.js';
 import { cleanNickname, limitNicknameInput, MAX_NICKNAME_LENGTH } from './nickname.js';
 
 const STYLE_ID = 'nickname-modal-styles';
@@ -85,6 +86,8 @@ export class NicknameModal {
     this.isOpen = false;
     this._onSubmit = null;
     this._createModal();
+    // Tab and Shift+Tab wrap between the name field and the button instead of reaching the page behind.
+    this._releaseFocusTrap = trapFocus([this.input, this.submitBtn], () => this.isOpen);
   }
 
   _createModal() {
@@ -313,6 +316,7 @@ export class NicknameModal {
   }
 
   destroy() {
+    this._releaseFocusTrap();
     if (this.backdrop && this.backdrop.parentNode) this.backdrop.parentNode.removeChild(this.backdrop);
   }
 }

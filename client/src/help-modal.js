@@ -1,5 +1,6 @@
 import { SKILLS } from './skills.js';
 import { REDUCED_MOTION_QUERY } from './reduced-motion.js';
+import { trapFocus } from './focus-trap.js';
 
 const STYLE_ID = 'help-modal-styles';
 const HEADING_ID = 'help-heading';
@@ -82,6 +83,8 @@ export class HelpModal {
       if (e.key === 'Escape' && this.isOpen) this.close();
     };
     window.addEventListener('keydown', this._onKeyDown);
+    // The close button is the dialog's only control: Tab stays on it instead of reaching the page behind.
+    this._releaseFocusTrap = trapFocus([this.closeBtn], () => this.isOpen);
   }
 
   _createButton() {
@@ -320,6 +323,7 @@ export class HelpModal {
 
   destroy() {
     window.removeEventListener('keydown', this._onKeyDown);
+    this._releaseFocusTrap();
     if (this.button && this.button.parentNode) this.button.parentNode.removeChild(this.button);
     if (this.backdrop && this.backdrop.parentNode) this.backdrop.parentNode.removeChild(this.backdrop);
   }

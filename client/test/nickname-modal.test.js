@@ -1,11 +1,12 @@
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { fakeDocument } from '../test-helpers/fake-dom.js';
+import { fakeDocument, fakeElement } from '../test-helpers/fake-dom.js';
 
 let NicknameModal;
 
 beforeEach(async () => {
   globalThis.document = fakeDocument();
+  globalThis.window = fakeElement('window');
   globalThis.localStorage = { getItem: () => null, setItem() {} };
   globalThis.requestAnimationFrame = fn => fn();
   ({ NicknameModal } = await import('../src/nickname-modal.js'));
@@ -60,4 +61,36 @@ test('reopening the modal after an error starts with the plain hint', () => {
   modal.show(() => {});
   assert.equal(modal.hint.textContent, 'Max 12 characters');
   assert.equal(modal.input.getAttribute('aria-invalid'), null);
+});
+
+function pressTab(shiftKey = false) {
+  const event = { key: 'Tab', shiftKey, prevented: false, preventDefault() { this.prevented = true; } };
+  globalThis.window.dispatch('keydown', event);
+  return event;
+}
+
+test('Tab wraps between the name field and the join button while the modal is open', () => {
+  const modal = new NicknameModal(null);
+  modal.show(() => {});
+
+  globalThis.document.activeElement = modal.submitBtn;
+  assert.equal(pressTab().prevented, true);
+  assert.equal(modal.input.focused, true);
+
+  globalThis.document.activeElement = modal.input;
+  assert.equal(pressTab(true).prevented, true);
+  assert.equal(modal.submitBtn.focused, true);
+
+  // Inside the dialog the browser's own Tab order is left alone.
+  assert.equal(pressTab().prevented, false);
+});
+
+test('Tab is not touched once the nickname modal is closed or destroyed', () => {
+  const modal = new NicknameModal(null);
+  globalThis.document.activeElement = null;
+  assert.equal(pressTab().prevented, false);
+
+  modal.show(() => {});
+  modal.destroy();
+  assert.equal(pressTab().prevented, false);
 });
