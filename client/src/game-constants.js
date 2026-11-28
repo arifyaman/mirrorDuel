@@ -33,6 +33,13 @@ export function isShieldActive(shieldCooldown) {
   return shieldCooldown > 0 && shieldElapsed(shieldCooldown) < SHIELD_ACTIVE_DURATION;
 }
 
+// Share of the active second that is still left (1 at activation, 0 once the shield
+// is down or was cut short). Drives the HUD "shield is up" ring.
+export function shieldActiveRemaining(shieldCooldown) {
+  if (!isShieldActive(shieldCooldown)) return 0;
+  return 1 - Math.max(0, shieldElapsed(shieldCooldown)) / SHIELD_ACTIVE_DURATION;
+}
+
 // How far the shield cone is open (0..1) at `elapsed` seconds after activation:
 // ease-out quad while opening, fully open, then a linear close.
 export function shieldConeFraction(elapsed) {

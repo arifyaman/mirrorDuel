@@ -66,7 +66,12 @@ One item is implemented per iteration, and new ideas are appended as they come u
 - [ ] Shield cut short: add a cue that tells the player why the shield ended (short downward-pitched blip, or a brief flash of the shield HUD ring), detected as an active shield whose cooldown dropped by more than one snapshot's worth.
 - [ ] AGENTS.md says the shield lasts 1 second but does not mention that the mirror halving ends it early; add one sentence to the Shield Skill section.
 - [ ] `players.js`: the shield colour lookup (`playerPalette(p.id).shield`) runs every snapshot for every player but is only needed when the shield entity is created; move it inside the creation branch.
-- [ ] HUD: the shield ring only shows the cooldown; tint or thicken it during the active second so the player can see how long the shield is still up without looking at the character.
+- [x] HUD: while the shield is up, its ring becomes a countdown of the active second (thicker, pale blue, draining from full, icon kept bright) and returns to the cooldown display when the shield drops or is cut short (`shieldActiveRemaining()` in `game-constants.js`, unit tested).
+- [ ] Verify the shield-up HUD ring in a browser: full pale ring at activation, empty after 1s, then the normal blue cooldown ring at 1/7 with a dimmed icon; it must end at once when the opponent raises their shield.
+- [ ] HUD shield ring: the switch from the drained active ring to the cooldown ring is a hard style step; add a short stroke/stroke-width CSS transition on the ring so it eases.
+- [ ] HUD shield label shows the cooldown number during the active second; consider showing the active time left (e.g. `0.6`) or "UP" instead.
+- [ ] HUD dash ring: mirror the same idea for the dash (0.333s) with a brief bright ring while the dash is in progress, derived from `DASH_COOLDOWN - dashCooldown`.
+- [ ] `_updateCooldowns` writes `stroke-dashoffset` every snapshot for each cooling skill; quantise the offset to about half a pixel of arc and skip unchanged writes.
 - [ ] Shield: `shieldConeFraction` steps at the snapshot rate; on displays above 60Hz advance the elapsed time locally between snapshots so the open/close animation is smooth.
 - [ ] Verify the shared slash mesh/material in a browser: two overlapping slashes (one per player) must keep their own colour, sweep and fade.
 - [ ] Slash crescent: AGENTS.md calls it an additive shader but the material uses `BLEND_NORMAL`; compare both in a browser and either switch the blend or correct the doc.

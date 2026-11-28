@@ -1,7 +1,7 @@
 import { Color, Entity, StandardMaterial, Vec3, BLEND_NORMAL } from 'playcanvas';
 import { playerPalette } from './palette.js';
 import { HUD_SKILL_COLORS } from './skill-colors.js';
-import { MAX_HEALTH, FIRE_COOLDOWN, DASH_COOLDOWN, SHIELD_COOLDOWN, SLASH_COOLDOWN } from './game-constants.js';
+import { MAX_HEALTH, FIRE_COOLDOWN, DASH_COOLDOWN, SHIELD_COOLDOWN, SLASH_COOLDOWN, shieldActiveRemaining } from './game-constants.js';
 
 // Health bar fill colour bands: green above 60%, yellow above 30%, red below.
 const HEALTH_BAND_HIGH = 0.6;
@@ -23,6 +23,13 @@ const READY_PULSE_SCALE = 1.22;
 // read at a glance and not only through the ring.
 const ICON_OPACITY_READY = '1';
 const ICON_OPACITY_COOLING = '0.35';
+// While the shield is up, its HUD ring turns into a countdown of the active second:
+// a thicker, brighter ring that drains from full, with the icon kept at full
+// brightness. When the shield drops, the ring goes back to showing the cooldown.
+const HUD_SHIELD_SLOT = 2;
+const RING_STROKE_WIDTH = '4';
+const RING_STROKE_WIDTH_ACTIVE = '7';
+const RING_ACTIVE_COLOR = '#cfe4ff';
 const ICON_DIM_TRANSITION = 'opacity 0.12s ease-out';
 // Low-health vignette: red edge glow on the local player's screen once their health
 // drops into the red health-bar band. It deepens as health falls and breathes slowly.
@@ -56,6 +63,8 @@ export class UI {
     // Last cooldown value written to each HUD icon. -1 = nothing written yet, so the
     // first update always draws but never counts as "just became ready".
     this._lastCooldowns = [-1, -1, -1];
+    // Whether each HUD ring is currently drawn in its "skill is active" style.
+    this._ringActive = [false, false, false];
     // Optional hook: called with the HUD skill index (0 fire, 1 dash, 2 shield)
     // when that skill comes off cooldown, at the same moment as the ready pulse.
     this.onSkillReady = null;
@@ -350,7 +359,7 @@ export class UI {
       ring.setAttribute('r', '32');
       ring.setAttribute('fill', 'none');
       ring.setAttribute('stroke', HUD_SKILL_COLORS[i]);
-      ring.setAttribute('stroke-width', '4');
+      ring.setAttribute('stroke-width', RING_STROKE_WIDTH);
       ring.setAttribute('stroke-linecap', 'round');
       ring.setAttribute('stroke-dasharray', this.circumference);
       ring.setAttribute('stroke-dashoffset', this.circumference);
@@ -475,6 +484,7 @@ export class UI {
       if (cd <= 0) {
         // Already drawn as ready: nothing to rewrite while the skill stays available.
         if (last === 0) continue;
+        this._setRingActive(i, false);
         ring.setAttribute('stroke-dashoffset', 0);
         this._setSkillLabel(i, SKILL_NAMES[i]);
         this.skillIcons[i].style.opacity = ICON_OPACITY_READY;
@@ -483,15 +493,29 @@ export class UI {
           if (this.onSkillReady) this.onSkillReady(i);
         }
       } else {
-        const ratio = 1 - (cd / max);
+        const activeLeft = i === HUD_SHIELD_SLOT ? shieldActiveRemaining(cd) : 0;
+        const active = activeLeft > 0;
+        const ratio = active ? activeLeft : 1 - (cd / max);
         ring.setAttribute('stroke-dashoffset', this.circumference * (1 - ratio));
-        // Dim once, when the cooldown starts (last is 0 = ready or -1 = never drawn).
-        if (last <= 0) this.skillIcons[i].style.opacity = ICON_OPACITY_COOLING;
+        // Restyle only on a change: when the cooldown starts (last is 0 = ready or
+        // -1 = never drawn) and when the skill's active phase begins or ends.
+        if (last <= 0 || active !== this._ringActive[i]) {
+          this._setRingActive(i, active);
+          this.skillIcons[i].style.opacity = active ? ICON_OPACITY_READY : ICON_OPACITY_COOLING;
+        }
         this._setSkillLabel(i, cd > 1
           ? Math.ceil(cd) + 's'
           : (cd > 0.02 ? cd.toFixed(2) + 's' : SKILL_NAMES[i]));
       }
     }
+  }
+
+  _setRingActive(i, active) {
+    if (this._ringActive[i] === active) return;
+    this._ringActive[i] = active;
+    const ring = this.rings[i];
+    ring.setAttribute('stroke', active ? RING_ACTIVE_COLOR : HUD_SKILL_COLORS[i]);
+    ring.setAttribute('stroke-width', active ? RING_STROKE_WIDTH_ACTIVE : RING_STROKE_WIDTH);
   }
 
   _setSkillLabel(i, text) {

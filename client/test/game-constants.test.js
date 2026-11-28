@@ -5,7 +5,7 @@ import {
   MAX_HEALTH, FIRE_COOLDOWN, DASH_COOLDOWN, SHIELD_COOLDOWN, SLASH_COOLDOWN,
   SHIELD_ACTIVE_DURATION, SHIELD_OPEN_DURATION, SHIELD_CLOSE_DURATION, HUD_COOLDOWN_MAX,
   SHIELD_COLLAPSE_DURATION, shieldElapsed, isShieldActive, shieldConeFraction,
-  nextShieldConeFraction,
+  nextShieldConeFraction, shieldActiveRemaining,
 } from '../src/game-constants.js';
 
 const serverConfig = readFileSync(
@@ -46,6 +46,18 @@ test('shield is active only during the first second of its cooldown', () => {
   assert.equal(isShieldActive(1), false);
   assert.equal(shieldElapsed(SHIELD_COOLDOWN), 0);
   assert.equal(shieldElapsed(undefined), SHIELD_COOLDOWN);
+});
+
+test('shield active share drains from 1 to 0 over the active second', () => {
+  assert.equal(shieldActiveRemaining(SHIELD_COOLDOWN), 1);
+  assert.ok(Math.abs(shieldActiveRemaining(SHIELD_COOLDOWN - SHIELD_ACTIVE_DURATION / 4) - 0.75) < 1e-9);
+  assert.equal(shieldActiveRemaining(SHIELD_COOLDOWN - SHIELD_ACTIVE_DURATION), 0);
+  // Cut short by the mirror halving: the cooldown jumps below the active window.
+  assert.equal(shieldActiveRemaining(SHIELD_COOLDOWN / 2), 0);
+  assert.equal(shieldActiveRemaining(0), 0);
+  assert.equal(shieldActiveRemaining(undefined), 0);
+  // A cooldown above the maximum must not report more than a full ring.
+  assert.equal(shieldActiveRemaining(SHIELD_COOLDOWN + 1), 1);
 });
 
 test('shield cone opens with ease-out, holds, then closes linearly', () => {
