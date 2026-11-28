@@ -1,10 +1,11 @@
 // The ?perf=1 overlay: average FPS, frame time percentiles, the count of slow
-// frames (hitches) and the longest of them, draw calls, triangles, lights and
-// the render resolution, in the top-left corner.
+// frames (hitches) and the longest of them, draw calls, triangles, lights, the
+// render resolution and how the server snapshots line up with the frames, in
+// the top-left corner.
 // This module is only loaded (dynamic import in game.js) when the overlay is
 // asked for, so a normal session pays nothing for it: no listener, no DOM
 // node, no wrapped engine call.
-import { createFrameSampler, trianglesForDraw, formatPerf } from './perf-stats.js';
+import { createFrameSampler, createSnapshotPacing, trianglesForDraw, formatPerf } from './perf-stats.js';
 
 // The text is rewritten twice a second: often enough to read, rare enough that
 // the overlay itself does not show up in the numbers it reports.
@@ -16,7 +17,10 @@ const OVERLAY_STYLE = [
   'border-radius:4px', 'pointer-events:none', 'white-space:pre',
 ].join(';');
 
-export function attachPerfOverlay(app) {
+// `snapSource` (optional) is the network client: its `snapHandler` is wrapped
+// while the overlay is attached, so every snapshot is counted before the game
+// applies it.
+export function attachPerfOverlay(app, snapSource) {
   const device = app.graphicsDevice;
   const el = document.createElement('pre');
   el.setAttribute('aria-hidden', 'true');
@@ -35,6 +39,16 @@ export function attachPerfOverlay(app) {
   };
 
   const sampler = createFrameSampler();
+  const pacing = createSnapshotPacing();
+  const snapHandler = snapSource ? snapSource.snapHandler : null;
+  let countingHandler = null;
+  if (snapHandler) {
+    countingHandler = function (tick, players, projectiles, events) {
+      pacing.snapshot();
+      return snapHandler.call(this, tick, players, projectiles, events);
+    };
+    snapSource.snapHandler = countingHandler;
+  }
   let sinceRefresh = 0;
   // Highest per-frame counts since the last refresh: effects come in bursts,
   // and the peak is what an optimisation has to bring down.
@@ -46,6 +60,7 @@ export function attachPerfOverlay(app) {
   // previous one; the engine has just stored that frame's draw call count.
   const onFrame = (ms) => {
     sampler.push(ms);
+    pacing.frame(ms);
     peakDraws = Math.max(peakDraws, app.stats.drawCalls.total);
     peakTriangles = Math.max(peakTriangles, frameTriangles);
     peakLights = Math.max(peakLights, app.stats.scene.lights || 0);
@@ -57,7 +72,7 @@ export function attachPerfOverlay(app) {
     el.textContent = formatPerf(
       sampler.summary(), peakDraws, peakTriangles, peakLights,
       device.width, device.height, device.maxPixelRatio,
-      sampler.slowFrames(), sampler.slowestFrame()
+      sampler.slowFrames(), sampler.slowestFrame(), pacing.summary()
     );
     peakDraws = 0;
     peakTriangles = 0;
@@ -69,6 +84,8 @@ export function attachPerfOverlay(app) {
     destroy() {
       app.off('frameupdate', onFrame);
       device.draw = draw;
+      // Only if nobody replaced the handler in the meantime.
+      if (countingHandler && snapSource.snapHandler === countingHandler) snapSource.snapHandler = snapHandler;
       el.remove();
     },
   };

@@ -388,6 +388,7 @@ The full history, numbers and rejected ideas are in `ROADMAP-FPS.md` in the repo
 
 - **Perf overlay**: add `?perf=1` to the URL.
   It shows average FPS, frame ms (p50/p95), draw calls, triangles, lights, render resolution and a slow-frame count.
+  In a room it also shows `snap N/s  rep R%  skip S%`: snapshots applied per second, the share of frames that got no snapshot (players are placed by snapshots only, so nothing but effects moved in them) and the share of snapshots never shown.
   The overlay is a separate chunk loaded with a dynamic import, so a session without the param runs none of its code.
 - **Quality presets**: `?quality=low|medium|high` (`client/src/quality.js`), default `high`.
   An unknown or missing value falls back to `high`.

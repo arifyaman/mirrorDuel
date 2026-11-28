@@ -90,6 +90,56 @@ export function createFrameSampler(capacity = FRAME_WINDOW) {
   };
 }
 
+// How the 60 Hz server snapshots line up with the rendered frames. Players are
+// placed by snapshots only (nothing moves them between two snapshots), so a
+// frame that got no snapshot shows them where the frame before did, and of two
+// snapshots that land in one frame only the second is ever seen. Both look like
+// a low or uneven frame rate although every frame was rendered on time.
+// snapshot() and frame() allocate nothing; summary() writes into one reused
+// object and starts the next period.
+export function createSnapshotPacing() {
+  const result = { snapshots: 0, perSecond: 0, repeated: 0, skipped: 0 };
+  let pending = 0; // snapshots since the last frame
+  let frames = 0;
+  let snapshots = 0;
+  let repeatedFrames = 0;
+  let skippedSnapshots = 0;
+  let elapsed = 0;
+  let seen = false;
+  return {
+    snapshot() {
+      pending++;
+      seen = true;
+    },
+    // Called once per rendered frame with the time since the previous one.
+    frame(ms) {
+      frames++;
+      if (ms > 0) elapsed += ms;
+      snapshots += pending;
+      if (pending === 0) repeatedFrames++;
+      else skippedSnapshots += pending - 1;
+      pending = 0;
+    },
+    // Since the last summary(): snapshots applied per second, the share of
+    // frames that got none (`repeated`) and the share of snapshots that were
+    // replaced before a frame showed them (`skipped`), both 0 to 1.
+    // Null until the first snapshot has arrived (not in a room yet).
+    summary() {
+      if (!seen) return null;
+      result.snapshots = snapshots;
+      result.perSecond = elapsed > 0 ? 1000 * snapshots / elapsed : 0;
+      result.repeated = frames > 0 ? repeatedFrames / frames : 0;
+      result.skipped = snapshots > 0 ? skippedSnapshots / snapshots : 0;
+      frames = 0;
+      snapshots = 0;
+      repeatedFrames = 0;
+      skippedSnapshots = 0;
+      elapsed = 0;
+      return result;
+    },
+  };
+}
+
 // Nearest-rank percentile of the first `count` values of an ascending array.
 export function percentile(sorted, count, fraction) {
   if (count <= 0) return 0;
@@ -111,9 +161,12 @@ export function trianglesForDraw(type, count, numInstances) {
   return tris * (numInstances > 0 ? numInstances : 1);
 }
 
-// The overlay text, one metric per line. The last line is only there once a
-// slow frame has been counted: how many, and how long the longest one took.
-export function formatPerf(summary, drawCalls, triangles, lights, width, height, pixelRatio, slow, slowest) {
+// The overlay text, one metric per line. The `snap` line is only there in a
+// room (`pacing` is a createSnapshotPacing() summary): snapshots per second,
+// the percentage of frames without one and the percentage of snapshots never
+// shown. The last line is only there once a slow frame has been counted: how
+// many, and how long the longest one took.
+export function formatPerf(summary, drawCalls, triangles, lights, width, height, pixelRatio, slow, slowest, pacing) {
   const lines = [
     `fps   ${summary.fps.toFixed(1)}`,
     `ms    ${summary.p50.toFixed(1)} p50  ${summary.p95.toFixed(1)} p95`,
@@ -122,6 +175,9 @@ export function formatPerf(summary, drawCalls, triangles, lights, width, height,
     `light ${lights}`,
     `res   ${width}x${height} @${pixelRatio.toFixed(2)}`,
   ];
+  if (pacing) {
+    lines.push(`snap  ${pacing.perSecond.toFixed(0)}/s  rep ${(100 * pacing.repeated).toFixed(0)}%  skip ${(100 * pacing.skipped).toFixed(0)}%`);
+  }
   if (slow > 0) lines.push(`slow  ${slow}  max ${slowest.toFixed(1)}`);
   return lines.join('\n');
 }

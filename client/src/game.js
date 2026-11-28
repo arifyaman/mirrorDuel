@@ -152,7 +152,7 @@ export class Game {
     // ?perf=1 only: the overlay code is a separate chunk that a normal session
     // never downloads or runs.
     if (perfEnabled(window.location.search)) {
-      import('./perf-overlay.js').then((m) => m.attachPerfOverlay(this.app));
+      import('./perf-overlay.js').then((m) => m.attachPerfOverlay(this.app, this.networkClient));
     }
   }
 
