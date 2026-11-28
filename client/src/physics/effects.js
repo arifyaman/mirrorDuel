@@ -24,6 +24,31 @@ function destroyParticle(entity) {
   mat.destroy();
 }
 
+// The short-lived particles (trail puffs, sparks, dash ghosts) are pooled the
+// same way: `physics[key]` is built on first use, `build` returns a new entity
+// with its own material, and at most `max` idle ones are kept.
+function particlePool(physics, key, build, max) {
+  if (!physics[key]) {
+    physics[key] = createPool(() => {
+      const entity = build();
+      physics.app.root.addChild(entity);
+      return entity;
+    }, max);
+  }
+  return physics[key];
+}
+
+// Parks a finished particle for reuse, or frees it when the pool is full.
+function retireParticle(pool, entity) {
+  entity.enabled = false;
+  if (!pool.release(entity)) destroyParticle(entity);
+}
+
+// Frees the idle particles of a pool, if that pool was ever built.
+function drainParticlePool(physics, key) {
+  if (physics[key]) physics[key].drain(destroyParticle);
+}
+
 // Death explosion look. The particles of one explosion share one material.
 const EXPLOSION_PARTICLES = 24;
 const EXPLOSION_DURATION_MS = 1200;
@@ -87,7 +112,7 @@ function updateDashTrails(physics, { ageStep, step }) {
     t.elapsed += ageStep;
     const elapsed = t.elapsed;
     if (effectDone(elapsed, t.duration)) {
-      retireDashGhost(physics, t.entity);
+      retireParticle(dashGhostPool(physics), t.entity);
       swapRemove(physics._dashTrails, i);
       continue;
     }
@@ -238,23 +263,15 @@ const FIRE_IMPACT_DRAG = 0.9;
 // being rebuilt about 36 times a second. Sized for three fireballs in the air.
 const FIRE_TRAIL_POOL_MAX = 48;
 
-function fireTrailPool(physics) {
-  if (!physics._fireTrailPool) {
-    physics._fireTrailPool = createPool(() => {
-      const entity = new Entity('fireTrail');
-      const material = makeFireParticleMaterial(FIRE_PALETTE[1].trail[0], FIRE_TRAIL_EMISSIVE_INTENSITY, FIRE_TRAIL_OPACITY);
-      entity.addComponent('render', { type: 'sphere', material, ...NO_SHADOW });
-      physics.app.root.addChild(entity);
-      return entity;
-    }, FIRE_TRAIL_POOL_MAX);
-  }
-  return physics._fireTrailPool;
+function buildFireTrail() {
+  const entity = new Entity('fireTrail');
+  const material = makeFireParticleMaterial(FIRE_PALETTE[1].trail[0], FIRE_TRAIL_EMISSIVE_INTENSITY, FIRE_TRAIL_OPACITY);
+  entity.addComponent('render', { type: 'sphere', material, ...NO_SHADOW });
+  return entity;
 }
 
-// Parks a finished puff for reuse, or frees it when the pool is full.
-function retireFireTrail(physics, entity) {
-  entity.enabled = false;
-  if (!fireTrailPool(physics).release(entity)) destroyParticle(entity);
+function fireTrailPool(physics) {
+  return particlePool(physics, '_fireTrailPool', buildFireTrail, FIRE_TRAIL_POOL_MAX);
 }
 
 // Embers and impact-burst particles are the same kind of spark (same material
@@ -263,17 +280,15 @@ function retireFireTrail(physics, entity) {
 // of three fireballs plus one burst.
 const FIRE_SPARK_POOL_MAX = 32;
 
+function buildFireSpark() {
+  const entity = new Entity('fireSpark');
+  const material = makeFireParticleMaterial(FIRE_PALETTE[1].sparks[0], FIRE_SPARK_EMISSIVE_INTENSITY, 1);
+  entity.addComponent('render', { type: 'sphere', material, ...NO_SHADOW });
+  return entity;
+}
+
 function fireSparkPool(physics) {
-  if (!physics._fireSparkPool) {
-    physics._fireSparkPool = createPool(() => {
-      const entity = new Entity('fireSpark');
-      const material = makeFireParticleMaterial(FIRE_PALETTE[1].sparks[0], FIRE_SPARK_EMISSIVE_INTENSITY, 1);
-      entity.addComponent('render', { type: 'sphere', material, ...NO_SHADOW });
-      physics.app.root.addChild(entity);
-      return entity;
-    }, FIRE_SPARK_POOL_MAX);
-  }
-  return physics._fireSparkPool;
+  return particlePool(physics, '_fireSparkPool', buildFireSpark, FIRE_SPARK_POOL_MAX);
 }
 
 // Hands out a spark at full strength. A reused spark still carries its faded
@@ -292,11 +307,6 @@ function acquireFireSpark(physics, color, scale, x, y, z) {
   return spark;
 }
 
-// Parks a finished spark for reuse, or frees it when the pool is full.
-function retireFireSpark(physics, entity) {
-  entity.enabled = false;
-  if (!fireSparkPool(physics).release(entity)) destroyParticle(entity);
-}
 
 // Unlit additive glow shared by the trail, the sparks and the impact burst.
 function makeFireParticleMaterial(color, emissiveIntensity, opacity) {
@@ -352,7 +362,7 @@ function updateFireTrail(physics, { ageStep, step }) {
     t.elapsed += ageStep;
     const elapsed = t.elapsed;
     if (effectDone(elapsed, t.duration)) {
-      retireFireTrail(physics, t.entity);
+      retireParticle(fireTrailPool(physics), t.entity);
       swapRemove(physics._fireTrails, i);
       continue;
     }
@@ -396,7 +406,7 @@ function updateFireSparks(physics, { frames, ageStep, step }) {
     p.elapsed += ageStep;
     const elapsed = p.elapsed;
     if (effectDone(elapsed, p.duration)) {
-      retireFireSpark(physics, p.entity);
+      retireParticle(fireSparkPool(physics), p.entity);
       swapRemove(physics._fireSparks, i);
       continue;
     }
@@ -448,7 +458,7 @@ function updateFireImpacts(physics, { frames, ageStep, step }) {
     const elapsed = imp.elapsed;
     if (effectDone(elapsed, imp.duration)) {
       for (const p of imp.particles) {
-        retireFireSpark(physics, p.entity);
+        retireParticle(fireSparkPool(physics), p.entity);
       }
       swapRemove(physics._fireImpacts, i);
       continue;
@@ -476,12 +486,12 @@ function clearFireTrail(physics) {
   physics._fireTrails.length = 0;
   // Idle puffs go too: this runs when the room is left, so nothing is kept
   // alive for a match that may never come.
-  if (physics._fireTrailPool) physics._fireTrailPool.drain(destroyParticle);
+  drainParticlePool(physics, '_fireTrailPool');
 }
 
 // Embers and impact bursts share one pool; draining it twice is harmless.
 function drainFireSparkPool(physics) {
-  if (physics._fireSparkPool) physics._fireSparkPool.drain(destroyParticle);
+  drainParticlePool(physics, '_fireSparkPool');
 }
 
 function clearFireSparks(physics) {
@@ -520,7 +530,7 @@ function clearDashTrails(physics) {
   physics._dashTrails.length = 0;
   // Idle ghosts go too: this runs when the room is left, so nothing is kept
   // alive for a match that may never come.
-  if (physics._dashGhostPool) physics._dashGhostPool.drain(destroyParticle);
+  drainParticlePool(physics, '_dashGhostPool');
 }
 
 // The crescent mesh and material are shared and cached, so only the entities go.
@@ -569,27 +579,19 @@ function dashGhostColorsFor(playerId) {
 // at once.
 const DASH_GHOST_POOL_MAX = 40;
 
-function dashGhostPool(physics) {
-  if (!physics._dashGhostPool) {
-    physics._dashGhostPool = createPool(() => {
-      const entity = new Entity('dashGhost');
-      const mat = new StandardMaterial();
-      mat.blendType = BLEND_NORMAL;
-      mat.alphaWrite = false;
-      // The material goes in with the component, so the box is built with it
-      // instead of with the default material that is then swapped out.
-      entity.addComponent('render', { type: 'box', material: mat, ...NO_SHADOW });
-      physics.app.root.addChild(entity);
-      return entity;
-    }, DASH_GHOST_POOL_MAX);
-  }
-  return physics._dashGhostPool;
+function buildDashGhost() {
+  const entity = new Entity('dashGhost');
+  const mat = new StandardMaterial();
+  mat.blendType = BLEND_NORMAL;
+  mat.alphaWrite = false;
+  // The material goes in with the component, so the box is built with it
+  // instead of with the default material that is then swapped out.
+  entity.addComponent('render', { type: 'box', material: mat, ...NO_SHADOW });
+  return entity;
 }
 
-// Parks a finished ghost for reuse, or frees it when the pool is full.
-function retireDashGhost(physics, entity) {
-  entity.enabled = false;
-  if (!dashGhostPool(physics).release(entity)) destroyParticle(entity);
+function dashGhostPool(physics) {
+  return particlePool(physics, '_dashGhostPool', buildDashGhost, DASH_GHOST_POOL_MAX);
 }
 
 export function createDashGhost(physics, playerId, x, y, z, angle) {
