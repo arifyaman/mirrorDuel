@@ -9,6 +9,7 @@ import { sameObstacleMap } from './obstacle-grid.js';
 import { buildObstacleGeometry } from './obstacle-mesh.js';
 import { buildBoxGeometry, majorGridBoxes, minorGridBoxes } from './grid-mesh.js';
 import { QUALITY_PRESETS, DEFAULT_QUALITY } from './quality.js';
+import { bloomGain, referenceSizeScale } from './bloom-brightness.js';
 import { applyLightClusterSettings } from './light-clusters.js';
 
 // Engine shadow filter for each quality.js shadowType name.
@@ -318,6 +319,35 @@ export class Scene {
     this.cameraFrame.bloom.intensity = quality.bloom ? BLOOM_INTENSITY : 0;
     this.cameraFrame.taa.enabled = quality.taa;
     this.cameraFrame.taa.jitter = 1;
+    if (!quality.bloom) {
+      // Without the bloom pass the picture would be much darker, not just
+      // less glowy (bloom-brightness.js). The compose pass multiplies the
+      // scene by the factor bloom would have given a large even area instead:
+      // one multiply per pixel in place of the whole bloom chain.
+      this.cameraFrame.grading.enabled = true;
+      this.cameraFrame.grading.brightness = this._bloomlessBrightness();
+      // The factor depends on the render size, like the bloom chain itself.
+      this.app.graphicsDevice.on('resizecanvas', this._onResizeBloomless, this);
+    }
+    this.cameraFrame.update();
+  }
+
+  // Brightness that stands in for the bloom pass on a preset without it: what
+  // the default preset's bloom adds to an even area in a window of this size.
+  _bloomlessBrightness() {
+    const device = this.app.graphicsDevice;
+    const scale = referenceSizeScale(
+      this.quality.maxPixelRatio,
+      QUALITY_PRESETS[DEFAULT_QUALITY].maxPixelRatio,
+      globalThis.devicePixelRatio
+    );
+    return bloomGain(BLOOM_INTENSITY, device.width * scale, device.height * scale);
+  }
+
+  _onResizeBloomless() {
+    const brightness = this._bloomlessBrightness();
+    if (brightness === this.cameraFrame.grading.brightness) return;
+    this.cameraFrame.grading.brightness = brightness;
     this.cameraFrame.update();
   }
 }

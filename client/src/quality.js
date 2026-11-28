@@ -6,6 +6,7 @@
 //   maxPixelRatio     cap on the render pixel ratio (graphicsDevice.maxPixelRatio)
 //   taa               temporal anti-aliasing on or off
 //   bloom             bloom pass on or off
+//                     (off: the scene is brightened to match instead, bloom-brightness.js)
 //   shadowResolution  size of the sun's shadow map in texels
 //   shadowDistance    world distance from the camera that gets sun shadows
 //   shadowType        'pcf1' | 'pcf3' | 'pcf5' shadow filtering
