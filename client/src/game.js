@@ -31,6 +31,7 @@ import { hitFlashStrength } from './hit-flash.js';
 import { shouldPlayDeathSound } from './round-result.js';
 import { forgetAbsentPlayers, deadPlayerLeft } from './snapshot-memory.js';
 import { OPPONENT_UNKNOWN, hasOpponent, nextOpponentState, opponentJustLeft, opponentPingVisible, statusLine } from './room-status.js';
+import { perfEnabled } from './perf-stats.js';
 
 const COOLDOWN_CIRCUMFERENCE = 2 * Math.PI * 32;
 const PITCH_BY_PLAYER = { 1: 1.0, 2: 0.92 };
@@ -111,6 +112,11 @@ export class Game {
 
   _onAppStarted() {
     this.scene.applyPostProcessing();
+    // ?perf=1 only: the overlay code is a separate chunk that a normal session
+    // never downloads or runs.
+    if (perfEnabled(window.location.search)) {
+      import('./perf-overlay.js').then((m) => m.attachPerfOverlay(this.app));
+    }
   }
 
   onStatus(state) {
