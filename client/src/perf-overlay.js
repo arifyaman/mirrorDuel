@@ -1,5 +1,6 @@
-// The ?perf=1 overlay: average FPS, frame time percentiles, draw calls,
-// triangles, lights and the render resolution, in the top-left corner.
+// The ?perf=1 overlay: average FPS, frame time percentiles, the count of slow
+// frames (hitches) and the longest of them, draw calls, triangles, lights and
+// the render resolution, in the top-left corner.
 // This module is only loaded (dynamic import in game.js) when the overlay is
 // asked for, so a normal session pays nothing for it: no listener, no DOM
 // node, no wrapped engine call.
@@ -55,7 +56,8 @@ export function attachPerfOverlay(app) {
     sinceRefresh = 0;
     el.textContent = formatPerf(
       sampler.summary(), peakDraws, peakTriangles, peakLights,
-      device.width, device.height, device.maxPixelRatio
+      device.width, device.height, device.maxPixelRatio,
+      sampler.slowFrames(), sampler.slowestFrame()
     );
     peakDraws = 0;
     peakTriangles = 0;

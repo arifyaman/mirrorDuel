@@ -15,6 +15,11 @@ export const FRAME_WINDOW = 120;
 // the page was paused in a debugger. They are left out of the statistics.
 export const MAX_FRAME_MS = 1000;
 
+// A frame counts as slow when it took longer than this many times the median
+// frame of the window. With vsync a frame that misses one refresh takes twice
+// the median, so 1.5 catches every missed refresh and no timer jitter.
+export const SLOW_FRAME_FACTOR = 1.5;
+
 // A fixed-size ring of the most recent frame intervals in milliseconds.
 // push() allocates nothing; summary() sorts a preallocated scratch copy and
 // writes into one reused result object.
@@ -24,9 +29,18 @@ export function createFrameSampler(capacity = FRAME_WINDOW) {
   const result = { frames: 0, fps: 0, p50: 0, p95: 0 };
   let count = 0;
   let next = 0;
+  // For the slow frame count: the median of the last summary() (0 = none yet,
+  // so the frames before the first summary are never counted as slow).
+  let median = 0;
+  let slow = 0;
+  let slowest = 0;
   return {
     push(ms) {
       if (!(ms > 0) || ms > MAX_FRAME_MS) return;
+      if (median > 0 && ms > SLOW_FRAME_FACTOR * median) {
+        slow++;
+        if (ms > slowest) slowest = ms;
+      }
       ring[next] = ms;
       next = (next + 1) % capacity;
       if (count < capacity) count++;
@@ -39,6 +53,7 @@ export function createFrameSampler(capacity = FRAME_WINDOW) {
         result.fps = 0;
         result.p50 = 0;
         result.p95 = 0;
+        median = 0;
         return result;
       }
       let total = 0;
@@ -50,11 +65,27 @@ export function createFrameSampler(capacity = FRAME_WINDOW) {
       result.fps = 1000 * count / total;
       result.p50 = percentile(sorted, count, 0.5);
       result.p95 = percentile(sorted, count, 0.95);
+      median = result.p50;
       return result;
+    },
+    // Frames since the start (or reset) that took over SLOW_FRAME_FACTOR
+    // times the median frame at the time. The percentiles hide a single long
+    // frame (a shader compile, a garbage collection) and forget it after the
+    // window; this count never forgets, so a hitch during a fight can still
+    // be read afterwards.
+    slowFrames() {
+      return slow;
+    },
+    // The longest of those slow frames in milliseconds, 0 when there is none.
+    slowestFrame() {
+      return slowest;
     },
     reset() {
       count = 0;
       next = 0;
+      median = 0;
+      slow = 0;
+      slowest = 0;
     },
   };
 }
@@ -80,14 +111,17 @@ export function trianglesForDraw(type, count, numInstances) {
   return tris * (numInstances > 0 ? numInstances : 1);
 }
 
-// The overlay text, one metric per line.
-export function formatPerf(summary, drawCalls, triangles, lights, width, height, pixelRatio) {
-  return [
+// The overlay text, one metric per line. The last line is only there once a
+// slow frame has been counted: how many, and how long the longest one took.
+export function formatPerf(summary, drawCalls, triangles, lights, width, height, pixelRatio, slow, slowest) {
+  const lines = [
     `fps   ${summary.fps.toFixed(1)}`,
     `ms    ${summary.p50.toFixed(1)} p50  ${summary.p95.toFixed(1)} p95`,
     `draws ${drawCalls}`,
     `tris  ${triangles}`,
     `light ${lights}`,
     `res   ${width}x${height} @${pixelRatio.toFixed(2)}`,
-  ].join('\n');
+  ];
+  if (slow > 0) lines.push(`slow  ${slow}  max ${slowest.toFixed(1)}`);
+  return lines.join('\n');
 }
