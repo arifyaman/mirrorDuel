@@ -1,8 +1,8 @@
-import { Color, Entity, StandardMaterial, BLEND_NORMAL } from 'playcanvas';
+import { Entity, StandardMaterial, BLEND_NORMAL } from 'playcanvas';
 import { createShieldEntity, destroyShield } from './shields.js';
 import { createDashGhost } from './effects.js';
 import { cleanupProjectiles } from './projectiles.js';
-import { playerPalette } from '../palette.js';
+import { playerPalette, INDICATOR_COLORS } from '../palette.js';
 import { toColor } from './to-color.js';
 import { isShieldActive } from '../game-constants.js';
 import {
@@ -17,6 +17,7 @@ const PLAYER_SCALE = 0.5;
 const PLAYER_LIGHT_HEIGHT = 0.8;
 const PLAYER_LIGHT_RANGE = 6;
 const PLAYER_LIGHT_DEFAULT_INTENSITY = 3.0;
+const INDICATOR_EMISSIVE_INTENSITY = 1.5;
 
 // Flash state last written to each player entity's body material. A new entity
 // has no entry, so its first snapshot always applies the idle look.
@@ -209,9 +210,9 @@ function createGlowingPlayer(physics, id, color, emissiveColor, lightColor, ligh
   const indicator = new Entity('indicator' + id);
   indicator.addComponent('render', { type: 'box' });
   const indMat = new StandardMaterial();
-  indMat.diffuse = new Color(0.0, 1.0, 0.3);
-  indMat.emissive = new Color(0.0, 1.0, 0.4);
-  indMat.emissiveIntensity = 1.5;
+  indMat.diffuse = toColor(INDICATOR_COLORS.diffuse);
+  indMat.emissive = toColor(INDICATOR_COLORS.emissive);
+  indMat.emissiveIntensity = INDICATOR_EMISSIVE_INTENSITY;
   indMat.update();
   indicator.render.material = indMat;
   indicator.setLocalScale(1.1, 1.1, 0.2);

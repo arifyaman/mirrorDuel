@@ -36,7 +36,13 @@ One item is implemented per iteration, and new ideas are appended as they come u
 - [ ] `spawnFireTrailSegment` in `effects.js` still builds its core/edge mix with a hand-written `new Color(...)`; replace it together with the planned quantised mix steps.
 - [ ] `scene.js` and `ui.js` carry about 20 literal `new Color(r, g, b)` values (floor, grid, walls, obstacles, health bar tiers); move them to a named `SCENE_COLORS` table of triples so the arena look is tuned in one file.
 - [ ] Engine classes import fine under `node --test` (no canvas needed for `Color`, `Vec3`, `Quat`); use that to unit test small engine-side helpers such as the camera follow maths and the health bar tier pick.
-- [ ] `players.js` forward indicator colour (`0, 1, 0.3` / `0, 1, 0.4`) is a literal next to palette-driven colours; name it in `palette.js` as a shared `indicator` colour.
+- [x] The forward indicator's green is now `INDICATOR_COLORS` (`diffuse` / `emissive`) in `palette.js`, built through `toColor` in `players.js`, with its emissive intensity named; same values, pinned by a unit test.
+- [ ] Verify in a browser that the opponent's forward indicator strip is the same bright green as before.
+- [ ] Each player creates its own indicator material although the colour is shared; check whether one module-level material (never destroyed with a player) is simpler than the per-player create/destroy.
+- [ ] The indicator is only shown on the opponent; check on a small screen whether the green strip is still readable against the blue player's glow shell, and widen it slightly if not (cosmetic only).
+- [ ] `players.js` still has literal scales and offsets for the indicator (`1.1, 1.1, 0.2` at `z = -0.3`) and the edge overlay (`0.52`); name them next to `PLAYER_SCALE`.
+- [ ] `players.js` no longer imports `Color` (dropped as unused with the indicator change); check the other files in `client/src/physics` and `client/src` for unused engine imports the same way.
+- [ ] `INDICATOR_COLORS.diffuse` and `.emissive` differ only by 0.1 in blue; check in a browser whether one triple is enough.
 - [ ] Shield and slash shaders receive palette triples via `setParameter`; check that they pass the frozen palette array directly (no per-spawn copy) and document that the engine does not mutate it.
 - [ ] `spawnFireTrailSegment` allocates a `Color` per trail puff for the core/edge mix; quantise the mix to a few precomputed steps per player so a puff allocates only its material.
 - [ ] The slash crescent and shield shaders may still carry their own per-player colour literals; grep the shader sources for hard-coded `vec3(` colours and route them through uniforms fed from `palette.js`.

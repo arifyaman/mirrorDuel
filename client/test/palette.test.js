@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { hexToRgb } from '../src/color.js';
-import { PLAYER_PALETTE, NEUTRAL_PALETTE, playerPalette } from '../src/palette.js';
+import { PLAYER_PALETTE, NEUTRAL_PALETTE, INDICATOR_COLORS, playerPalette } from '../src/palette.js';
 
 const RGB_KEYS = ['explosion', 'body', 'glow', 'light', 'shield', 'slashCore', 'slashEdge'];
 
@@ -106,4 +106,19 @@ test('fire particle colours: in-range trail and spark triples, tinted per player
   assert.deepEqual([...PLAYER_PALETTE[2].fireTrailCore], [0.75, 0.9, 1]);
   assert.deepEqual([...PLAYER_PALETTE[2].fireTrailEdge], [0.15, 0.4, 1]);
   assert.deepEqual(PLAYER_PALETTE[2].fireSparks.map((v) => [...v]), [[0.8, 0.95, 1], [0.3, 0.6, 1], [0.1, 0.35, 1]]);
+});
+
+test('the forward indicator is a frozen green that neither player colour can be mistaken for', () => {
+  assert.ok(Object.isFrozen(INDICATOR_COLORS));
+  assert.deepEqual([...INDICATOR_COLORS.diffuse], [0, 1, 0.3]);
+  assert.deepEqual([...INDICATOR_COLORS.emissive], [0, 1, 0.4]);
+  for (const k of ['diffuse', 'emissive']) {
+    const [r, g, b] = INDICATOR_COLORS[k];
+    assert.ok(Object.isFrozen(INDICATOR_COLORS[k]), k);
+    assert.ok(g > r && g > b, `${k} is green-dominant`);
+    for (const id of [1, 2]) {
+      const body = PLAYER_PALETTE[id].body;
+      assert.ok(g > body[1], `${k} is greener than player ${id}'s body`);
+    }
+  }
 });

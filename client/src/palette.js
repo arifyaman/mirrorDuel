@@ -74,6 +74,14 @@ export const NEUTRAL_PALETTE = entry({
   fireSparks: [[0.95, 0.95, 0.95], [0.6, 0.6, 0.6], [0.35, 0.35, 0.35]],
 });
 
+// Forward indicator strip on the opponent's box. Deliberately the same green
+// for every player: it marks facing, not ownership, and green is far from both
+// the red and the blue body colour.
+export const INDICATOR_COLORS = Object.freeze({
+  diffuse: Object.freeze([0, 1, 0.3]),
+  emissive: Object.freeze([0, 1, 0.4]),
+});
+
 export function playerPalette(id) {
   return PLAYER_PALETTE[id] || NEUTRAL_PALETTE;
 }
