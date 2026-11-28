@@ -21,6 +21,16 @@ function destroyParticle(entity) {
   mat.destroy();
 }
 
+// Death explosion look. The particles of one explosion share one material.
+const EXPLOSION_PARTICLES = 24;
+const EXPLOSION_DURATION_MS = 1200;
+const EXPLOSION_EMISSIVE = 2.0;
+
+function destroyExplosion(exp) {
+  for (const p of exp.particles) p.entity.destroy();
+  exp.material.destroy();
+}
+
 export function updateExplosions(physics, dt) {
   const now = performance.now();
   const frames = frameStep(dt);
@@ -29,9 +39,7 @@ export function updateExplosions(physics, dt) {
     const exp = physics._explosions[i];
     const elapsed = now - exp.startTime;
     if (elapsed >= exp.duration) {
-      for (const p of exp.particles) {
-        destroyParticle(p.entity);
-      }
+      destroyExplosion(exp);
       swapRemove(physics._explosions, i);
       continue;
     }
@@ -54,11 +62,10 @@ export function updateExplosions(physics, dt) {
       p.entity.translate(p.vx * step, p.vy * step, p.vz * step);
       const s = p.initialScale * decay;
       p.entity.setLocalScale(s, s, s);
-      const mat = p.entity.render.material;
-      mat.opacity = decay;
-      mat.emissiveIntensity = decay * 2.0;
-      mat.update();
     }
+    exp.material.opacity = decay;
+    exp.material.emissiveIntensity = decay * EXPLOSION_EMISSIVE;
+    exp.material.update();
   }
 }
 
@@ -122,26 +129,23 @@ export function updateHurtBounces(physics, dt) {
   }
 }
 
-export function createExplosion(physics, x, y, z, hexColor) {
-  const color = new Color(
-    parseInt(hexColor.slice(1, 3), 16) / 255,
-    parseInt(hexColor.slice(3, 5), 16) / 255,
-    parseInt(hexColor.slice(5, 7), 16) / 255
-  );
-  const count = 24;
+export function createExplosion(physics, x, y, z, rgb) {
+  // Every particle of one explosion fades on the same curve, so they share a
+  // single material: one material update per frame instead of one per particle.
+  const color = new Color(rgb[0], rgb[1], rgb[2]);
+  const material = new StandardMaterial();
+  material.diffuse = color;
+  material.emissive = color;
+  material.emissiveIntensity = EXPLOSION_EMISSIVE;
+  material.opacity = 1;
+  material.blendType = BLEND_NORMAL;
+  material.alphaWrite = false;
+  material.update();
   const particles = [];
-  for (let i = 0; i < count; i++) {
+  for (let i = 0; i < EXPLOSION_PARTICLES; i++) {
     const e = new Entity('explode');
     e.addComponent('render', { type: 'sphere' });
-    const mat = new StandardMaterial();
-    mat.diffuse = color;
-    mat.emissive = color;
-    mat.emissiveIntensity = 2.0;
-    mat.opacity = 1;
-    mat.blendType = BLEND_NORMAL;
-    mat.alphaWrite = false;
-    mat.update();
-    e.render.material = mat;
+    e.render.material = material;
     const scale = 0.05 + Math.random() * 0.15;
     e.setLocalScale(scale, scale, scale);
     e.setPosition(x + (Math.random() - 0.5) * 0.2, y + (Math.random() - 0.5) * 0.2, z + (Math.random() - 0.5) * 0.2);
@@ -149,17 +153,16 @@ export function createExplosion(physics, x, y, z, hexColor) {
     const speed = 1.5 + Math.random() * 3;
     const theta = Math.random() * Math.PI * 2;
     const phi = Math.random() * Math.PI;
-    const initialScale = scale;
     particles.push({
       entity: e,
-      initialScale,
+      initialScale: scale,
       vx: Math.sin(phi) * Math.cos(theta) * speed,
       vy: Math.sin(phi) * Math.sin(theta) * speed,
       vz: Math.cos(phi) * speed,
       nextDirChange: 20 + Math.random() * 80,
     });
   }
-  physics._explosions.push({ particles, startTime: performance.now(), duration: 1200 });
+  physics._explosions.push({ particles, material, startTime: performance.now(), duration: EXPLOSION_DURATION_MS });
 }
 
 // ---- Fireball trail / sparks / impact ----
@@ -399,11 +402,7 @@ export function clearFireParticles(physics) {
 export function clearAllEffects(physics) {
   clearFireParticles(physics);
 
-  for (const exp of physics._explosions) {
-    for (const p of exp.particles) {
-      destroyParticle(p.entity);
-    }
-  }
+  for (const exp of physics._explosions) destroyExplosion(exp);
   physics._explosions.length = 0;
 
   for (const t of physics._dashTrails) {

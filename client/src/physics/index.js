@@ -85,8 +85,8 @@ export class Physics {
     this._hurtBounces.set(id, { offset: 0, velocity: 4.0 });
   }
 
-  createExplosion(x, y, z, hexColor) {
-    createExplosion(this, x, y, z, hexColor);
+  createExplosion(x, y, z, rgb) {
+    createExplosion(this, x, y, z, rgb);
   }
 
   spawnCrescentSlash(options) {

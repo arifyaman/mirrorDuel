@@ -171,7 +171,7 @@ export class Game {
         const died = p.health <= 0 && prev > 0;
         this.scene.addCameraShake(hitShakeStrength(prev - p.health, isMe, died));
         if (died) {
-          this.physics.createExplosion(p.x, p.y, p.z, playerPalette(p.id).hex);
+          this.physics.createExplosion(p.x, p.y, p.z, playerPalette(p.id).explosion);
           this.ui.showDeathLabel(isMe);
           this.audio.playDeath();
         }
