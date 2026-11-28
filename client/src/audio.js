@@ -15,6 +15,8 @@ export const READY_TICK_STAGGER = 0.04;
 // hard jump of the gain cuts a playing waveform mid-cycle, which is heard as a
 // click; with this constant the gain settles (95%) in about 20ms.
 export const MASTER_GAIN_SMOOTHING = 0.007;
+// Master volume used until the player has stored one.
+export const DEFAULT_VOLUME = 0.6;
 
 // Procedural sci-fi SFX synth. No audio files — everything is generated on the
 // fly with oscillators + filtered noise + gain envelopes, reusing PlayCanvas's
@@ -22,18 +24,21 @@ export const MASTER_GAIN_SMOOTHING = 0.007;
 export class AudioEngine {
   constructor(app) {
     this.ctx = app && app.soundManager ? app.soundManager.context : null;
-    this._noiseBuffer = null;
     // Audio-context time before which no further ready tick may start.
     this._readyTickFreeAt = 0;
 
     const storedVolume = parseFloat(localStorage.getItem(STORAGE_VOLUME_KEY));
-    this.volume = isNaN(storedVolume) ? 0.6 : storedVolume;
+    // A stale or tampered stored value must not push the master gain out of 0..1.
+    this.volume = isNaN(storedVolume) ? DEFAULT_VOLUME : Math.max(0, Math.min(1, storedVolume));
     this.muted = localStorage.getItem(STORAGE_MUTED_KEY) === '1';
 
     if (this.ctx) {
       this.masterGain = this.ctx.createGain();
       this.masterGain.gain.value = this.muted ? 0 : this.volume;
       this.masterGain.connect(this.ctx.destination);
+      // Built up front (one second of samples) so the first whoosh or impact in a
+      // fight does not pay for it.
+      this._noiseBuffer = this._createNoiseBuffer();
     }
   }
 
@@ -73,22 +78,20 @@ export class AudioEngine {
     return !this.ctx || this.muted;
   }
 
-  // Cached 1s white-noise buffer, sliced/played back for whoosh/impact texture.
-  _getNoiseBuffer() {
-    if (this._noiseBuffer) return this._noiseBuffer;
+  // 1s of white noise, looped and filtered for whoosh/impact texture.
+  _createNoiseBuffer() {
     const ctx = this.ctx;
     const buffer = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
     const data = buffer.getChannelData(0);
     for (let i = 0; i < data.length; i++) {
       data[i] = Math.random() * 2 - 1;
     }
-    this._noiseBuffer = buffer;
     return buffer;
   }
 
   _noiseSource() {
     const src = this.ctx.createBufferSource();
-    src.buffer = this._getNoiseBuffer();
+    src.buffer = this._noiseBuffer;
     src.loop = true;
     return src;
   }

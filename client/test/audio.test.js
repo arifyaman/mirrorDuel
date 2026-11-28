@@ -1,12 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-globalThis.localStorage = { getItem: () => null, setItem: () => {} };
-const { AudioEngine, READY_TICK_FREQS, READY_TICK_GAIN, READY_TICK_STAGGER, MASTER_GAIN_SMOOTHING } = await import('../src/audio.js');
+const stored = {};
+globalThis.localStorage = { getItem: (k) => (k in stored ? stored[k] : null), setItem: () => {} };
+const { DEFAULT_VOLUME, AudioEngine, READY_TICK_FREQS, READY_TICK_GAIN, READY_TICK_STAGGER, MASTER_GAIN_SMOOTHING } = await import('../src/audio.js');
 
 // Minimal Web Audio stub that records what gets scheduled.
 function fakeApp() {
-  const log = { oscillators: [], gains: [], sources: [], disconnects: 0 };
+  const log = { oscillators: [], gains: [], sources: [], buffers: [], disconnects: 0 };
   const param = () => {
     const p = { value: 0, ramps: [], targets: [], cancels: [] };
     p.cancelScheduledValues = (t) => { p.cancels.push(t); };
@@ -20,7 +21,7 @@ function fakeApp() {
   const context = {
     currentTime: 0,
     sampleRate: 8,
-    createBuffer(channels, length) { const data = new Float32Array(length); return { getChannelData: () => data }; },
+    createBuffer(channels, length) { const data = new Float32Array(length); const b = { getChannelData: () => data }; log.buffers.push(b); return b; },
     createBufferSource() { const src = node({ start() {}, stop() {} }); log.sources.push(src); return src; },
     createBiquadFilter() { return node({ type: '', frequency: param(), Q: param() }); },
     destination: node({}),
@@ -168,4 +169,36 @@ test('a volume change while muted is stored but leaves the master gain silent', 
   audio.setMuted(false);
   assert.equal(master.targets[1].v, 0.9);
   assert.doesNotThrow(() => { const a = new AudioEngine(null); a.setMuted(true); a.setVolume(0.5); });
+});
+
+test('the noise buffer is built once at construction and shared by every noise sound', () => {
+  const { app, log } = fakeApp();
+  const audio = new AudioEngine(app);
+  assert.equal(log.buffers.length, 1, 'built before any sound plays');
+  const data = log.buffers[0].getChannelData(0);
+  assert.ok(data.some((v) => v !== 0), 'filled with noise');
+  assert.ok(data.every((v) => v >= -1 && v <= 1));
+  audio.playDash();
+  audio.playDash();
+  audio.playDeath();
+  assert.equal(log.buffers.length, 1, 'no sound builds another buffer');
+  assert.ok(log.sources.length > 0);
+  assert.ok(log.sources.every((s) => s.buffer === log.buffers[0]));
+  assert.doesNotThrow(() => new AudioEngine(null));
+});
+
+test('the stored volume is clamped to 0..1 on load', () => {
+  const load = (value) => {
+    if (value === null) delete stored.mirrorDuel_volume;
+    else stored.mirrorDuel_volume = value;
+    const { app, log } = fakeApp();
+    const audio = new AudioEngine(app);
+    delete stored.mirrorDuel_volume;
+    return { volume: audio.volume, gain: log.gains[0].gain.value };
+  };
+  assert.deepEqual(load('0.25'), { volume: 0.25, gain: 0.25 });
+  assert.deepEqual(load('7'), { volume: 1, gain: 1 });
+  assert.deepEqual(load('-3'), { volume: 0, gain: 0 });
+  assert.deepEqual(load('abc'), { volume: DEFAULT_VOLUME, gain: DEFAULT_VOLUME });
+  assert.deepEqual(load(null), { volume: DEFAULT_VOLUME, gain: DEFAULT_VOLUME });
 });

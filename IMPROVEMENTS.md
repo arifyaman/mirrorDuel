@@ -107,12 +107,17 @@ One item is implemented per iteration, and new ideas are appended as they come u
 - [ ] Verify in a browser that muting and unmuting mid-fight behaves as expected: silence at once on mute, the unmute click is heard, and the next combat sound plays normally.
 - [ ] `audio.js`: the `play*` methods still each start with their own `if (!this.ctx) return;`, which is now redundant with the `_silent()` check in the building blocks; remove them (keep the one in `playSkillReady`, which reads the clock).
 - [ ] `audio.js`: the mute state is only read from `localStorage` at construction; if two tabs are open, the second tab's mute button can show a stale state. Listen for the `storage` event or accept it and document it.
-- [ ] `audio.js`: `_getNoiseBuffer` fills 1s of noise on the first whoosh, in the middle of a fight; build it at construction (or on the first user gesture) so the first dash has no hitch.
+- [x] `audio.js`: the 1s noise buffer is built in the `AudioEngine` constructor (at game start-up) instead of on the first whoosh or impact in a fight. (`_createNoiseBuffer()` runs once when an audio context exists; `_noiseSource()` just reads the field. Covered by a unit test.)
 - [ ] `audio-button.js`: check that the button's icon and `aria-pressed`/title reflect the muted state on load, and add a keyboard shortcut hint if one exists.
 - [x] `audio.js`: `setVolume`/`setMuted` jumped `masterGain.gain.value` instantly, which can click; they now glide it with `setTargetAtTime` (`MASTER_GAIN_SMOOTHING`, settles in about 20ms), covered by 2 unit tests.
 - [ ] Verify in a browser that muting in the middle of a long sound (death, perfect block) fades without a click, and that the unmute click sound is still clearly heard through the 20ms glide.
 - [ ] `audio-button.js`: if a volume slider is ever added, `setVolume` writes `localStorage` on every input event; debounce the write.
-- [ ] `audio.js`: stored volume is not clamped on load (`parseFloat` of a tampered or stale value can exceed 1 or be negative); clamp it to 0..1 in the constructor.
+- [x] `audio.js`: the stored volume is clamped to 0..1 on load, and the fallback is a named `DEFAULT_VOLUME` (0.6, unchanged). Covered by a unit test.
+- [ ] Verify in a browser that the first dash and the first fireball impact of a session sound the same as later ones, now that the noise buffer exists before the first sound.
+- [ ] `audio.js`: the noise loop always starts at sample 0, so every whoosh and impact uses the same noise; start each source at a random offset (`src.start(t0, Math.random())`) for a little variation.
+- [ ] `audio.js`: the stored mute flag is read as `=== '1'` and the volume with `parseFloat`; wrap both `localStorage` reads and writes in a try/catch so a browser with storage blocked (private mode, strict cookie settings) still gets sound instead of an exception at start-up.
+- [ ] `audio.js`: an `AudioContext` can still be `suspended` when the first sound is requested (no user gesture yet); check `ctx.state` and skip or resume instead of scheduling into a stalled clock.
+- [ ] `test/audio.test.js`: the fake Web Audio context is useful beyond this file; move it to `test/helpers/fake-audio.js` once a second test file needs it.
 - [ ] Ready tick: a room reset zeroes all cooldowns and currently plays up to three ticks at once; decide whether to suppress the cue on reset or replace it with one "round start" chime.
 - [ ] `ui.js`: unit test `_updateCooldowns` edge detection (first draw never counts as ready, ready fires once per cooldown) with a small DOM stub.
 - [ ] `audio.js`: `_tone` and `_noiseBurst` duplicate the gain envelope and cleanup code; share one envelope helper.
