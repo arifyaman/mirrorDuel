@@ -2,6 +2,7 @@ import { SKILLS } from './skills.js';
 import { REDUCED_MOTION_QUERY } from './reduced-motion.js';
 import { trapFocus } from './focus-trap.js';
 import { inertBackground } from './background-inert.js';
+import { createDialogFade, DIALOG_FADE_CSS } from './dialog-fade.js';
 
 const STYLE_ID = 'help-modal-styles';
 const HEADING_ID = 'help-heading';
@@ -41,14 +42,14 @@ function ensureStyles() {
     }
     #help-backdrop {
       opacity: 0;
-      transition: opacity 0.2s ease-out;
+      transition: opacity ${DIALOG_FADE_CSS} ease-out;
     }
     #help-backdrop.visible {
       opacity: 1;
     }
     #help-panel {
       transform: scale(0.92);
-      transition: transform 0.2s ease-out;
+      transition: transform ${DIALOG_FADE_CSS} ease-out;
     }
     #help-backdrop.visible #help-panel {
       transform: scale(1);
@@ -82,6 +83,7 @@ export class HelpModal {
     this.button = this._createButton();
     const { backdrop, closeBtn } = this._createModal();
     this.backdrop = backdrop;
+    this._fade = createDialogFade(backdrop);
     this.closeBtn = closeBtn;
     this._onKeyDown = e => {
       if (e.key === 'Escape' && this.isOpen) this.close();
@@ -307,10 +309,7 @@ export class HelpModal {
     this.isOpen = true;
     // The page behind (canvas, HUD, the "?" button) is out of reach of Tab and a screen reader while open.
     this._releaseBackground = inertBackground(this.backdrop);
-    this.backdrop.style.display = 'flex';
-    // force reflow so the transition triggers
-    void this.backdrop.offsetHeight;
-    this.backdrop.classList.add('visible');
+    this._fade.show();
     if (this.audio) this.audio.playUiClick();
     // Move focus into the dialog, so Enter, Space and Escape all close it.
     this.closeBtn.focus();
@@ -323,17 +322,15 @@ export class HelpModal {
     // Drop focus from both buttons, so game keys (Space is dash) cannot reopen or re-close the help.
     this.closeBtn.blur();
     this.button.blur();
-    this.backdrop.classList.remove('visible');
+    this._fade.hide();
     if (this.audio) this.audio.playUiClick();
-    setTimeout(() => {
-      if (!this.isOpen) this.backdrop.style.display = 'none';
-    }, 200);
   }
 
   destroy() {
     window.removeEventListener('keydown', this._onKeyDown);
     this._releaseFocusTrap();
     this._releaseBackground();
+    this._fade.cancel();
     if (this.button && this.button.parentNode) this.button.parentNode.removeChild(this.button);
     if (this.backdrop && this.backdrop.parentNode) this.backdrop.parentNode.removeChild(this.backdrop);
   }

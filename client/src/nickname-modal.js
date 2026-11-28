@@ -1,6 +1,7 @@
 import { REDUCED_MOTION_QUERY } from './reduced-motion.js';
 import { trapFocus } from './focus-trap.js';
 import { inertBackground } from './background-inert.js';
+import { createDialogFade, DIALOG_FADE_CSS } from './dialog-fade.js';
 import { cleanNickname, limitNicknameInput, MAX_NICKNAME_LENGTH } from './nickname.js';
 
 const STYLE_ID = 'nickname-modal-styles';
@@ -19,14 +20,14 @@ function ensureStyles() {
   style.textContent = `
     #nickname-backdrop {
       opacity: 0;
-      transition: opacity 0.2s ease-out;
+      transition: opacity ${DIALOG_FADE_CSS} ease-out;
     }
     #nickname-backdrop.visible {
       opacity: 1;
     }
     #nickname-panel {
       transform: scale(0.92);
-      transition: transform 0.2s ease-out;
+      transition: transform ${DIALOG_FADE_CSS} ease-out;
     }
     #nickname-backdrop.visible #nickname-panel {
       transform: scale(1);
@@ -89,6 +90,7 @@ export class NicknameModal {
     this._releaseBackground = () => {};
     const { backdrop, input, hint, submitBtn } = this._createModal();
     this.backdrop = backdrop;
+    this._fade = createDialogFade(backdrop);
     this.input = input;
     this.hint = hint;
     this.submitBtn = submitBtn;
@@ -306,9 +308,7 @@ export class NicknameModal {
     this.isOpen = true;
     // The page behind (canvas, HUD, help button) is out of reach of Tab and a screen reader while open.
     this._releaseBackground = inertBackground(this.backdrop);
-    this.backdrop.style.display = 'flex';
-    void this.backdrop.offsetHeight;
-    this.backdrop.classList.add('visible');
+    this._fade.show();
 
     // Select the suggested text so typing immediately replaces it.
     requestAnimationFrame(() => {
@@ -323,15 +323,13 @@ export class NicknameModal {
     // Drop focus, so game keys (Space, Enter) no longer reach the input or the button.
     this.input.blur();
     this.submitBtn.blur();
-    this.backdrop.classList.remove('visible');
-    setTimeout(() => {
-      if (!this.isOpen) this.backdrop.style.display = 'none';
-    }, 200);
+    this._fade.hide();
   }
 
   destroy() {
     this._releaseFocusTrap();
     this._releaseBackground();
+    this._fade.cancel();
     if (this.backdrop && this.backdrop.parentNode) this.backdrop.parentNode.removeChild(this.backdrop);
   }
 }
