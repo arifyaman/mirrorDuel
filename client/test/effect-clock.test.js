@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { frameStep, ageStepMs, shrinkTo, dragFactor, MAX_EFFECT_DT, REFERENCE_FPS } from '../src/effect-clock.js';
+import { frameStep, ageStepMs, shrinkTo, dragFactor, lifeLeft, effectDone, MAX_EFFECT_DT, REFERENCE_FPS } from '../src/effect-clock.js';
 
 const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} != ${b}`);
 
@@ -61,4 +61,36 @@ test('a second of drag is the same at 60Hz and 144Hz', () => {
   let at144 = 1;
   for (let i = 0; i < 144; i++) at144 *= dragFactor(0.95, frameStep(1 / 144));
   near(at60, at144);
+});
+
+test('an effect starts at full life and fades linearly', () => {
+  near(lifeLeft(0, 600), 1);
+  near(lifeLeft(150, 600), 0.75);
+  near(lifeLeft(300, 600), 0.5);
+  near(lifeLeft(-5, 600), 1);
+});
+
+test('an effect is removed exactly when its life reaches zero, never while visible', () => {
+  for (const duration of [220, 320, 420, 600, 1200]) {
+    assert.equal(lifeLeft(duration, duration), 0);
+    assert.equal(effectDone(duration, duration), true);
+    assert.equal(effectDone(duration + 50, duration), true);
+    // Stepping at 60Hz: every frame before removal is still alive, and the
+    // last drawn frame is at most one frame of fade away from zero.
+    let elapsed = 0;
+    let last = 1;
+    while (!effectDone(elapsed, duration)) {
+      last = lifeLeft(elapsed, duration);
+      assert.ok(last > 0 && last <= 1);
+      elapsed += ageStepMs(frameStep(1 / 60));
+    }
+    assert.ok(last <= ageStepMs(1) / duration + 1e-9, `popped out at ${last}`);
+  }
+});
+
+test('a broken duration ends the effect instead of producing NaN', () => {
+  for (const duration of [0, -1, NaN]) {
+    assert.equal(lifeLeft(10, duration), 0);
+    assert.equal(effectDone(0, duration), true);
+  }
 });

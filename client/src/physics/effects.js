@@ -4,7 +4,7 @@ import { createPool } from '../pool.js';
 import { PLAYER_PALETTE, playerPalette } from '../palette.js';
 import { toColor } from './to-color.js';
 import { gradientRgb } from '../color.js';
-import { REFERENCE_STEP, clampEffectDt, frameStep, ageStepMs, shrinkTo, dragFactor } from '../effect-clock.js';
+import { REFERENCE_STEP, clampEffectDt, frameStep, ageStepMs, shrinkTo, dragFactor, lifeLeft, effectDone } from '../effect-clock.js';
 import { stepHurtBounce } from '../hurt-bounce.js';
 import { slashExpired, slashSweep, slashAlpha } from '../slash-timing.js';
 import { SLASH_HEIGHT, SLASH_SCALE_X, SLASH_SCALE_Z, slashSpawnX, slashSpawnZ, buildCrescentGeometry } from '../slash-placement.js';
@@ -52,13 +52,12 @@ export function updateExplosions(physics, dt) {
     const exp = physics._explosions[i];
     exp.elapsed += elapsedStep;
     const elapsed = exp.elapsed;
-    if (elapsed >= exp.duration) {
+    if (effectDone(elapsed, exp.duration)) {
       destroyExplosion(exp);
       swapRemove(physics._explosions, i);
       continue;
     }
-    const t = elapsed / exp.duration;
-    const decay = 1 - t;
+    const decay = lifeLeft(elapsed, exp.duration);
     for (const p of exp.particles) {
       if (elapsed > p.nextDirChange) {
         const jitter = randomRange(EXPLOSION_KICK_MIN, EXPLOSION_KICK_RANGE);
@@ -89,12 +88,12 @@ export function updateDashTrails(physics, dt) {
     const t = physics._dashTrails[i];
     t.elapsed += ageStep;
     const elapsed = t.elapsed;
-    if (elapsed >= t.duration) {
+    if (effectDone(elapsed, t.duration)) {
       destroyParticle(t.entity);
       swapRemove(physics._dashTrails, i);
       continue;
     }
-    const alpha = 1 - elapsed / t.duration;
+    const alpha = lifeLeft(elapsed, t.duration);
     const mat = t.entity.render.material;
     mat.opacity = alpha * DASH_GHOST_OPACITY;
     mat.emissiveIntensity = alpha * DASH_GHOST_EMISSIVE_INTENSITY;
@@ -351,12 +350,12 @@ export function updateFireTrail(physics, dt) {
     const t = physics._fireTrails[i];
     t.elapsed += ageStep;
     const elapsed = t.elapsed;
-    if (elapsed >= t.duration) {
+    if (effectDone(elapsed, t.duration)) {
       retireFireTrail(physics, t.entity);
       swapRemove(physics._fireTrails, i);
       continue;
     }
-    const alpha = 1 - elapsed / t.duration;
+    const alpha = lifeLeft(elapsed, t.duration);
     const mat = t.entity.render.material;
     mat.opacity = alpha * FIRE_TRAIL_OPACITY;
     mat.emissiveIntensity = alpha * FIRE_TRAIL_EMISSIVE_INTENSITY;
@@ -398,12 +397,12 @@ export function updateFireSparks(physics, dt) {
     const p = physics._fireSparks[i];
     p.elapsed += ageStep;
     const elapsed = p.elapsed;
-    if (elapsed >= p.duration) {
+    if (effectDone(elapsed, p.duration)) {
       retireFireSpark(physics, p.entity);
       swapRemove(physics._fireSparks, i);
       continue;
     }
-    const decay = 1 - elapsed / p.duration;
+    const decay = lifeLeft(elapsed, p.duration);
     p.vx *= drag;
     p.vy -= FIRE_SPARK_GRAVITY * frames;
     p.vz *= drag;
@@ -450,14 +449,14 @@ export function updateFireImpacts(physics, dt) {
     const imp = physics._fireImpacts[i];
     imp.elapsed += ageStep;
     const elapsed = imp.elapsed;
-    if (elapsed >= imp.duration) {
+    if (effectDone(elapsed, imp.duration)) {
       for (const p of imp.particles) {
         retireFireSpark(physics, p.entity);
       }
       swapRemove(physics._fireImpacts, i);
       continue;
     }
-    const decay = 1 - elapsed / imp.duration;
+    const decay = lifeLeft(elapsed, imp.duration);
     const drag = dragFactor(FIRE_IMPACT_DRAG, frames);
     for (const p of imp.particles) {
       p.vx *= drag;

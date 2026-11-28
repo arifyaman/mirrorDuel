@@ -23,6 +23,19 @@ export function ageStepMs(frames) {
   return (frames / REFERENCE_FPS) * 1000;
 }
 
+// Remaining life of a timed effect: 1 when it spawns, 0 at `duration`, linear
+// in between. Every particle effect drives its opacity and glow from this, and
+// is removed by `effectDone` at the same instant, so nothing is removed while
+// still visible. Both take the same units (the effects use milliseconds).
+export function lifeLeft(elapsed, duration) {
+  if (!(duration > 0) || elapsed >= duration) return 0;
+  return elapsed <= 0 ? 1 : 1 - elapsed / duration;
+}
+
+export function effectDone(elapsed, duration) {
+  return lifeLeft(elapsed, duration) === 0;
+}
+
 // Scale factor for a particle that shrinks as it fades but never vanishes:
 // 1 while `alpha` (remaining life) is 1, `minFraction` when it reaches 0,
 // linear in between. Used by the fire trail puffs and the dash ghosts.
