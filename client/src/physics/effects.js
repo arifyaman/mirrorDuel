@@ -4,7 +4,8 @@ import { createPool } from '../pool.js';
 import { PLAYER_PALETTE, playerPalette } from '../palette.js';
 import { toColor } from './to-color.js';
 import { gradientRgb } from '../color.js';
-import { clampEffectDt, effectTick, shrinkTo, dragFactor, lifeLeft, effectDone } from '../effect-clock.js';
+import { clampEffectDt, effectTick, shrinkTo, dragFactor } from '../effect-clock.js';
+import { stepEffects } from '../effect-step.js';
 import { stepHurtBounce } from '../hurt-bounce.js';
 import { slashExpired, slashSweep, slashAlpha } from '../slash-timing.js';
 import { SLASH_HEIGHT, SLASH_SCALE_X, SLASH_SCALE_Z, slashSpawnX, slashSpawnZ, buildCrescentGeometry } from '../slash-placement.js';
@@ -84,60 +85,50 @@ function destroyExplosion(exp) {
   exp.material.destroy();
 }
 
-function updateExplosions(physics, { frames, ageStep, step }) {
-  const drag = dragFactor(EXPLOSION_DRAG, frames);
-  for (let i = physics._explosions.length - 1; i >= 0; i--) {
-    const exp = physics._explosions[i];
-    exp.elapsed += ageStep;
-    const elapsed = exp.elapsed;
-    if (effectDone(elapsed, exp.duration)) {
-      destroyExplosion(exp);
-      swapRemove(physics._explosions, i);
-      continue;
+function stepExplosion(exp, decay, { step }, drag) {
+  const elapsed = exp.elapsed;
+  for (const p of exp.particles) {
+    if (elapsed > p.nextDirChange) {
+      const jitter = randomRange(EXPLOSION_KICK_MIN, EXPLOSION_KICK_RANGE);
+      const dir = randomDirection();
+      p.vx += dir.x * jitter;
+      p.vy += dir.y * jitter;
+      p.vz += dir.z * jitter;
+      p.nextDirChange = elapsed + randomRange(EXPLOSION_KICK_INTERVAL_MIN_MS, EXPLOSION_KICK_INTERVAL_RANGE_MS);
     }
-    const decay = lifeLeft(elapsed, exp.duration);
-    for (const p of exp.particles) {
-      if (elapsed > p.nextDirChange) {
-        const jitter = randomRange(EXPLOSION_KICK_MIN, EXPLOSION_KICK_RANGE);
-        const dir = randomDirection();
-        p.vx += dir.x * jitter;
-        p.vy += dir.y * jitter;
-        p.vz += dir.z * jitter;
-        p.nextDirChange = elapsed + randomRange(EXPLOSION_KICK_INTERVAL_MIN_MS, EXPLOSION_KICK_INTERVAL_RANGE_MS);
-      }
-      p.vx *= drag;
-      p.vy *= drag;
-      p.vz *= drag;
-      p.entity.translate(p.vx * step, p.vy * step, p.vz * step);
-      const s = p.initialScale * decay;
-      p.entity.setLocalScale(s, s, s);
-    }
-    exp.material.opacity = decay;
-    exp.material.emissiveIntensity = decay * EXPLOSION_EMISSIVE;
-    exp.material.update();
+    p.vx *= drag;
+    p.vy *= drag;
+    p.vz *= drag;
+    p.entity.translate(p.vx * step, p.vy * step, p.vz * step);
+    const s = p.initialScale * decay;
+    p.entity.setLocalScale(s, s, s);
   }
+  exp.material.opacity = decay;
+  exp.material.emissiveIntensity = decay * EXPLOSION_EMISSIVE;
+  exp.material.update();
 }
 
-function updateDashTrails(physics, { ageStep, step }) {
-  for (let i = physics._dashTrails.length - 1; i >= 0; i--) {
-    const t = physics._dashTrails[i];
-    t.elapsed += ageStep;
-    const elapsed = t.elapsed;
-    if (effectDone(elapsed, t.duration)) {
-      retireParticle(dashGhostPool(physics), t.entity);
-      swapRemove(physics._dashTrails, i);
-      continue;
-    }
-    const alpha = lifeLeft(elapsed, t.duration);
-    const mat = t.entity.render.material;
-    mat.opacity = alpha * DASH_GHOST_OPACITY;
-    mat.emissiveIntensity = alpha * DASH_GHOST_EMISSIVE_INTENSITY;
-    mat.update();
+function updateExplosions(physics, tick) {
+  stepEffects(physics._explosions, physics, tick, destroyExplosion, stepExplosion, dragFactor(EXPLOSION_DRAG, tick.frames));
+}
 
-    t.entity.translate(t.driftX * alpha * step, t.driftY * alpha * step, t.driftZ * alpha * step);
-    const s = DASH_GHOST_SCALE * shrinkTo(DASH_GHOST_MIN_SCALE_FRACTION, alpha);
-    t.entity.setLocalScale(s, s, s);
-  }
+function finishDashGhost(t, physics) {
+  retireParticle(dashGhostPool(physics), t.entity);
+}
+
+function stepDashGhost(t, alpha, { step }) {
+  const mat = t.entity.render.material;
+  mat.opacity = alpha * DASH_GHOST_OPACITY;
+  mat.emissiveIntensity = alpha * DASH_GHOST_EMISSIVE_INTENSITY;
+  mat.update();
+
+  t.entity.translate(t.driftX * alpha * step, t.driftY * alpha * step, t.driftZ * alpha * step);
+  const s = DASH_GHOST_SCALE * shrinkTo(DASH_GHOST_MIN_SCALE_FRACTION, alpha);
+  t.entity.setLocalScale(s, s, s);
+}
+
+function updateDashTrails(physics, tick) {
+  stepEffects(physics._dashTrails, physics, tick, finishDashGhost, stepDashGhost);
 }
 
 function updateSlashes(physics, dt) {
@@ -368,26 +359,23 @@ export function spawnFireTrailSegment(physics, ownerId, x, y, z) {
   });
 }
 
-function updateFireTrail(physics, { ageStep, step }) {
-  for (let i = physics._fireTrails.length - 1; i >= 0; i--) {
-    const t = physics._fireTrails[i];
-    t.elapsed += ageStep;
-    const elapsed = t.elapsed;
-    if (effectDone(elapsed, t.duration)) {
-      retireParticle(fireTrailPool(physics), t.entity);
-      swapRemove(physics._fireTrails, i);
-      continue;
-    }
-    const alpha = lifeLeft(elapsed, t.duration);
-    const mat = t.entity.render.material;
-    mat.opacity = alpha * FIRE_TRAIL_OPACITY;
-    mat.emissiveIntensity = alpha * FIRE_TRAIL_EMISSIVE_INTENSITY;
-    mat.update();
+function finishFireTrail(t, physics) {
+  retireParticle(fireTrailPool(physics), t.entity);
+}
 
-    t.entity.translate(t.driftX * alpha * step, t.driftY * alpha * step, t.driftZ * alpha * step);
-    const s = t.initialScale * shrinkTo(FIRE_TRAIL_MIN_SCALE_FRACTION, alpha);
-    t.entity.setLocalScale(s, s, s);
-  }
+function stepFireTrail(t, alpha, { step }) {
+  const mat = t.entity.render.material;
+  mat.opacity = alpha * FIRE_TRAIL_OPACITY;
+  mat.emissiveIntensity = alpha * FIRE_TRAIL_EMISSIVE_INTENSITY;
+  mat.update();
+
+  t.entity.translate(t.driftX * alpha * step, t.driftY * alpha * step, t.driftZ * alpha * step);
+  const s = t.initialScale * shrinkTo(FIRE_TRAIL_MIN_SCALE_FRACTION, alpha);
+  t.entity.setLocalScale(s, s, s);
+}
+
+function updateFireTrail(physics, tick) {
+  stepEffects(physics._fireTrails, physics, tick, finishFireTrail, stepFireTrail);
 }
 
 export function spawnFireSpark(physics, ownerId, x, y, z) {
@@ -411,29 +399,31 @@ export function spawnFireSpark(physics, ownerId, x, y, z) {
   });
 }
 
-function updateFireSparks(physics, { frames, ageStep, step }) {
-  const drag = dragFactor(FIRE_SPARK_DRAG, frames);
-  for (let i = physics._fireSparks.length - 1; i >= 0; i--) {
-    const p = physics._fireSparks[i];
-    p.elapsed += ageStep;
-    const elapsed = p.elapsed;
-    if (effectDone(elapsed, p.duration)) {
-      retireParticle(fireSparkPool(physics), p.entity);
-      swapRemove(physics._fireSparks, i);
-      continue;
-    }
-    const decay = lifeLeft(elapsed, p.duration);
-    p.vx *= drag;
-    p.vy -= FIRE_SPARK_GRAVITY * frames;
-    p.vz *= drag;
-    p.entity.translate(p.vx * step, p.vy * step, p.vz * step);
-    const s = p.initialScale * decay;
-    p.entity.setLocalScale(s, s, s);
-    const mat = p.entity.render.material;
-    mat.opacity = decay;
-    mat.emissiveIntensity = decay * FIRE_SPARK_EMISSIVE_INTENSITY;
-    mat.update();
-  }
+function finishFireSpark(p, physics) {
+  retireParticle(fireSparkPool(physics), p.entity);
+}
+
+// Moves one spark by its velocity and fades its size, opacity and glow with
+// `decay`. Shared by the embers and the impact burst particles.
+function moveAndFadeSpark(p, decay, step) {
+  p.entity.translate(p.vx * step, p.vy * step, p.vz * step);
+  const s = p.initialScale * decay;
+  p.entity.setLocalScale(s, s, s);
+  const mat = p.entity.render.material;
+  mat.opacity = decay;
+  mat.emissiveIntensity = decay * FIRE_SPARK_EMISSIVE_INTENSITY;
+  mat.update();
+}
+
+function stepFireSpark(p, decay, { frames, step }, drag) {
+  p.vx *= drag;
+  p.vy -= FIRE_SPARK_GRAVITY * frames;
+  p.vz *= drag;
+  moveAndFadeSpark(p, decay, step);
+}
+
+function updateFireSparks(physics, tick) {
+  stepEffects(physics._fireSparks, physics, tick, finishFireSpark, stepFireSpark, dragFactor(FIRE_SPARK_DRAG, tick.frames));
 }
 
 // (dirX, dirZ) is the fireball's travel direction: the whole burst leans that
@@ -461,34 +451,22 @@ export function spawnFireImpactBurst(physics, ownerId, x, y, z, dirX = 0, dirZ =
   physics._fireImpacts.push({ particles, elapsed: 0, duration: FIRE_IMPACT_DURATION_MS });
 }
 
-function updateFireImpacts(physics, { frames, ageStep, step }) {
-  // Depends only on the frame, so it is worked out once for every burst.
-  const drag = dragFactor(FIRE_IMPACT_DRAG, frames);
-  for (let i = physics._fireImpacts.length - 1; i >= 0; i--) {
-    const imp = physics._fireImpacts[i];
-    imp.elapsed += ageStep;
-    const elapsed = imp.elapsed;
-    if (effectDone(elapsed, imp.duration)) {
-      for (const p of imp.particles) {
-        retireParticle(fireSparkPool(physics), p.entity);
-      }
-      swapRemove(physics._fireImpacts, i);
-      continue;
-    }
-    const decay = lifeLeft(elapsed, imp.duration);
-    for (const p of imp.particles) {
-      p.vx *= drag;
-      p.vy *= drag;
-      p.vz *= drag;
-      p.entity.translate(p.vx * step, p.vy * step, p.vz * step);
-      const s = p.initialScale * decay;
-      p.entity.setLocalScale(s, s, s);
-      const mat = p.entity.render.material;
-      mat.opacity = decay;
-      mat.emissiveIntensity = decay * FIRE_SPARK_EMISSIVE_INTENSITY;
-      mat.update();
-    }
+function finishFireImpact(imp, physics) {
+  for (const p of imp.particles) finishFireSpark(p, physics);
+}
+
+function stepFireImpact(imp, decay, { step }, drag) {
+  for (const p of imp.particles) {
+    p.vx *= drag;
+    p.vy *= drag;
+    p.vz *= drag;
+    moveAndFadeSpark(p, decay, step);
   }
+}
+
+function updateFireImpacts(physics, tick) {
+  // The drag depends only on the frame, so it is worked out once for every burst.
+  stepEffects(physics._fireImpacts, physics, tick, finishFireImpact, stepFireImpact, dragFactor(FIRE_IMPACT_DRAG, tick.frames));
 }
 
 function clearFireTrail(physics) {
