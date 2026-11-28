@@ -3,6 +3,7 @@ package room
 import (
 	"log"
 	"strings"
+	"sync"
 	"unicode"
 
 	"mirror-duel-server-go/internal/config"
@@ -25,7 +26,17 @@ type SessionIface interface {
 }
 
 // RoomManager handles matchmaking, input routing, tick loop, and state broadcast.
+//
+// It is called from several goroutines at once: one per connected session
+// (HandleMessage, HandleDisconnect), the tick loop (Update) and the HTTP
+// health handler (PlayerCount). mu makes those entry points take turns, so
+// the room list, each room's player map and each player's input buffer are
+// only ever touched by one goroutine at a time. The unexported helpers and
+// CleanupEmptyRooms expect the caller to hold mu. Nothing blocks while it is
+// held: session sends only enqueue. A room's own lock is always taken after
+// mu, never before.
 type RoomManager struct {
+	mu              sync.Mutex
 	Config          *config.Config
 	Rooms           []*GameSession
 	NextRoomID      int
@@ -46,6 +57,8 @@ func NewRoomManager(cfg *config.Config) *RoomManager {
 
 // HandleMessage routes incoming messages to the appropriate handler.
 func (m *RoomManager) HandleMessage(session SessionIface, msg *network.SessionMessage) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
 	switch msg.Type {
 	case network.MSGJoinRoom:
 		m.handleJoinRoom(session, msg.Payload)
@@ -259,6 +272,8 @@ func (m *RoomManager) handlePlayerInput(session SessionIface, payload []byte) {
 
 // Update is called every frame by the game loop.
 func (m *RoomManager) Update(dt float32) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
 	m.TickAccumulator += dt * 1000 // convert seconds to ms
 	for m.TickAccumulator >= 16.67 {
 		m.TickAccumulator -= 16.67
@@ -301,6 +316,8 @@ func (m *RoomManager) broadcast() {
 // ID alone would remove a player from the wrong room once more than one
 // room exists.
 func (m *RoomManager) HandleDisconnect(session SessionIface) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
 	for i, room := range m.Rooms {
 		room.mu.Lock()
 		playerID := 0
@@ -331,6 +348,7 @@ func (m *RoomManager) HandleDisconnect(session SessionIface) {
 
 // CleanupEmptyRooms removes rooms with no players connected.
 // Called periodically during the tick step to prevent room accumulation.
+// The caller must hold m.mu (the tick step does).
 func (m *RoomManager) CleanupEmptyRooms() {
 	for i := len(m.Rooms) - 1; i >= 0; i-- {
 		room := m.Rooms[i]
@@ -347,11 +365,15 @@ func (m *RoomManager) CleanupEmptyRooms() {
 
 // Cleanup removes all rooms.
 func (m *RoomManager) Cleanup() {
+	m.mu.Lock()
+	defer m.mu.Unlock()
 	m.Rooms = nil
 }
 
 // PlayerCount returns the total number of connected players.
 func (m *RoomManager) PlayerCount() int {
+	m.mu.Lock()
+	defer m.mu.Unlock()
 	count := 0
 	for _, room := range m.Rooms {
 		count += len(room.Players)
