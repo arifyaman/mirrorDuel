@@ -102,7 +102,7 @@ A 3D arena-style 1v1 multiplayer game built with PlayCanvas (client) and Go WebT
 - **Boundary Walls**: Semi-transparent red walls at arena edges
 - **Obstacles**: Solid gray 1x1x1 blocking cubes, server-driven from a 20x20 PNG map file (see Map System below); block both player movement and projectiles
 - **Lighting**:
-  - Directional light (sun): white (0.9, 0.9, 1.0), intensity 2.5, 2048 shadow resolution, 30 unit distance
+  - Directional light (sun): white (0.9, 0.9, 1.0), intensity 2.5, 1024 shadow resolution, 30 unit distance
   - Point lights per player and projectile for glow effects
   - Ambient fill + TAA with bloom (intensity 0.1)
 - **Camera**: Follows player midpoint (2+ players) or single player with 0.4 lerp factor

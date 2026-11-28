@@ -72,7 +72,7 @@ Full-screen cost:
 ### Optimisations, in priority order
 
 - [x] (a) Cap the device pixel ratio at about 1.5 by default: not needed, the effective ratio is already 1 (see the baseline). Raising the cap to 1.5 would cost up to 2.25x the pixels on HiDPI displays, so the default stays at 1 (iteration 2, no code change).
-- [ ] (b) Shadow map 2048 -> 1024 and a tighter `shadowDistance` (currently 30; work out the real camera-to-far-arena-corner distance, including the zoom-out when players are far apart).
+- [x] (b) Shadow map 2048 -> 1024 on the default preset (iteration 4). `shadowDistance` stays at 30: it cannot be tightened, see "Shadow reach" below.
 - [ ] (c) TAA and bloom cost: read the engine's `CameraFrame` passes, count the bloom mip passes for `blurLevel` 16, reduce the levels or drop bloom if 0.1 intensity is not visible; check whether TAA forces extra passes (depth prepass, history copy).
 - [ ] (d) Omni lights: confirm no shadow casting, tighten the player light range (6) if the falloff allows, consider `quality` switch for the projectile light.
 - [ ] (e) Obstacle cubes: one merged mesh (or batch group) for all cubes instead of one draw per cube in both the forward and the shadow pass.
@@ -85,12 +85,42 @@ Full-screen cost:
 - [ ] (h) DOM writes in `ui.js`: ring `stroke-dashoffset` is set on every snapshot while a skill cools down (unavoidable while animating, but can be quantised), name label transforms are already diffed.
 - [ ] (i) Hidden entities and shared resources: the shield creates a `ShaderMaterial` per player per room (shared program, separate material), player materials are per player; check nothing is recreated per spawn and that hidden things are disabled, not just transparent.
 - [ ] (j) Player glow and edge layers: two extra boxes per player (one blended); check whether the indicator of the local player is meant to be drawn (AGENTS.md says opponent only, the code enables it for both).
+- [ ] (l) Found in iteration 4, a look issue rather than an FPS one, left alone for now: sun shadows switch off (hard cut) when the camera zooms out, see "Shadow reach" below. Needs a decision by a person looking at it in a browser.
 - [ ] (k) Snapshot-rate work that could be skipped: `ui.update()` re-positions health bars and labels on every snapshot even when nothing moved.
 
 ### Final
 
 - [ ] Review all changes for regressions (shadows, obstacles, lights, overlay off by default).
 - [ ] Final summary section: what changed, expected impact, what to profile by hand with `?perf=1` and `?quality=low` vs `high`.
+
+## Shadow reach (iteration 4, computed with `client/src/shadow-reach.js`, not seen in a browser)
+
+The engine cuts directional shadows off where the view depth (distance along the camera's forward axis) exceeds `shadowDistance`, with a hard cut and no fade.
+It fits the shadow map to a sphere around the camera frustum from the near plane to `shadowDistance`, so the texel size depends on `shadowDistance`, the window aspect ratio and the resolution, not on the size of the arena.
+The camera is aimed once and only translated afterwards, so its forward axis is fixed and the depth of a floor point does not depend on x.
+
+| Camera | View depth of the far floor edge (z = -10) |
+|--------|--------------------------------------------|
+| Rest (0, 10, 16) | 27.61 |
+| Following the players fully towards the near edge (z = 20) | 31.00 |
+| Following the players fully towards the far edge (z = 12) | 24.22 |
+| Zoomed out, players 17.2 apart (zoom 1.58) | 38.47 |
+| Zoomed out, players in opposite corners (zoom 2.46) | 55.19 |
+
+Consequences:
+
+- 30 is already about the minimum: the rest camera needs 27.6, and the far row loses its shadows once the camera has followed the players more than 2.8 units towards the near edge (midpoint z above 7).
+  Any tighter static value would drop shadows at the far side in normal play, so the distance is unchanged.
+- A per-frame distance that tracks the camera was rejected: the shadow map is snapped to whole texels only while the fitted radius is constant, so a changing distance would make the shadow edges crawl whenever the camera moves in z.
+- Already the case before this run: the zoom-out starts when the players are 10 apart, the far floor edge passes depth 30 when they are about 11.6 apart, and the arena centre passes it at about 17.2 apart, so from there on the players' own shadows are gone.
+
+Shadow texel size at `shadowDistance` 30 (world units per texel):
+
+| Resolution | 16:9 window | 21:9 window | Texels across a 0.5 unit player |
+|------------|-------------|-------------|---------------------------------|
+| 2048 (old default) | 0.0287 | 0.0341 | 17 |
+| 1024 (default and `medium`) | 0.0575 | 0.0682 | 8.7 |
+| 512 (`low`) | 0.1149 | 0.1364 | 4.4 |
 
 ## Results log
 
@@ -99,9 +129,11 @@ Full-screen cost:
 | 1 | Perf overlay | No render change. Overlay chunk 0.92 kB (0.61 kB gzip), loaded only with `?perf=1`. Tests 370 -> 384. |
 | 2 | Quality presets + scene wiring | Default (`high`) is unchanged: 2048 shadow map, distance 30, PCF3, TAA on, bloom 0.10. `medium`: 1024 shadow map (1/4 of the texels), bloom pass off. `low`: 512 shadow map (1/16 of the texels), PCF1 filtering (a single shadow lookup instead of the 3x3 PCF kernel), TAA and bloom off. Pixel ratio and projectile light fields exist but are not applied yet. Tests 384 -> 395. Not seen in a browser. |
 | 3 | Pixel ratio cap + projectile light switch | Default (`high`) and `medium` are unchanged: ratio 1, one omni light per fireball. `low`: ratio 0.75, so 0.5625x the pixels in every full-screen pass and every fragment shader (1920x1080 -> 1440x810), and 0 omni lights per fireball (lights with both players firing: 5 -> 3). Side effect on the default path: at a browser zoom below 100% (devicePixelRatio < 1) the canvas render size was already smaller than its CSS size, and aiming and name labels were projected with the render size; they now use the CSS size. Tests 395 -> 401. Not seen in a browser. |
+| 4 | (b) Shadow map 2048 -> 1024 | Default (`high`) shadow map: 4.19M -> 1.05M texels rendered and cleared per frame (1/4), 15 shadow draws unchanged. Texel size at 16:9 doubles from 0.029 to 0.058 world units, filtered by the same 3x3 PCF, so shadow edges are about 0.06 units softer. `high` and `medium` now differ only by bloom. `shadowDistance` unchanged at 30 (see "Shadow reach"). Tests 401 -> 407. Not seen in a browser. |
 
 ## Ideas rejected
 
 - Using the engine's `MiniStats` for the overlay: it pulls in its own render pass, textures and a graph per stat, so it changes the draw call count it reports, and it does not show p50/p95.
 - Reading `app.stats.frame.triangles` for the triangle count: always 0 in the production engine build, which is the one that ships.
 - Setting `maxPixelRatio` to 1.5 by default (candidate a): the client never raised the engine default of 1, so 1.5 would increase the pixel count on HiDPI displays instead of capping it, and it would break mouse aiming until `input.js` is changed.
+- Tightening `shadowDistance` below 30, statically or per frame (candidate b): the far arena edge is 27.6 deep at rest and 31 with the camera following, and a per-frame value makes shadow edges crawl (see "Shadow reach").

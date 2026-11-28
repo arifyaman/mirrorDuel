@@ -36,13 +36,16 @@ export const QUALITY_PRESETS = Object.freeze({
     shadowType: 'pcf3',
     projectileLights: true,
   }),
-  // The default: the visuals the game has always shipped with.
+  // The default. Its shadow map was 2048 until the FPS pass (ROADMAP-FPS.md,
+  // item b); the rest is what the game has always shipped with.
+  // shadowDistance stays at 30 in every preset: shadow-reach.js shows the far
+  // edge of the arena is already 27.6 units deep from the rest camera.
   high: Object.freeze({
     name: 'high',
     maxPixelRatio: 1,
     taa: true,
     bloom: true,
-    shadowResolution: 2048,
+    shadowResolution: 1024,
     shadowDistance: 30,
     shadowType: 'pcf3',
     projectileLights: true,
