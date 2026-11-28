@@ -79,8 +79,10 @@ export class HelpModal {
     this.audio = audio;
     this.isOpen = false;
     this._releaseBackground = () => {};
-    this._createButton();
-    this._createModal();
+    this.button = this._createButton();
+    const { backdrop, closeBtn } = this._createModal();
+    this.backdrop = backdrop;
+    this.closeBtn = closeBtn;
     this._onKeyDown = e => {
       if (e.key === 'Escape' && this.isOpen) this.close();
     };
@@ -91,13 +93,13 @@ export class HelpModal {
 
   _createButton() {
     // A real button, so it is reachable with Tab and reacts to Enter and Space.
-    this.button = document.createElement('button');
-    this.button.id = 'help-button';
-    this.button.type = 'button';
-    this.button.title = 'How to play';
-    this.button.setAttribute('aria-label', 'How to play');
-    this.button.setAttribute('aria-haspopup', 'dialog');
-    this.button.style.cssText = `
+    const button = document.createElement('button');
+    button.id = 'help-button';
+    button.type = 'button';
+    button.title = 'How to play';
+    button.setAttribute('aria-label', 'How to play');
+    button.setAttribute('aria-haspopup', 'dialog');
+    button.style.cssText = `
       position: fixed;
       top: 40px;
       right: 40px;
@@ -126,9 +128,10 @@ export class HelpModal {
     glyph.id = 'help-button-glyph';
     glyph.setAttribute('aria-hidden', 'true');
     glyph.textContent = '?';
-    this.button.appendChild(glyph);
-    this.button.addEventListener('click', () => this.open());
-    document.body.appendChild(this.button);
+    button.appendChild(glyph);
+    button.addEventListener('click', () => this.open());
+    document.body.appendChild(button);
+    return button;
   }
 
   // One help section for a skill: key badge (upper-cased, in the skill colour),
@@ -150,9 +153,9 @@ export class HelpModal {
   }
 
   _createModal() {
-    this.backdrop = document.createElement('div');
-    this.backdrop.id = 'help-backdrop';
-    this.backdrop.style.cssText = `
+    const backdrop = document.createElement('div');
+    backdrop.id = 'help-backdrop';
+    backdrop.style.cssText = `
       position: fixed;
       inset: 0;
       background: rgba(0,0,0,0.75);
@@ -163,16 +166,16 @@ export class HelpModal {
       z-index: 300;
       pointer-events: auto;
     `;
-    this.backdrop.addEventListener('click', e => {
-      if (e.target === this.backdrop) this.close();
+    backdrop.addEventListener('click', e => {
+      if (e.target === backdrop) this.close();
     });
 
-    this.panel = document.createElement('div');
-    this.panel.id = 'help-panel';
-    this.panel.setAttribute('role', 'dialog');
-    this.panel.setAttribute('aria-modal', 'true');
-    this.panel.setAttribute('aria-labelledby', HEADING_ID);
-    this.panel.style.cssText = `
+    const panel = document.createElement('div');
+    panel.id = 'help-panel';
+    panel.setAttribute('role', 'dialog');
+    panel.setAttribute('aria-modal', 'true');
+    panel.setAttribute('aria-labelledby', HEADING_ID);
+    panel.style.cssText = `
       position: relative;
       width: 520px;
       max-width: 90vw;
@@ -186,12 +189,12 @@ export class HelpModal {
       color: #fff;
     `;
 
-    this.closeBtn = document.createElement('button');
-    this.closeBtn.id = 'help-close';
-    this.closeBtn.type = 'button';
-    this.closeBtn.setAttribute('aria-label', 'Close help');
-    this.closeBtn.textContent = '\u00D7';
-    this.closeBtn.style.cssText = `
+    const closeBtn = document.createElement('button');
+    closeBtn.id = 'help-close';
+    closeBtn.type = 'button';
+    closeBtn.setAttribute('aria-label', 'Close help');
+    closeBtn.textContent = '\u00D7';
+    closeBtn.style.cssText = `
       position: absolute;
       top: 12px;
       right: 16px;
@@ -205,8 +208,8 @@ export class HelpModal {
       line-height: 1;
       user-select: none;
     `;
-    this.closeBtn.addEventListener('click', () => this.close());
-    this.panel.appendChild(this.closeBtn);
+    closeBtn.addEventListener('click', () => this.close());
+    panel.appendChild(closeBtn);
 
     const heading = document.createElement('div');
     heading.id = HEADING_ID;
@@ -226,7 +229,7 @@ export class HelpModal {
       background-clip: text;
     `;
     heading.textContent = 'How to Play';
-    this.panel.appendChild(heading);
+    panel.appendChild(heading);
 
     const intro = document.createElement('div');
     intro.style.cssText = `
@@ -238,7 +241,7 @@ export class HelpModal {
       opacity: 0.9;
     `;
     intro.textContent = 'Win by draining your opponent\u2019s health to zero.';
-    this.panel.appendChild(intro);
+    panel.appendChild(intro);
 
     const content = document.createElement('div');
     content.innerHTML = `
@@ -291,10 +294,11 @@ export class HelpModal {
         </div>
       </div>
     `;
-    this.panel.appendChild(content);
+    panel.appendChild(content);
 
-    this.backdrop.appendChild(this.panel);
-    document.body.appendChild(this.backdrop);
+    backdrop.appendChild(panel);
+    document.body.appendChild(backdrop);
+    return { backdrop, closeBtn };
   }
 
   open() {

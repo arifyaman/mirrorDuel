@@ -25,10 +25,12 @@ test('the help button and the close control are real, labelled buttons', () => {
 
 test('the help panel is a dialog labelled by its heading', () => {
   const modal = new HelpModal(null);
-  assert.equal(modal.panel.getAttribute('role'), 'dialog');
-  assert.equal(modal.panel.getAttribute('aria-modal'), 'true');
-  const headingId = modal.panel.getAttribute('aria-labelledby');
-  assert.ok(modal.panel.children.some(child => child.id === headingId));
+  // The panel is the backdrop's only child; the modal itself keeps no reference to it.
+  const [panel] = modal.backdrop.children;
+  assert.equal(panel.getAttribute('role'), 'dialog');
+  assert.equal(panel.getAttribute('aria-modal'), 'true');
+  const headingId = panel.getAttribute('aria-labelledby');
+  assert.ok(panel.children.some(child => child.id === headingId));
 });
 
 test('opening moves focus to the close button, closing drops focus from both buttons', () => {
