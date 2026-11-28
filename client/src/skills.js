@@ -11,6 +11,6 @@ export const SKILLS = Object.freeze({
   slash: skill('Slash', 'Click', '#44ffee'),
 });
 
-// HUD indicator order (Skill 1..3). Slash has no ring: it uses the world-space
+// HUD ring order (fire, dash, shield). Slash has no ring: it uses the world-space
 // bar under the player instead.
 export const HUD_SKILLS = Object.freeze([SKILLS.fire, SKILLS.dash, SKILLS.shield]);

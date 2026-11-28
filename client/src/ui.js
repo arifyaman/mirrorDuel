@@ -33,6 +33,9 @@ const BANNER_LOSE_COLOR = '#ff2244';
 const BANNER_WIN_COLOR = '#00ff88';
 // Banner text scales with the viewport so it stays on one line on a phone.
 const BANNER_FONT_SIZE = 'clamp(32px, 10vw, 72px)';
+// The banner pops in slightly oversized and settles while it fades in.
+const BANNER_START_SCALE = 1.15;
+const BANNER_TRANSITION = 'opacity 0.3s ease-in, transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1)';
 const ICON_DIM_TRANSITION = 'opacity 0.12s ease-out';
 // Low-health vignette: red edge glow on the local player's screen once their health
 // drops into the red health-bar band. It deepens as health falls and breathes slowly.
@@ -332,7 +335,7 @@ export class UI {
     this.container = document.createElement('div');
     this.container.style.cssText = 'position:fixed;bottom:30px;right:20px;pointer-events:none;z-index:100;width:' + (halfSide * 2 + ringSize) + 'px;height:' + (triHeight + ringSize) + 'px;';
 
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < HUD_SKILLS.length; i++) {
       const wrapper = document.createElement('div');
       wrapper.style.cssText = 'position:absolute;width:' + ringSize + 'px;height:' + ringSize + 'px;';
 
@@ -475,7 +478,7 @@ export class UI {
 
   _updateCooldowns(cooldowns, maxPerSkill) {
     if (!this.rings.length) return;
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < HUD_SKILLS.length; i++) {
       const ring = this.rings[i];
       const label = this.texts[i];
       if (!ring || !label) continue;
@@ -603,28 +606,45 @@ export class UI {
     this.flashOverlay.style.opacity = '0';
   }
 
+  // One reusable end-of-round banner: created on first use, then only restyled.
   showDeathLabel(isMe) {
-    const label = document.createElement('div');
-    label.textContent = isMe ? 'GOT SHIT ON!' : 'WINNER!';
-    label.className = 'death-label';
+    let label = this._banner;
+    if (!label) {
+      label = this._banner = document.createElement('div');
+      label.className = 'death-label';
+      label.style.cssText = `
+        position:fixed;top:50%;left:50%;
+        font-family:'Impact','Arial Black',sans-serif;font-size:${BANNER_FONT_SIZE};font-weight:900;white-space:nowrap;
+        letter-spacing:4px;text-transform:uppercase;pointer-events:none;z-index:200;
+      `;
+    } else if (this._bannerIsMe && !isMe && label.parentNode) {
+      // Both players died in the same snapshot: keep my own result on screen.
+      return;
+    }
+    this._bannerIsMe = isMe;
     const color = isMe ? BANNER_LOSE_COLOR : BANNER_WIN_COLOR;
-    label.style.cssText = `
-      position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);
-      font-family:'Impact','Arial Black',sans-serif;font-size:${BANNER_FONT_SIZE};font-weight:900;white-space:nowrap;
-      letter-spacing:4px;text-transform:uppercase;pointer-events:none;z-index:200;
-      color:${color};
-      text-shadow:0 0 20px ${color}, 0 0 40px ${color};
-      opacity:0;transition:opacity 0.3s ease-in;
-    `;
-    document.body.appendChild(label);
-    requestAnimationFrame(() => { label.style.opacity = '1'; });
+    label.textContent = isMe ? 'GOT SHIT ON!' : 'WINNER!';
+    label.style.color = color;
+    label.style.textShadow = `0 0 20px ${color}, 0 0 40px ${color}`;
+    // Start state without a transition, then ease to the resting state.
+    label.style.transition = 'none';
+    label.style.opacity = '0';
+    label.style.transform = `translate(-50%,-50%) scale(${BANNER_START_SCALE})`;
+    if (!label.parentNode) document.body.appendChild(label);
+    void label.offsetWidth; // commit the start state so the transition runs
+    label.style.transition = BANNER_TRANSITION;
+    label.style.opacity = '1';
+    label.style.transform = 'translate(-50%,-50%) scale(1)';
   }
 
   clearDeathLabels() {
-    document.querySelectorAll('.death-label').forEach(el => el.remove());
+    const label = this._banner;
+    if (label && label.parentNode) label.parentNode.removeChild(label);
   }
 
   destroy() {
+    this.clearDeathLabels();
+    this._banner = null;
     for (const [, bar] of this.healthBarEntities) {
       this._destroyHealthBar(bar);
     }

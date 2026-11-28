@@ -38,10 +38,15 @@ One item is implemented per iteration, and new ideas are appended as they come u
 - [x] HUD bottom label is created with the skill name (`HUD_SKILLS[i].name`) instead of the `Skill 1..3` placeholder, so the placeholder is never shown before the first snapshot.
 - [x] The win/lose banner colours in `ui.js` are two named constants (`BANNER_LOSE_COLOR`, `BANNER_WIN_COLOR`), and the banner font size scales with the viewport (`clamp(32px, 10vw, 72px)`, no wrap) so it fits on one line on a phone; 72px on desktop as before.
 - [ ] Verify in a browser at 360px width that the end-of-round banner fits on one line and is still 72px on a desktop window.
-- [ ] End-of-round banner: add a short scale-in (from 1.15 to 1) alongside the opacity fade, and a "waiting for rematch" sub-line under it.
-- [ ] `showDeathLabel` appends a new element per death and `clearDeathLabels` uses `document.querySelectorAll`; keep one reusable banner element on the UI object instead.
-- [ ] `_updateCooldowns` loops to a literal `3`; use `HUD_SKILLS.length` there and in `_createCooldownUI`.
-- [ ] The comment on `HUD_SKILLS` in `skills.js` still says "(Skill 1..3)"; reword now that the placeholder label is gone.
+- [x] End-of-round banner scales in from 1.15 to 1 alongside the 0.3s opacity fade (`BANNER_START_SCALE`, `BANNER_TRANSITION`).
+- [x] The end-of-round banner is one reusable element kept on the UI object (`_banner`): no new element per death, no `document.querySelectorAll` on clear, and it is removed in `destroy()` (it used to be left in the page). If both players die in the same snapshot, the player's own result stays on screen instead of two banners overlapping.
+- [x] The HUD ring loops in `ui.js` use `HUD_SKILLS.length` instead of a literal `3`, and the `HUD_SKILLS` comment no longer mentions the removed "Skill 1..3" placeholder.
+- [ ] Verify in a browser that the end-of-round banner pops in (slightly oversized, settling in 0.3s), shows again on the next round after a reset, and that only one banner is ever in the page.
+- [ ] End-of-round banner: add a "waiting for rematch" sub-line under it, after checking how a new round actually starts (room reset on second player join).
+- [ ] End-of-round banner: fade it out over about 0.2s on clear instead of removing it in one frame.
+- [ ] End-of-round banner: the letter spacing (4px) and glow radii (20px/40px) are fixed; scale them with the font size (`em` units) so the banner keeps its look on small screens.
+- [ ] `game.js` hit loop: a double knockout plays `playDeath()` and `createExplosion` twice in one frame; check whether the doubled death sound clips and cap it to one per snapshot if so.
+- [ ] `ui.js` `destroy()`: check the other DOM nodes created by the UI (name labels, flash overlay, vignette, key labels) for any that are appended to `document.body` but never removed.
 - [ ] `createExplosion` takes a hex string and parses it per death; pass the palette RGB triple instead and drop the hex parsing.
 - [x] `applyPlayersLogic` no longer does per-snapshot busywork: the body material is rewritten and `update()`d only when the flash state changes (pure `flashState()` in `client/src/physics/player-flash.js`, unit tested), the edge overlay and forward indicator materials are no longer re-set to their creation values every snapshot (no `children.find` closure, no `new Color`, two fewer `update()` calls per player), `_prevPlayerPos` reuses one object per player, and the stale-entity sweep no longer builds a `Set` and an id array. Flash timings and intensities are named constants.
 - [ ] Verify in a browser that the hit flash (250ms), the perfect block flash (400ms, teal) and the return to the body colour still show on the player box now that the material is only updated on a state change.
