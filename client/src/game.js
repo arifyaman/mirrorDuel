@@ -26,11 +26,9 @@ import { NicknameModal } from './nickname-modal.js';
 import { AudioEngine } from './audio.js';
 import { AudioButton } from './audio-button.js';
 import { playerPalette } from './palette.js';
+import { HUD_COOLDOWN_MAX } from './game-constants.js';
 
 const COOLDOWN_CIRCUMFERENCE = 2 * Math.PI * 32;
-const COOLDOWN_MAX = 3;
-// HUD ring maxima for fire, dash and shield (display only, mirrors the server cooldowns).
-const HUD_COOLDOWN_MAX = [3, 7, 7];
 const PITCH_BY_PLAYER = { 1: 1.0, 2: 0.92 };
 // Scratch position for slash VFX spawns (setPosition copies it).
 const SLASH_SPAWN_POS = new Vec3();
@@ -86,7 +84,7 @@ export class Game {
     this.nicknameModal = new NicknameModal(this.audio);
     this.myNickname = null;
     this.audioButton = new AudioButton(this.audio);
-    this.ui = new UI(this.app, COOLDOWN_CIRCUMFERENCE, COOLDOWN_MAX, this.scene.cameraComponent);
+    this.ui = new UI(this.app, COOLDOWN_CIRCUMFERENCE, this.scene.cameraComponent);
   }
 
   start() {
@@ -249,7 +247,7 @@ export class Game {
 
   recreateHUD() {
     this.ui.destroy();
-    this.ui = new UI(this.app, COOLDOWN_CIRCUMFERENCE, COOLDOWN_MAX, this.scene.cameraComponent);
+    this.ui = new UI(this.app, COOLDOWN_CIRCUMFERENCE, this.scene.cameraComponent);
   }
 
   onSlashEvent(playerId, x, z, angle) {

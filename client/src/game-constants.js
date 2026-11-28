@@ -1,0 +1,45 @@
+// Display-only mirrors of the server's balance numbers (server/internal/config/config.go).
+// The server stays authoritative: the client only uses these to scale HUD rings and
+// cooldown bars and to time the shield visual. test/game-constants.test.js checks them
+// against the server defaults, so a server change cannot silently desync the HUD.
+export const MAX_HEALTH = 100;
+
+// Seconds.
+export const FIRE_COOLDOWN = 3;
+export const DASH_COOLDOWN = 7;
+export const SHIELD_COOLDOWN = 7;
+export const SLASH_COOLDOWN = 0.5;
+export const SHIELD_ACTIVE_DURATION = 1;
+
+// HUD ring maxima, in HUD slot order: fire, dash, shield.
+export const HUD_COOLDOWN_MAX = [FIRE_COOLDOWN, DASH_COOLDOWN, SHIELD_COOLDOWN];
+
+// Shield visual open/close animation lengths (cosmetic, inside the active duration).
+export const SHIELD_OPEN_DURATION = 0.3;
+export const SHIELD_CLOSE_DURATION = 0.3;
+
+// Seconds since the shield was raised, derived from the remaining cooldown the
+// snapshot carries (the cooldown starts counting down at activation).
+export function shieldElapsed(shieldCooldown) {
+  return SHIELD_COOLDOWN - (shieldCooldown || 0);
+}
+
+// True while the shield is up, i.e. during the first SHIELD_ACTIVE_DURATION seconds
+// of its cooldown.
+export function isShieldActive(shieldCooldown) {
+  return shieldCooldown > 0 && shieldElapsed(shieldCooldown) < SHIELD_ACTIVE_DURATION;
+}
+
+// How far the shield cone is open (0..1) at `elapsed` seconds after activation:
+// ease-out quad while opening, fully open, then a linear close.
+export function shieldConeFraction(elapsed) {
+  if (elapsed < SHIELD_OPEN_DURATION) {
+    const t = Math.max(0, elapsed / SHIELD_OPEN_DURATION);
+    return t * (2 - t);
+  }
+  const closeStart = SHIELD_ACTIVE_DURATION - SHIELD_CLOSE_DURATION;
+  if (elapsed > closeStart) {
+    return 1 - Math.min((elapsed - closeStart) / SHIELD_CLOSE_DURATION, 1);
+  }
+  return 1;
+}

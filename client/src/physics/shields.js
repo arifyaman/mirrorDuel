@@ -1,3 +1,4 @@
+import { shieldConeFraction, shieldElapsed } from '../game-constants.js';
 import { Entity, ShaderMaterial, BLEND_NORMAL, CULLFACE_NONE, SEMANTIC_POSITION, SEMANTIC_NORMAL } from 'playcanvas';
 
 // Shader sources live at module scope: both players' shields share one program
@@ -128,9 +129,6 @@ export function createShieldEntity(physics, id, color) {
 
 export function updateAllShields(physics, dt) {
   const maxConeAngle = 50 * Math.PI / 180;
-  const activeDuration = 1.0;
-  const openDuration = 0.3;
-  const closeDuration = 0.3;
 
   for (const [id, sd] of physics._playerShields) {
     sd.time += dt;
@@ -152,17 +150,7 @@ export function updateAllShields(physics, dt) {
     mat.setParameter('uPlayerPos', pos);
     mat.setParameter('uPlayerAngle', sd.playerAngle || 0);
 
-    const t = (7 - sd.shieldCooldown) / activeDuration;
-    let coneFrac;
-    if (t < openDuration / activeDuration) {
-      coneFrac = (t * activeDuration / openDuration);
-      coneFrac = coneFrac * (2 - coneFrac);
-    } else if (t > 1 - closeDuration / activeDuration) {
-      const closeT = (t - (1 - closeDuration / activeDuration)) * activeDuration / closeDuration;
-      coneFrac = 1 - Math.min(closeT, 1);
-    } else {
-      coneFrac = 1;
-    }
+    const coneFrac = shieldConeFraction(shieldElapsed(sd.shieldCooldown));
     mat.setParameter('uConeCos', Math.cos(coneFrac * maxConeAngle));
     mat.setParameter('uConeFrac', coneFrac);
   }

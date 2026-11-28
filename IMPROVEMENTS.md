@@ -42,7 +42,7 @@ One item is implemented per iteration, and new ideas are appended as they come u
 - [ ] Replace the 36 grid-line box entities with a single floor material that draws the grid procedurally.
 - [ ] Give the boundary walls an animated energy shimmer.
 - [ ] Shield shader: `uPlayerPos` equals the shield entity's world position; derive it from `matrix_model[3].xyz` in the vertex shader and drop the uniform.
-- [ ] Shield open/close timing in `updateAllShields` hard-codes the 7s cooldown and 1s duration; name them in one client constants table next to the HUD maxima.
+- [x] Shield open/close timing in `updateAllShields` hard-codes the 7s cooldown and 1s duration; name them in one client constants table next to the HUD maxima.
 - [ ] Verify in a browser that the shield fresnel and fireball hotspot look identical with `view_position` (also during camera shake).
 - [ ] Shield block ripple: drive a real hit ripple from `EVENT_SHIELD_BLOCK` (bright ring expanding from the impact direction across the cone), replacing the dead `uHitTime` branch that was removed.
 - [ ] Shield shader: the cell hash (`fract(sin(dot(...)))`) is only used for brightness and edge jitter; try a cheaper hash without `sin` and compare the look.
@@ -83,7 +83,7 @@ One item is implemented per iteration, and new ideas are appended as they come u
 - [ ] Verify the low-health vignette in a browser (strength at 29% vs 5% health, breathing rate, stacking with the hit flash and the death label) and tune `LOW_HEALTH_*` in `ui.js` if it obscures the arena edges.
 - [ ] Low-health heartbeat: a quiet low thump in `audio.js` synced to the vignette breathing, muted with the audio button.
 - [ ] Tint the low-health vignette toward the local player's colour band instead of always red, or confirm red reads fine for player 1 (who is red).
-- [ ] `ui.js` `MAX_HEALTH = 100` duplicates the server `MaxHealth`; move it to the shared client constants table with the cooldown maxima.
+- [x] `ui.js` `MAX_HEALTH = 100` duplicates the server `MaxHealth`; move it to the shared client constants table with the cooldown maxima.
 - [ ] `showDeathLabel` uses a fixed 72px font; clamp it with `min(72px, 12vw)` so it fits narrow screens.
 - [ ] Health bar: brief white "damage chunk" trail that shrinks toward the new value after a hit.
 - [ ] Health bars: billboard toward the camera so they keep a constant apparent thickness when zoomed out.
@@ -92,7 +92,8 @@ One item is implemented per iteration, and new ideas are appended as they come u
 - [x] HUD cooldown label: only write `textContent` when the displayed string changes (it is currently rewritten every snapshot while on cooldown).
 - [ ] Verify the dimmed HUD icon in a browser (35% must still be recognisable on the dark ring background, and the ready pulse must read clearly on top of the opacity fade); tune `ICON_OPACITY_COOLING` in `ui.js` if needed.
 - [ ] HUD ring: `stroke-dashoffset` is still set every snapshot while cooling; quantise it to about 1/200 of the circumference and skip unchanged writes.
-- [ ] HUD: `_updateCooldowns` reads `label` only for a null check now; drop the unused local and the `this.max` fallback if every caller passes `maxPerSkill`.
+- [x] HUD: `_updateCooldowns` no longer falls back to `this.max`; the `max` constructor argument of `UI` is gone (every caller passes the per-skill maxima).
+- [ ] HUD: `_updateCooldowns` still reads `label` only for a null check; drop the unused local.
 - [ ] Give the in-world slash/fire/shield/dash cooldown bars the same ready cue (brief emissive flash) as the HUD icons.
 - [x] Aim point went stale when the camera followed without the mouse moving (`input.js` only re-raycast on `mousemove`); `Input.refreshAim()` now re-projects the last cursor position at the start of every frame (unshaken camera), covered by `client/test/input.test.js`. Pure client input fix: the server still receives the same world-space aim point format.
 - [ ] Hit flash overlay: use a radial edge vignette instead of a flat full-screen red so the centre of the arena stays readable when hit.
@@ -105,7 +106,10 @@ One item is implemented per iteration, and new ideas are appended as they come u
 
 - [x] Replace magic event type numbers (1, 2, 3) and input flags (0x01..0x08) in `game.js` with named constants from `protocol.js`.
 - [ ] `input.js` / `help-modal.js`: check for other places that restate key bindings or flag meanings and point them at one table.
-- [ ] `game.js` passes hard-coded `[3, 7, 7]` cooldown maxima and an unused-looking `COOLDOWN_MAX`; consolidate into one constants table.
+- [x] `game.js` passed hard-coded `[3, 7, 7]` cooldown maxima and a dead `COOLDOWN_MAX`; the client's display mirrors of the server numbers (max health, the four cooldowns, shield active duration) now live in `src/game-constants.js`, used by the HUD rings, the in-world cooldown bars and the shield visual. `test/game-constants.test.js` reads `server/internal/config/config.go` and fails if they drift.
+- [ ] `help-modal.js` restates cooldown seconds in its text; build those strings from `game-constants.js`.
+- [ ] `game-constants.test.js` parses `config.go` with regexes; if the config layout changes, switch to a tiny `go run` dump or a generated JSON instead.
+- [ ] Move the remaining client mirrors of server numbers (projectile speed/max reach fallbacks, dash ghost threshold, arena size 20 in `scene.js`) into `game-constants.js` and pin them the same way.
 - [ ] Add a client-side unit test (vitest) that unpacks an obstacle bitmask the same way `scene.js` does, to pin the client/server bit order.
 - [ ] Extract the snapshot diffing in `game.js` `onSnap()` (skill-activation and hit detection) into a small pure module so it can be unit tested without PlayCanvas.
 - [ ] AGENTS.md says a snapshot projectile is 31 bytes, but both server and client use 32 (trailing `ownerId: u8`); the optional `lastPing`/`opponentPingMs` f32 on PING/PONG is undocumented too.

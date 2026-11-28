@@ -1,5 +1,6 @@
 import { Color, Entity, StandardMaterial, Vec3, BLEND_NORMAL } from 'playcanvas';
 import { playerPalette } from './palette.js';
+import { MAX_HEALTH, FIRE_COOLDOWN, DASH_COOLDOWN, SHIELD_COOLDOWN, SLASH_COOLDOWN } from './game-constants.js';
 
 // Health bar fill colour bands: green above 60%, yellow above 30%, red below.
 const HEALTH_BAND_HIGH = 0.6;
@@ -26,7 +27,6 @@ const ICON_DIM_TRANSITION = 'opacity 0.12s ease-out';
 // Low-health vignette: red edge glow on the local player's screen once their health
 // drops into the red health-bar band. It deepens as health falls and breathes slowly.
 // Purely cosmetic, driven by the health value the snapshot already carries.
-const MAX_HEALTH = 100;
 const LOW_HEALTH_MAX_OPACITY = 0.85;
 const LOW_HEALTH_MIN_OPACITY = 0.35;
 const LOW_HEALTH_PULSE_MS = 1100;
@@ -36,10 +36,9 @@ const REDUCED_MOTION = typeof window !== 'undefined' && window.matchMedia
   : null;
 
 export class UI {
-  constructor(app, circumference, max, cameraComponent) {
+  constructor(app, circumference, cameraComponent) {
     this.app = app;
     this.circumference = circumference;
-    this.max = max;
     this.cameraComponent = cameraComponent;
     this.healthBarEntities = new Map();
     this.nameLabelEls = new Map();
@@ -229,8 +228,7 @@ export class UI {
         bar.enabled = false;
         continue;
       }
-      const maxCd = 0.5;
-      const ratio = Math.max(0, Math.min(1, 1 - p.slashCooldown / maxCd));
+      const ratio = Math.max(0, Math.min(1, 1 - p.slashCooldown / SLASH_COOLDOWN));
       const fullWidth = 1.6;
       bar.enabled = true;
       bar.setLocalScale(fullWidth * ratio, 0.04, 0.04);
@@ -278,7 +276,7 @@ export class UI {
     const fireCd = myPlayer.cooldown || 0;
     if (fireCd > 0) {
       if (!this.fireBar) this.fireBar = this._createSkillCooldownBar('fireCd', [1.0, 0.27, 0.27]);
-      const ratio = Math.max(0, Math.min(1, 1 - fireCd / 3));
+      const ratio = Math.max(0, Math.min(1, 1 - fireCd / FIRE_COOLDOWN));
       this.fireBar.enabled = true;
       this.fireBar.setLocalScale(fullWidth * ratio, 0.04, 0.04);
       this.fireBar.setPosition(myPlayer.x + (ratio - 1) * fullWidth * 0.5, myPlayer.y + 1.2, myPlayer.z);
@@ -290,7 +288,7 @@ export class UI {
     const shieldCd = myPlayer.shieldCooldown || 0;
     if (shieldCd > 0) {
       if (!this.shieldBar) this.shieldBar = this._createSkillCooldownBar('shieldCd', [0.27, 0.53, 1.0]);
-      const ratio = Math.max(0, Math.min(1, 1 - shieldCd / 7));
+      const ratio = Math.max(0, Math.min(1, 1 - shieldCd / SHIELD_COOLDOWN));
       this.shieldBar.enabled = true;
       this.shieldBar.setLocalScale(fullWidth * ratio, 0.04, 0.04);
       this.shieldBar.setPosition(myPlayer.x + (ratio - 1) * fullWidth * 0.5, myPlayer.y + 1.15, myPlayer.z);
@@ -302,7 +300,7 @@ export class UI {
     const dashCd = myPlayer.dashCooldown || 0;
     if (dashCd > 0) {
       if (!this.dashBar) this.dashBar = this._createSkillCooldownBar('dashCd', [1.0, 0.67, 0.0]);
-      const ratio = Math.max(0, Math.min(1, 1 - dashCd / 7));
+      const ratio = Math.max(0, Math.min(1, 1 - dashCd / DASH_COOLDOWN));
       this.dashBar.enabled = true;
       this.dashBar.setLocalScale(fullWidth * ratio, 0.04, 0.04);
       this.dashBar.setPosition(myPlayer.x + (ratio - 1) * fullWidth * 0.5, myPlayer.y + 1.25, myPlayer.z);
@@ -468,7 +466,7 @@ export class UI {
       const label = this.texts[i];
       if (!ring || !label) continue;
       const cd = cooldowns[i] || 0;
-      const max = (maxPerSkill && maxPerSkill[i]) || this.max;
+      const max = maxPerSkill[i];
       const last = this._lastCooldowns[i];
       this._lastCooldowns[i] = cd <= 0 ? 0 : cd;
       if (cd <= 0) {

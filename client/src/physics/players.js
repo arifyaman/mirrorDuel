@@ -3,6 +3,7 @@ import { createShieldEntity, destroyShield } from './shields.js';
 import { createDashGhost } from './effects.js';
 import { cleanupProjectiles } from './projectiles.js';
 import { playerPalette } from '../palette.js';
+import { isShieldActive } from '../game-constants.js';
 import { flashState, hasPlayer, FLASH_IDLE, FLASH_HIT, FLASH_PERFECT } from './player-flash.js';
 
 const BODY_EMISSIVE_INTENSITY = 1.5;
@@ -87,8 +88,7 @@ export function applyPlayersLogic(physics, players) {
 
     // Shield visual per player
     const shieldColor = playerPalette(p.id).shield;
-    const activeWin = 7 - (p.shieldCooldown || 0);
-    const shieldActive = p.health > 0 && p.shieldCooldown > 0 && activeWin < 1.0;
+    const shieldActive = p.health > 0 && isShieldActive(p.shieldCooldown);
     let sd = physics._playerShields.get(p.id);
 
     if (shieldActive) {
