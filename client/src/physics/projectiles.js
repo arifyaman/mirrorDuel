@@ -157,8 +157,7 @@ function createFireballCore(physics, id, ownerId) {
     type: 'omni',
     color: pal.light,
     intensity: 7,
-    range: 1.2,
-    shadow: false
+    range: 1.2
   });
   // Child of the scaled core, so the local offset is divided by the scale to
   // land LIGHT_HEIGHT world units up; it then follows the core by itself.

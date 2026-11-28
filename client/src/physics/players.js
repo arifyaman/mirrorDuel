@@ -172,8 +172,6 @@ function createGlowingPlayer(physics, id, color, emissiveColor, lightColor, ligh
   material.emissiveIntensity = BODY_EMISSIVE_INTENSITY;
   material.roughness = 0.2;
   material.metalness = 0.8;
-  material.castShadows = true;
-  material.receiveShadows = true;
   material.update();
   entity.render.material = material;
   entity.setLocalScale(PLAYER_SCALE, PLAYER_SCALE, PLAYER_SCALE);
@@ -231,8 +229,7 @@ function createGlowingPlayer(physics, id, color, emissiveColor, lightColor, ligh
     type: 'omni',
     color: lightColor,
     intensity: lightIntensity || PLAYER_LIGHT_DEFAULT_INTENSITY,
-    range: PLAYER_LIGHT_RANGE,
-    shadow: false
+    range: PLAYER_LIGHT_RANGE
   });
   lightEntity.setLocalPosition(0, PLAYER_LIGHT_HEIGHT / PLAYER_SCALE, 0);
   entity.addChild(lightEntity);

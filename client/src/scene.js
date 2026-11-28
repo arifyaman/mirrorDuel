@@ -1,5 +1,6 @@
 import { Color, Entity, StandardMaterial, Vec3, CameraFrame, TONEMAP_ACES, BLEND_NORMAL } from 'playcanvas';
 import { prefersReducedMotion } from './reduced-motion.js';
+import { NO_SHADOW } from './no-shadow.js';
 
 // Camera shake: a short, decaying positional wobble used as hit feedback. It is
 // purely cosmetic - the offset is added on top of the follow position just for the
@@ -43,14 +44,14 @@ export class Scene {
     floorMaterial.diffuse = new Color(0.12, 0.12, 0.18);
     floorMaterial.roughness = 0.6;
     floorMaterial.metalness = 0.1;
-    floorMaterial.receiveShadows = true;
     floorMaterial.update();
     floorRender.material = floorMaterial;
     this.app.root.addChild(floor);
 
-    // Grid lines using a large thin box as a grid plane
+    // Grid lines using a large thin box as a grid plane. The lines lie flat on
+    // the floor and glow, so they stay out of the sun's shadow pass (NO_SHADOW).
     const grid = new Entity('grid');
-    const gridRender = grid.addComponent('render', { type: 'box' });
+    const gridRender = grid.addComponent('render', { type: 'box', ...NO_SHADOW });
     grid.setLocalScale(20, 0.01, 0.015);
     grid.setPosition(0, -0.47, 0);
     const gridMaterial = new StandardMaterial();
@@ -64,7 +65,7 @@ export class Scene {
 
     // Perpendicular grid lines
     const grid2 = new Entity('grid2');
-    const grid2Render = grid2.addComponent('render', { type: 'box' });
+    const grid2Render = grid2.addComponent('render', { type: 'box', ...NO_SHADOW });
     grid2.setLocalScale(0.015, 0.01, 20);
     grid2.setPosition(0, -0.47, 0);
     grid2Render.material = gridMaterial;
@@ -83,14 +84,14 @@ export class Scene {
       if (i === 0) continue;
 
       const gx = new Entity('gx' + i);
-      const gxRender = gx.addComponent('render', { type: 'box' });
+      const gxRender = gx.addComponent('render', { type: 'box', ...NO_SHADOW });
       gx.setLocalScale(20, 0.01, 0.008);
       gx.setPosition(0, -0.47, i);
       gxRender.material = minorGridMaterial;
       this.app.root.addChild(gx);
 
       const gz = new Entity('gz' + i);
-      const gzRender = gz.addComponent('render', { type: 'box' });
+      const gzRender = gz.addComponent('render', { type: 'box', ...NO_SHADOW });
       gz.setLocalScale(0.008, 0.01, 20);
       gz.setPosition(i, -0.47, 0);
       gzRender.material = minorGridMaterial;
@@ -110,7 +111,10 @@ export class Scene {
   }
 
   createLighting() {
-    // Directional light (sun) — primary illumination + shadows for the arena
+    // Directional light (sun) - primary illumination + shadows for the arena.
+    // Shadow casting is a render component setting (on by default), not a
+    // material one: only the floor, the player bodies and the obstacle cubes
+    // are left in this light's shadow pass, everything else uses NO_SHADOW.
     const sun = new Entity('sun');
     sun.addComponent('light', {
       type: 'directional',
@@ -205,7 +209,6 @@ export class Scene {
     wallMat.alphaWrite = false;
     wallMat.blendType = BLEND_NORMAL;
     wallMat.opacity = 0.25;
-    wallMat.receiveShadows = true;
     wallMat.update();
 
     // 4 boundary walls
@@ -222,7 +225,7 @@ export class Scene {
 
     walls.forEach((w, i) => {
       const wall = new Entity('wall' + i);
-      const render = wall.addComponent('render', { type: 'box' });
+      const render = wall.addComponent('render', { type: 'box', ...NO_SHADOW });
       wall.setLocalScale(...w.scale);
       wall.setPosition(...w.pos);
       render.material = wallMat;
@@ -250,8 +253,6 @@ export class Scene {
       obstacleMat.diffuse = new Color(0.35, 0.35, 0.38);
       obstacleMat.roughness = 0.85;
       obstacleMat.metalness = 0.05;
-      obstacleMat.castShadows = true;
-      obstacleMat.receiveShadows = true;
       obstacleMat.update();
       this.obstacleMaterial = obstacleMat;
     }
