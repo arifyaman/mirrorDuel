@@ -64,8 +64,8 @@ One item is implemented per iteration, and new ideas are appended as they come u
 - [ ] `game.js` hit loop: a double knockout plays `playDeath()` and `createExplosion` twice in one frame; check whether the doubled death sound clips and cap it to one per snapshot if so.
 - [x] `ui.js` `destroy()`: checked every `document.body.appendChild` in the file (name labels, HUD container with its key labels, flash overlay, vignette, banner); all are removed, nothing leaks.
 - [ ] Verify in a browser that the red hit flash still appears at full strength on a hit and fades over 0.25s, and that nothing is tinted before the first hit.
-- [ ] Name labels (`_updateNameLabels`): `new Set()` and two `Vec3` are allocated every frame; reuse them as instance fields.
-- [ ] Name labels: the `left`/`top` styles are written every frame; switch to a `transform: translate3d()` write, rounded to whole pixels and skipped when unchanged, to avoid layout.
+- [x] Name labels (`_updateNameLabels`): the two `Vec3` are instance fields and the per-frame `Set` is gone (the two labels are checked against the snapshot directly).
+- [x] Name labels are moved with one `transform` (`nameLabelTransform` in `name-label.js`, unit tested), rounded to whole pixels; transform, text and visibility are only written when they change, and the colour is set once at creation.
 - [ ] Name labels follow the players every frame and are not marked for assistive tech; decide whether to mark them `aria-hidden` or announce the opponent name once on join.
 - [ ] Hit flash: scale the tint strength with the damage taken (slash 4.2 lighter than fireball 20) so a slash flurry does not strobe the screen at full strength.
 - [ ] Hit flash under `prefers-reduced-motion`: consider a weaker tint (it is a flash, not motion, but rapid slashes can flash twice a second).
@@ -303,3 +303,8 @@ One item is implemented per iteration, and new ideas are appended as they come u
 - [ ] `game-title.js`: the 72px title with 14px letter spacing overflows narrow screens; size it with `clamp()` like the end-of-round banner.
 - [ ] Nickname and help modals share the same backdrop fade and panel zoom CSS under different ids; move it to one shared modal stylesheet helper.
 - [ ] Nickname submit button `:active` press scale (0.96) and the title hop are the last unguarded UI motions; decide whether the press scale should stay under reduced motion (it is user-initiated and tiny) and note it here.
+- [ ] Verify in a browser that the name tags sit centred above each player as before, follow them without jitter (whole-pixel rounding), hide on death and reappear on the next round.
+- [ ] Name labels: a label is created hidden and shown on the first frame; check that a renamed opponent (new player joining the same slot) shows the new name, since the text is only rewritten on change.
+- [ ] Name labels assume the canvas fills the window from (0, 0); if the canvas is ever inset, add its `getBoundingClientRect()` offset (cached on resize) to the projected point.
+- [ ] Health bars (`_updateHealthBars`) and slash bars still build a `new Set()` of active ids every frame; drop it the same way as the name labels.
+- [ ] Name labels: clamp the tag inside the viewport (a few pixels of margin) so a player at the arena edge on a small screen keeps a readable name.

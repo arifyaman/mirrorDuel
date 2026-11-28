@@ -3,6 +3,10 @@ import { playerPalette } from './palette.js';
 import { HUD_SKILLS } from './skills.js';
 import { MAX_HEALTH, FIRE_COOLDOWN, DASH_COOLDOWN, SHIELD_COOLDOWN, SLASH_COOLDOWN, shieldActiveRemaining } from './game-constants.js';
 import { prefersReducedMotion } from './reduced-motion.js';
+import { nameLabelTransform } from './name-label.js';
+
+// Height of the name tag above the player's position, in world units.
+const NAME_LABEL_HEIGHT = 1.6;
 
 // Health bar fill colour bands: green above 60%, yellow above 30%, red below.
 const HEALTH_BAND_HIGH = 0.6;
@@ -62,7 +66,11 @@ export class UI {
     this.circumference = circumference;
     this.cameraComponent = cameraComponent;
     this.healthBarEntities = new Map();
-    this.nameLabelEls = new Map();
+    // Player id -> { el, visible, transform, text } for the DOM name tags.
+    this.nameLabels = new Map();
+    // Scratch vectors for projecting a label to the screen, reused every frame.
+    this._labelWorldPos = new Vec3();
+    this._labelScreenPos = new Vec3();
     this.slashBarEntities = new Map();
     this.fireBar = null;
     this.shieldBar = null;
@@ -101,18 +109,19 @@ export class UI {
     if (!this.cameraComponent || !this.cameraComponent.camera) return;
     const camera = this.cameraComponent.camera;
     const canvas = this.app.graphicsDevice.canvas;
-    const activeIds = new Set();
-    const worldPos = new Vec3();
-    const screenPos = new Vec3();
+    const worldPos = this._labelWorldPos;
+    const screenPos = this._labelScreenPos;
 
     for (const p of players) {
-      activeIds.add(p.id);
-      let el = this.nameLabelEls.get(p.id);
-      if (!el) {
-        el = document.createElement('div');
+      let label = this.nameLabels.get(p.id);
+      if (!label) {
+        const el = document.createElement('div');
         el.style.cssText = `
           position: fixed;
-          transform: translate(-50%, -100%);
+          left: 0;
+          top: 0;
+          display: none;
+          will-change: transform;
           font-family: 'Courier New', monospace;
           font-size: 13px;
           font-weight: bold;
@@ -121,29 +130,40 @@ export class UI {
           z-index: 140;
           white-space: nowrap;
         `;
+        el.style.color = playerPalette(p.id).hex;
         document.body.appendChild(el);
-        this.nameLabelEls.set(p.id, el);
+        // Last values written to the element, so each style is only touched on change.
+        label = { el, visible: false, transform: '', text: '' };
+        this.nameLabels.set(p.id, label);
       }
 
-      const dead = p.health <= 0;
-      if (dead) {
-        el.style.display = 'none';
-        continue;
+      const visible = p.health > 0;
+      if (visible !== label.visible) {
+        label.visible = visible;
+        label.el.style.display = visible ? 'block' : 'none';
       }
+      if (!visible) continue;
 
-      worldPos.set(p.x, p.y + 1.6, p.z);
+      worldPos.set(p.x, p.y + NAME_LABEL_HEIGHT, p.z);
       camera.worldToScreen(worldPos, canvas.width, canvas.height, screenPos);
-      el.style.display = 'block';
-      el.style.left = `${screenPos.x}px`;
-      el.style.top = `${screenPos.y}px`;
-      el.style.color = playerPalette(p.id).hex;
-      el.textContent = (names && names[p.id]) || ('P' + p.id);
+      const transform = nameLabelTransform(screenPos.x, screenPos.y);
+      if (transform !== label.transform) {
+        label.transform = transform;
+        label.el.style.transform = transform;
+      }
+      const text = (names && names[p.id]) || ('P' + p.id);
+      if (text !== label.text) {
+        label.text = text;
+        label.el.textContent = text;
+      }
     }
 
-    for (const [id, el] of this.nameLabelEls) {
-      if (!activeIds.has(id)) {
-        if (el.parentNode) el.parentNode.removeChild(el);
-        this.nameLabelEls.delete(id);
+    // Drop the labels of players that left. At most two labels exist, so a scan of
+    // the snapshot is cheaper than building a Set of ids every frame.
+    for (const [id, label] of this.nameLabels) {
+      if (!players.some((p) => p.id === id)) {
+        label.el.remove();
+        this.nameLabels.delete(id);
       }
     }
   }
@@ -674,10 +694,10 @@ export class UI {
       this._destroyHealthBar(bar);
     }
     this.healthBarEntities.clear();
-    for (const [, el] of this.nameLabelEls) {
-      if (el.parentNode) el.parentNode.removeChild(el);
+    for (const [, label] of this.nameLabels) {
+      label.el.remove();
     }
-    this.nameLabelEls.clear();
+    this.nameLabels.clear();
     for (const [, bar] of this.slashBarEntities) {
       if (bar.parent) bar.parent.removeChild(bar);
       bar.destroy();
