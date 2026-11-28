@@ -20,6 +20,8 @@ const DT = 0.01667;
 const COOLDOWN_CIRCUMFERENCE = 2 * Math.PI * 32;
 const COOLDOWN_MAX = 3;
 const PITCH_BY_PLAYER = { 1: 1.0, 2: 0.92 };
+// Scratch position for slash VFX spawns (setPosition copies it).
+const SLASH_SPAWN_POS = new Vec3();
 // Camera shake strength per hit (cosmetic only, see Scene.addCameraShake)
 const SHAKE_HIT_TAKEN = 1;
 const SHAKE_HIT_DEALT = 0.4;
@@ -229,9 +231,8 @@ export class Game {
     const spawnDist = 0.3;
     const px = x + Math.sin(angle) * spawnDist;
     const pz = z + Math.cos(angle) * spawnDist;
-    const pos = new Vec3(px, -0.25, pz);
     this.physics.spawnCrescentSlash({
-      position: pos,
+      position: SLASH_SPAWN_POS.set(px, -0.25, pz),
       facingAngle: angle,
       coreColor: playerId === 1 ? [1, 0.2, 0.2] : [0.2, 0.2, 1]
     });

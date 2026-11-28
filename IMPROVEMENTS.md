@@ -18,10 +18,10 @@ One item is implemented per iteration, and new ideas are appended as they come u
 - [x] Shield shader: the four never-changing uniforms (`uHexScale`, `uLineWidth`, `uFresnelPower`, `uPulseSpeed`) are GLSL constants, the dead hit-ripple branch (`uHitTime` was never driven, so it always evaluated to zero) is gone, the per-fragment `cos()` of the cone angle moved to the CPU (`uConeCos`), two redundant `normalize()` calls were dropped, and both players' shields share one `uniqueName` so the program is compiled once instead of twice. Shader sources are module constants instead of being rebuilt per shield.
 - [x] Server: `room/game_session_test.go` covers the duel rules through `TickStep()` (same-skill-only mirror halving, fire/dash/shield heal with no overheal and no heal on slash, projectile damage + knockback split and max-reach expiry, shield front cone vs behind, one perfect-block free shot per activation, dash evasion, dash distance and floor clamp, no skills mid-dash, shield active duration, slash range/cone/shield/dodge table, obstacle blocking for projectiles and movement, strafe speed, dead players ignoring input, `Reset()`); room package statement coverage is 66.7%, the rest being `room_manager.go`.
 - [x] Low-health vignette: a red edge glow on the local player's screen once their health enters the red health-bar band (under 30%), deepening as health falls and breathing slowly (no breathing under `prefers-reduced-motion`); the centre stays clear, it is hidden when dead or healed back up, the DOM is only written when the quantised strength changes, and it is removed with the HUD on disconnect.
+- [x] Slash crescent: every slash now reuses one cached crescent mesh and one shared material, with `uTime`/`uSweep`/`uAlpha` and the two colours set per mesh instance, so a slash no longer builds and destroys a vertex buffer, an index buffer and a material (previously up to 4 per second with both players slashing). The shader sources are module constants, the two integer `pow()` calls (rim `v^4`, streak `s^6`) are plain multiplies folded into one colour add, and `onSlashEvent` reuses a scratch `Vec3`.
 
 ## Shaders / VFX
 
-- [ ] Audit the slash crescent shader in `client/src/physics/effects.js` for dead uniforms and redundant math.
 - [ ] Deduplicate the per-player colour tables (`players.js`, `projectiles.js`, `effects.js`, `game.js`) into one shared palette module.
 - [ ] Improve red/blue contrast for colour-blind readability (shift blue toward cyan, red toward orange in emissive only).
 - [ ] Replace the 36 grid-line box entities with a single floor material that draws the grid procedurally.
@@ -34,6 +34,13 @@ One item is implemented per iteration, and new ideas are appended as they come u
 - [ ] Shield: `uTime` keeps growing for the whole session, so the scrolling hex UV loses float precision over long sessions; wrap it at a period that keeps both scroll terms and the pulse continuous.
 - [ ] Fireball and slash materials: check whether they also use per-id `uniqueName`s or rebuild shader strings per spawn, and share one program the same way.
 - [ ] Shield: skip the draw entirely (`entity.enabled = false`) once `coneFrac` reaches 0 at the end of the close animation instead of relying on `discard`.
+- [ ] Verify the shared slash mesh/material in a browser: two overlapping slashes (one per player) must keep their own colour, sweep and fade.
+- [ ] Slash crescent: AGENTS.md calls it an additive shader but the material uses `BLEND_NORMAL`; compare both in a browser and either switch the blend or correct the doc.
+- [ ] Slash crescent: the edge colour is always the default dark blue, even for the red player; derive a darker shade of the player's core colour so the red slash does not fade into blue.
+- [ ] Slash crescent: `createCrescentMesh` builds JS arrays with `push`; the `thickness`/`segments`/`taperPower` options are never passed, so turn them into named constants.
+- [ ] Dash ghosts, explosion, fire trail/spark/impact particles each create a `StandardMaterial` per particle and call `mat.update()` every frame to fade; move the fade to per-mesh-instance parameters on one shared material per colour, as done for the slash.
+- [ ] Dash ghosts and particles are destroyed without destroying their per-entity materials; free them (or share them) so they do not accumulate over a long session.
+- [ ] Effect update loops step with a hard-coded `0.016` instead of the real frame `dt`, so particles move slower on low frame rates and faster on 120Hz+ displays.
 
 ## Performance / Smoothness
 
@@ -42,7 +49,6 @@ One item is implemented per iteration, and new ideas are appended as they come u
 - [ ] `game.js` `updatePingDisplay()`: cache the DOM elements and only write text/colour when the value changes.
 - [ ] Audit `effects.js` for per-spawn material/mesh creation that is never destroyed (explosions, dash trails, slashes, sparks).
 - [ ] Cap the number of simultaneously active dynamic point lights (players + projectiles).
-- [ ] `onSlashEvent`: reuse a scratch `Vec3` instead of allocating one per slash.
 - [ ] `ui.js` `_updateHealthBars` / name labels: stop allocating an `activeIds` `Set` per snapshot (mark-and-sweep with a generation counter instead).
 - [ ] `ui.js`: slash bar and other HUD world entities likely leak their materials on `destroy()` the same way health bars did; audit and free them.
 - [ ] `physics` module: check that `cleanupPlayerEntities()` also clears pending hurt bounces, hit flashes and shield state so they cannot replay on the next room's entities.

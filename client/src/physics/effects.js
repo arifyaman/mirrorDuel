@@ -66,24 +66,24 @@ export function updateSlashes(physics, dt) {
   for (let i = physics._slashes.length - 1; i >= 0; i--) {
     const s = physics._slashes[i];
     s.elapsed += dt;
-    s.mat.setParameter('uTime', s.elapsed);
-
-    let sweep = s.elapsed < s.sweepDuration ? s.elapsed / s.sweepDuration : 1;
-    let alpha = 1;
-    if (s.elapsed > s.sweepDuration + s.holdDuration) {
-      const fadeT = (s.elapsed - s.sweepDuration - s.holdDuration) / s.fadeDuration;
-      alpha = 1 - Math.min(fadeT, 1);
-    }
-    s.mat.setParameter('uSweep', sweep);
-    s.mat.setParameter('uAlpha', alpha);
 
     if (s.elapsed >= s.duration) {
+      // The mesh and material are shared by every slash, so only the entity goes.
       if (s.entity.parent) s.entity.parent.removeChild(s.entity);
       s.entity.destroy();
-      s.mat.destroy();
-      if (s.mesh) s.mesh.destroy();
       physics._slashes.splice(i, 1);
+      continue;
     }
+
+    const sweep = s.elapsed < s.sweepDuration ? s.elapsed / s.sweepDuration : 1;
+    let alpha = 1;
+    const fadeStart = s.sweepDuration + s.holdDuration;
+    if (s.elapsed > fadeStart) {
+      alpha = 1 - Math.min((s.elapsed - fadeStart) / s.fadeDuration, 1);
+    }
+    s.meshInstance.setParameter('uTime', s.elapsed);
+    s.meshInstance.setParameter('uSweep', sweep);
+    s.meshInstance.setParameter('uAlpha', alpha);
   }
 }
 
@@ -407,7 +407,7 @@ export function createDashGhost(physics, playerId, x, y, z, angle) {
 
 export function spawnCrescentSlash(physics, options = {}) {
   const {
-    position = new Vec3(0, 0.05, 0),
+    position = SLASH_DEFAULT_POSITION,
     facingAngle = 0,
     coreColor = [0.45, 0.9, 1.0],
     edgeColor = [0.05, 0.2, 0.47],
@@ -416,26 +416,54 @@ export function spawnCrescentSlash(physics, options = {}) {
     duration = 0.60
   } = options;
 
-  const mat = createCrescentMaterial(physics, coreColor, edgeColor);
-  const crescentMesh = createCrescentMesh(physics, { outerRadius: radius, arcAngle: arcAngle * (Math.PI / 180) });
-
   const entity = new Entity('slash');
   entity.addComponent('render', { type: 'box' });
-  entity.render.meshInstances[0].mesh = crescentMesh;
-  entity.render.meshInstances[0].material = mat;
+  const meshInstance = entity.render.meshInstances[0];
+  meshInstance.mesh = getCrescentMesh(physics, radius, arcAngle);
+  meshInstance.material = getCrescentMaterial(physics);
+  // Per-slash state lives on the mesh instance, so one material serves every slash.
+  meshInstance.setParameter('uTime', 0);
+  meshInstance.setParameter('uAlpha', 1);
+  meshInstance.setParameter('uSweep', 0);
+  meshInstance.setParameter('uColorCore', coreColor);
+  meshInstance.setParameter('uColorEdge', edgeColor);
   entity.setPosition(position);
   entity.setEulerAngles(0, (facingAngle + Math.PI) * 180 / Math.PI, 0);
   entity.setLocalScale(0.45, 1, 0.35);
   physics.app.root.addChild(entity);
 
   physics._slashes.push({
-    entity, mat, mesh: crescentMesh,
+    entity, meshInstance,
     elapsed: 0,
     duration,
     sweepDuration: duration * 0.30,
     holdDuration: 0.1,
     fadeDuration: duration * 0.6
   });
+}
+
+const SLASH_DEFAULT_POSITION = new Vec3(0, 0.05, 0);
+
+// Crescent meshes are cached per shape and kept for the whole session: a slash
+// can fire every 0.5s per player, and rebuilding the vertex/index buffers each
+// time was pure churn.
+function getCrescentMesh(physics, radius, arcAngleDeg) {
+  if (!physics._crescentMeshes) physics._crescentMeshes = new Map();
+  const key = radius + '|' + arcAngleDeg;
+  let mesh = physics._crescentMeshes.get(key);
+  if (!mesh) {
+    mesh = createCrescentMesh(physics, { outerRadius: radius, arcAngle: arcAngleDeg * (Math.PI / 180) });
+    // Hold a reference of our own, so a finished slash's mesh instance
+    // dropping its reference never destroys the shared mesh.
+    mesh.incRefCount();
+    physics._crescentMeshes.set(key, mesh);
+  }
+  return mesh;
+}
+
+function getCrescentMaterial(physics) {
+  if (!physics._crescentMaterial) physics._crescentMaterial = createCrescentMaterial();
+  return physics._crescentMaterial;
 }
 
 function createCrescentMesh(physics, opts = {}) {
@@ -473,73 +501,67 @@ function createCrescentMesh(physics, opts = {}) {
   return createMesh(physics.app.graphicsDevice, positions, { uvs, indices });
 }
 
-function createCrescentMaterial(physics, coreColor, edgeColor) {
-  const vshader = `
-    attribute vec3 aPosition;
-    attribute vec2 aUv0;
+const CRESCENT_VSHADER = `
+  attribute vec3 aPosition;
+  attribute vec2 aUv0;
 
-    uniform mat4 matrix_model;
-    uniform mat4 matrix_viewProjection;
+  uniform mat4 matrix_model;
+  uniform mat4 matrix_viewProjection;
 
-    varying vec2 vUv;
+  varying vec2 vUv;
 
-    void main(void) {
-      vUv = aUv0;
-      gl_Position = matrix_viewProjection * matrix_model * vec4(aPosition, 1.0);
-    }
-  `;
+  void main(void) {
+    vUv = aUv0;
+    gl_Position = matrix_viewProjection * matrix_model * vec4(aPosition, 1.0);
+  }
+`;
 
-  const fshader = `
-    precision mediump float;
+// vUv.x runs along the arc (sweep direction), vUv.y from the inner edge (0) to the outer edge (1).
+const CRESCENT_FSHADER = `
+  precision mediump float;
 
-    varying vec2 vUv;
+  varying vec2 vUv;
 
-    uniform float uTime;
-    uniform float uAlpha;
-    uniform float uSweep;
-    uniform vec3 uColorCore;
-    uniform vec3 uColorEdge;
+  uniform float uTime;
+  uniform float uAlpha;
+  uniform float uSweep;
+  uniform vec3 uColorCore;
+  uniform vec3 uColorEdge;
 
-    void main(void) {
-      float u = vUv.x;
-      float v = vUv.y;
+  const float SWEEP_EDGE = 0.021;
 
-      float sweepEdge = 0.021;
-      float reveal = smoothstep(u + sweepEdge, u - sweepEdge, uSweep);
-      float endFade = smoothstep(0.0, 0.05, u) * smoothstep(1.0, 0.95, u);
+  void main(void) {
+    float u = vUv.x;
+    float v = vUv.y;
 
-      vec3 col = mix(uColorEdge, uColorCore, pow(v, 1.6));
+    float reveal = smoothstep(u + SWEEP_EDGE, u - SWEEP_EDGE, uSweep);
+    float endFade = smoothstep(0.0, 0.05, u) * smoothstep(1.0, 0.95, u);
 
-      float rim = pow(v, 4.0) * 1.4;
-      col += rim * uColorCore;
+    vec3 col = mix(uColorEdge, uColorCore, pow(v, 1.6));
 
-      float streak = sin(u * 40.0 - uTime * 9.0) * 0.5 + 0.5;
-      streak = pow(streak, 6.0);
-      col += streak * 0.35 * uColorCore;
+    // Outer rim (v^4) and travelling streaks (s^6) both add core colour;
+    // the integer powers are plain multiplies instead of pow().
+    float v2 = v * v;
+    float streak = sin(u * 40.0 - uTime * 9.0) * 0.5 + 0.5;
+    float streak2 = streak * streak;
+    col += (v2 * v2 * 1.4 + streak2 * streak2 * streak2 * 0.35) * uColorCore;
 
-      float alpha = reveal * endFade * uAlpha;
-      alpha *= smoothstep(0.0, 0.25, v);
+    float alpha = reveal * endFade * uAlpha * smoothstep(0.0, 0.25, v);
 
-      gl_FragColor = vec4(col, alpha);
-    }
-  `;
+    gl_FragColor = vec4(col, alpha);
+  }
+`;
 
+function createCrescentMaterial() {
   const mat = new ShaderMaterial({
     uniqueName: 'crescentSlash',
     attributes: { aPosition: SEMANTIC_POSITION, aUv0: SEMANTIC_TEXCOORD0 },
-    vertexGLSL: vshader,
-    fragmentGLSL: fshader,
+    vertexGLSL: CRESCENT_VSHADER,
+    fragmentGLSL: CRESCENT_FSHADER,
   });
   mat.blendType = BLEND_NORMAL;
   mat.depthWrite = false;
   mat.cull = CULLFACE_BACK;
   mat.update();
-
-  mat.setParameter('uTime', 0);
-  mat.setParameter('uAlpha', 1);
-  mat.setParameter('uSweep', 0);
-  mat.setParameter('uColorCore', coreColor);
-  mat.setParameter('uColorEdge', edgeColor);
-
   return mat;
 }
