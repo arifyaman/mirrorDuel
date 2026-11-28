@@ -1,4 +1,4 @@
-import { SKILL_COLORS } from './skill-colors.js';
+import { SKILLS } from './skills.js';
 
 const STYLE_ID = 'help-modal-styles';
 
@@ -105,12 +105,16 @@ export class HelpModal {
     document.body.appendChild(this.button);
   }
 
-  _section(keyLabel, keyColor, title, body) {
+  // One help section for a skill: key badge (upper-cased, in the skill colour),
+  // skill name and a description.
+  _skillSection(skill, body) {
+    const keyLabel = skill.key.toUpperCase();
+    const keyColor = skill.color;
     return `
       <div class="help-section" style="margin-bottom: 16px;">
         <h3 style="font-family: 'Orbitron', sans-serif; font-size: 15px; color: #fff; letter-spacing: 1px;">
           <span class="help-key" style="background:${keyColor}22; color:${keyColor}; border: 1px solid ${keyColor};">${keyLabel}</span>
-          ${title}
+          ${skill.name}
         </h3>
         <div style="font-family: 'Courier New', monospace; font-size: 13px; color: #ccc; line-height: 1.5; padding-left: 2px;">
           ${body}
@@ -210,24 +214,24 @@ export class HelpModal {
         </div>
       </div>
 
-      ${this._section('R', SKILL_COLORS.fire, 'Fire', `
+      ${this._skillSection(SKILLS.fire, `
         Launches a projectile toward your cursor.<br>
         Heals you a bit on cast.
       `)}
 
-      ${this._section('SPACE', SKILL_COLORS.dash, 'Dash', `
+      ${this._skillSection(SKILLS.dash, `
         Dash in your facing direction. You dodge all projectiles while dashing.<br>
         You can still aim and steer where you'll move after the dash ends.<br>
         Heals you a bit on cast.
       `)}
 
-      ${this._section('F', SKILL_COLORS.shield, 'Shield', `
+      ${this._skillSection(SKILLS.shield, `
         Raises a shield that blocks projectiles in a cone in front of you.<br>
         Block a hit early enough for a <b>Perfect Block</b>: fires a free projectile at no cost.<br>
         Heals you a bit on cast.
       `)}
 
-      ${this._section('CLICK', SKILL_COLORS.slash, 'Slash', `
+      ${this._skillSection(SKILLS.slash, `
         Melee swing in a close-range cone, instant damage.<br>
         Your fastest, most spammable attack &mdash; but it does not heal you.
       `)}
