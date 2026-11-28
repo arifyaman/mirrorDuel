@@ -7,6 +7,7 @@ One item is implemented per iteration, and new ideas are appended as they come u
 ## Done
 
 - [x] Scene: share one material across the 34 minor grid lines, the 4 boundary walls and all obstacle cubes instead of cloning one per entity (fewer materials and shader variants, and no more leaked obstacle materials on every reconnect).
+- [x] Server: first test suite, covering `config/map.go` (PNG luminance/alpha thresholding, load errors, shipped default map keeps spawns clear, tile-center formula, LSB-first bitmask packing, `Default()` empty arena).
 
 ## Shaders / VFX
 
@@ -43,9 +44,10 @@ One item is implemented per iteration, and new ideas are appended as they come u
 - [ ] Replace magic event type numbers (1, 2, 3) and input flags (0x01..0x08) in `game.js` with named constants from `protocol.js`.
 - [ ] `game.js` passes hard-coded `[3, 7, 7]` cooldown maxima and an unused-looking `COOLDOWN_MAX`; consolidate into one constants table.
 - [ ] Fix the mis-indented `this.network = ...` line in the `Game` constructor.
-- [ ] The server has no tests at all: add tests for `config/map.go` (grid load, bitmask packing, obstacle building).
 - [ ] Add server tests for `network/protocol.go` encode/decode round trips.
 - [ ] Add server tests for room logic (mirror cooldown, knockback clamp, obstacle resolution).
+- [ ] Add a client-side unit test (vitest) that unpacks an obstacle bitmask the same way `scene.js` does, to pin the client/server bit order.
+- [ ] Add a server test asserting the `Default()` balance numbers match AGENTS.md, so accidental balance edits fail CI.
 - [ ] AGENTS.md mentions `src/physics.js` but the code lives in `src/physics/`; also `EVENT_SHIELD_BLOCK` (type 3) and opponent ping are undocumented.
 
 ## New Cosmetic Features
