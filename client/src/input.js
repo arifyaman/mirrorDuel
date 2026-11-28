@@ -1,5 +1,8 @@
 import { Vec3 } from 'playcanvas';
 
+// Height of the floor surface the cursor is projected onto (see AGENTS.md).
+const GROUND_PLANE_Y = -0.5;
+
 export class Input {
   constructor(canvas, network) {
     this.keys = {};
@@ -13,6 +16,10 @@ export class Input {
     this._rayDir = new Vec3();
     this._cam = null;
     this._canvas = canvas;
+    // Last cursor position in canvas CSS pixels; unknown until the first mouse move.
+    this._screenX = 0;
+    this._screenY = 0;
+    this._hasPointer = false;
   }
 
   setCamera(cameraComponent) {
@@ -50,29 +57,37 @@ export class Input {
     const rect = this._canvas.getBoundingClientRect();
     // canvas.width/height always track CSS pixel size in this app (PlayCanvas
     // clamps its internal pixel ratio to 1 since maxPixelRatio is never set),
-    // so screen coordinates must stay in plain CSS pixels too — no
+    // so screen coordinates must stay in plain CSS pixels too - no
     // devicePixelRatio scaling here, or aiming breaks on HiDPI displays
     // (e.g. Mac Retina) and at non-100% browser zoom.
-    const screenX = e.clientX - rect.left;
-    const screenY = e.clientY - rect.top;
+    this._screenX = e.clientX - rect.left;
+    this._screenY = e.clientY - rect.top;
+    this._hasPointer = true;
+    this.refreshAim();
+  }
+
+  // Re-project the last known cursor position onto the ground plane. Called on
+  // every mouse move and once per frame, so the aim point keeps tracking the
+  // cursor when the camera follows the players while the mouse sits still.
+  // Must run while the camera is at its unshaken rest position (start of the
+  // frame), or a hit shake would wobble the aim.
+  refreshAim() {
+    const cam = this._cam;
+    if (!cam || !this._hasPointer) return;
+
     const canvasW = this._canvas.width;
     const canvasH = this._canvas.height;
-
-    const cam = this._cam;
-    if (!cam) return;
-
     const from = this._rayOrigin;
     const to = this._rayDir;
-    cam.screenToWorld(screenX, screenY, cam.nearClip, canvasW, canvasH, from);
-    cam.screenToWorld(screenX, screenY, cam.farClip, canvasW, canvasH, to);
+    cam.screenToWorld(this._screenX, this._screenY, cam.nearClip, canvasW, canvasH, from);
+    cam.screenToWorld(this._screenX, this._screenY, cam.farClip, canvasW, canvasH, to);
 
     const dx = to.x - from.x;
     const dy = to.y - from.y;
     const dz = to.z - from.z;
 
-    const planeY = -0.5;
     if (Math.abs(dy) > 0.001) {
-      const t = (planeY - from.y) / dy;
+      const t = (GROUND_PLANE_Y - from.y) / dy;
       this.mouseX = from.x + dx * t;
       this.mouseY = from.z + dz * t;
     }

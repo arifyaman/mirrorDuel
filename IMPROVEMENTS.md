@@ -83,7 +83,7 @@ One item is implemented per iteration, and new ideas are appended as they come u
 - [ ] HUD ring: `stroke-dashoffset` is still set every snapshot while cooling; quantise it to about 1/200 of the circumference and skip unchanged writes.
 - [ ] HUD: `_updateCooldowns` reads `label` only for a null check now; drop the unused local and the `this.max` fallback if every caller passes `maxPerSkill`.
 - [ ] Give the in-world slash/fire/shield/dash cooldown bars the same ready cue (brief emissive flash) as the HUD icons.
-- [ ] Aim point goes stale when the camera follows without the mouse moving (`input.js` only re-raycasts on `mousemove`); investigate re-projecting the last screen position each frame, and confirm it is a pure client input fix before touching it.
+- [x] Aim point went stale when the camera followed without the mouse moving (`input.js` only re-raycast on `mousemove`); `Input.refreshAim()` now re-projects the last cursor position at the start of every frame (unshaken camera), covered by `client/test/input.test.js`. Pure client input fix: the server still receives the same world-space aim point format.
 - [ ] Hit flash overlay: use a radial edge vignette instead of a flat full-screen red so the centre of the arena stays readable when hit.
 - [ ] Scale hit camera shake by damage dealt (health delta) so a slash nudges and a projectile punches, and add a small directional kick away from the hit source.
 - [ ] Tiny camera shake / FOV punch on perfect block.
@@ -150,3 +150,8 @@ One item is implemented per iteration, and new ideas are appended as they come u
 - [ ] `game.js` `onStatus()`: builds a labels object per call and hard-codes colours; move to a constant table shared with the ping colours.
 - [ ] `game.js`: `COOLDOWN_MAX`/`COOLDOWN_CIRCUMFERENCE` are passed to `UI` in two places (constructor and a second `new UI(...)`); check whether the second construction leaks the first UI's DOM/entities.
 - [ ] `HUD_COOLDOWN_MAX` in `game.js` and the slash maximum in `ui.js` should live in one client constants table.
+- [ ] Verify the per-frame aim refresh in a browser: hold the mouse still while strafing far enough to move the camera, and confirm the player keeps facing the cursor (also during a hit shake, where the aim must not wobble).
+- [ ] `input.js`: the cursor position is only learned on `mousemove` over the canvas; also seed it on `mousedown`/`pointerenter` so the first slash after a page load aims at the cursor.
+- [ ] `input.js`: keys stay "held" if the window loses focus mid-press (no `keyup` arrives); clear `keys` and the skill flags on `blur`/`visibilitychange`.
+- [ ] `input.js`: `e.key.toLowerCase()` is computed up to three times per key event and movement keys are looked up by string each frame; normalise once and consider `e.code` so non-QWERTY layouts keep the WASD positions (confirm this does not count as a controls change first).
+- [ ] `input.js`: the unused `network` constructor parameter can be dropped.

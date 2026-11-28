@@ -291,6 +291,9 @@ export class Game {
     this.physics.updateFireSparks(dt);
     this.physics.updateFireImpacts(dt);
     if (this.gameTitle) this.gameTitle.update();
+    // Before the camera moves or shakes this frame: the camera is at the rest
+    // pose the player is looking at, so the aim matches the cursor on screen.
+    this.input.refreshAim();
     if (this.scene) {
       this.scene.cameraTargetMid.x = this._cameraTarget.x;
       this.scene.cameraTargetMid.z = this._cameraTarget.z;
