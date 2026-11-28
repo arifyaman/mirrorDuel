@@ -131,16 +131,23 @@ export function createShieldEntity(physics, id, color) {
   return { entity, mat, facing, time: 0, shieldCooldown: 0, playerAngle: 0, playerPos: { x: 0, y: 0, z: 0 } };
 }
 
-export function updateAllShields(physics, dt) {
-  const maxConeAngle = 50 * Math.PI / 180;
+// Half angle of the fully open shield cone (the server blocks within a 100 degree cone).
+const SHIELD_MAX_HALF_CONE = 50 * Math.PI / 180;
 
-  for (const [id, sd] of physics._playerShields) {
-    sd.time += dt;
-    if (!sd.active) {
+export function updateAllShields(physics, dt) {
+  for (const sd of physics._playerShields.values()) {
+    const coneFrac = sd.active ? shieldConeFraction(shieldElapsed(sd.shieldCooldown)) : 0;
+    if (coneFrac <= 0) {
+      // Fully closed (or not raised): skip the draw instead of discarding every
+      // fragment, and restart the pattern clock so uTime stays small. It only
+      // ever counts one activation, so the scrolling hex UV keeps full float
+      // precision however long the session runs.
       sd.entity.enabled = false;
+      sd.time = 0;
       continue;
     }
 
+    sd.time += dt;
     sd.entity.enabled = true;
     sd.entity.setPosition(sd.playerPos.x, sd.playerPos.y, sd.playerPos.z);
 
@@ -151,8 +158,7 @@ export function updateAllShields(physics, dt) {
     sd.facing[1] = Math.cos(angle);
     mat.setParameter('uFacing', sd.facing);
 
-    const coneFrac = shieldConeFraction(shieldElapsed(sd.shieldCooldown));
-    mat.setParameter('uConeCos', Math.cos(coneFrac * maxConeAngle));
+    mat.setParameter('uConeCos', Math.cos(coneFrac * SHIELD_MAX_HALF_CONE));
     mat.setParameter('uConeFrac', coneFrac);
   }
 }
