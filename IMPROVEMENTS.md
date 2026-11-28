@@ -38,7 +38,9 @@ One item is implemented per iteration, and new ideas are appended as they come u
 - [ ] Shield: skip the draw entirely (`entity.enabled = false`) once `coneFrac` reaches 0 at the end of the close animation instead of relying on `discard`.
 - [ ] Verify the shared slash mesh/material in a browser: two overlapping slashes (one per player) must keep their own colour, sweep and fade.
 - [ ] Slash crescent: AGENTS.md calls it an additive shader but the material uses `BLEND_NORMAL`; compare both in a browser and either switch the blend or correct the doc.
-- [ ] Slash crescent: the edge colour is always the default dark blue, even for the red player; derive a darker shade of the player's core colour so the red slash does not fade into blue.
+- [x] Slash crescent: the edge colour was always the default dark blue, even for the red player; each player now has a core/edge pair in `SLASH_COLORS_BY_PLAYER` (`game.js`), so the red slash fades into dark ember red instead of blue (blue is unchanged), and no colour arrays are allocated per slash.
+- [ ] Verify the red slash edge colour in a browser (inner edge should read as dark ember red, not brown or muddy against the floor) and tune `SLASH_COLORS_BY_PLAYER[1].edge` if needed.
+- [ ] Slash crescent: `spawnCrescentSlash` still carries default `coreColor`/`edgeColor`/`radius`/`arcAngle`/`duration` options that its only caller never overrides (apart from the colours); turn the unused ones into named constants.
 - [ ] Slash crescent: `createCrescentMesh` builds JS arrays with `push`; the `thickness`/`segments`/`taperPower` options are never passed, so turn them into named constants.
 - [ ] Dash ghosts, explosion, fire trail/spark/impact particles each create a `StandardMaterial` per particle and call `mat.update()` every frame to fade; move the fade to per-mesh-instance parameters on one shared material per colour, as done for the slash.
 - [ ] Dash ghosts and particles are destroyed without destroying their per-entity materials; free them (or share them) so they do not accumulate over a long session.
