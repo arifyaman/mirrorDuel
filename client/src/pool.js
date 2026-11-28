@@ -1,5 +1,5 @@
 // A free list for objects that are costly to build and short-lived, such as
-// effect entities with their own material. `acquire()` hands back a released
+// effect entities. `acquire()` hands back a released
 // object if there is one and builds a new one otherwise; the caller resets
 // whatever state it cares about. The pool keeps at most `max` idle objects, so
 // one busy moment cannot pin memory for the rest of the session.

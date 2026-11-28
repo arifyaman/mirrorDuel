@@ -16,6 +16,7 @@ import { impactCarry } from '../impact-carry.js';
 import { NO_SHADOW } from '../no-shadow.js';
 import { defineEffects, updateEffectTable, clearEffectTable } from '../effect-table.js';
 import { createParticleSphereMesh } from '../particle-sphere.js';
+import { colorUniform, setParticleColors, setParticleFade } from '../particle-params.js';
 
 // One low-polygon sphere mesh (particle-sphere.js) is shared by every trail
 // puff, ember, impact spark and explosion particle. It is built on first use
@@ -40,17 +41,17 @@ function addParticleSphere(physics, entity, material) {
 }
 
 
-// Each particle owns its material, and entity.destroy() does not free
-// materials, so both go together or the materials pile up over a session.
+// A pooled particle owns nothing but its entity: the mesh and the material
+// are shared and kept for the whole session.
 function destroyParticle(entity) {
-  const mat = entity.render.material;
   entity.destroy();
-  mat.destroy();
 }
 
 // The short-lived particles (trail puffs, sparks, dash ghosts) are pooled the
 // same way: `physics[key]` is built on first use, `build(physics)` returns a new entity
-// with its own material, and at most `max` idle ones are kept.
+// drawn with the shared material of its kind, and at most `max` idle ones are kept.
+// The look of each particle (colours, opacity, glow) lives in mesh instance
+// parameters, see particle-params.js.
 function particlePool(physics, key, build, max) {
   if (!physics[key]) {
     physics[key] = createPool(() => {
@@ -140,10 +141,7 @@ function finishDashGhost(t, physics) {
 }
 
 function stepDashGhost(t, alpha, { step }) {
-  const mat = t.entity.render.material;
-  mat.opacity = alpha * DASH_GHOST_OPACITY;
-  mat.emissiveIntensity = alpha * DASH_GHOST_EMISSIVE_INTENSITY;
-  mat.update();
+  setParticleFade(t.meshInstance, alpha * DASH_GHOST_OPACITY, alpha * DASH_GHOST_EMISSIVE_INTENSITY);
 
   t.entity.translate(t.driftX * alpha * step, t.driftY * alpha * step, t.driftZ * alpha * step);
   const s = DASH_GHOST_SCALE * shrinkTo(DASH_GHOST_MIN_SCALE_FRACTION, alpha);
@@ -239,13 +237,13 @@ export function createExplosion(physics, x, y, z, rgb) {
 // and trail edge colour, so a puff never has to build a colour of its own.
 const FIRE_TRAIL_TONES = 8;
 
-// Fire particle colours as engine `Color`s, built once per player at module load
-// from the shared palette. They are shared by every trail and spark material and
-// must never be mutated.
+// Fire particle colours as uniform values (see particle-params.js), built once
+// per player at module load from the shared palette. They are shared by every
+// trail puff and spark and must never be mutated.
 function fireParticleColors(pal) {
   return {
-    trail: gradientRgb(pal.fireTrailCore, pal.fireTrailEdge, FIRE_TRAIL_TONES).map(toColor),
-    sparks: pal.fireSparks.map(toColor)
+    trail: gradientRgb(pal.fireTrailCore, pal.fireTrailEdge, FIRE_TRAIL_TONES).map(colorUniform),
+    sparks: pal.fireSparks.map(colorUniform)
   };
 }
 
@@ -295,14 +293,13 @@ const FIRE_IMPACT_DURATION_MS = 420;
 const FIRE_IMPACT_DRAG = 0.9;
 
 // A fireball drops a trail puff every 28ms of flight and each lives under half a
-// second, so finished puffs (entity + material) are parked and reused instead of
+// second, so finished puffs are parked and reused instead of
 // being rebuilt about 36 times a second. Sized for three fireballs in the air.
 const FIRE_TRAIL_POOL_MAX = 48;
 
 function buildFireTrail(physics) {
   const entity = new Entity('fireTrail');
-  const material = makeFireParticleMaterial(FIRE_PALETTE[1].trail[0], FIRE_TRAIL_EMISSIVE_INTENSITY, FIRE_TRAIL_OPACITY);
-  addParticleSphere(physics, entity, material);
+  addParticleSphere(physics, entity, getFireParticleMaterial(physics));
   return entity;
 }
 
@@ -310,16 +307,15 @@ function fireTrailPool(physics) {
   return particlePool(physics, POOL_KEYS.fireTrail, buildFireTrail, FIRE_TRAIL_POOL_MAX);
 }
 
-// Embers and impact-burst particles are the same kind of spark (same material
-// setup, both start fully opaque), so they share one pool: an ember is born
+// Embers and impact-burst particles are the same kind of spark (both start
+// fully opaque), so they share one pool: an ember is born
 // every 70ms of flight and each impact needs nine at once. Sized for the embers
 // of three fireballs plus one burst.
 const FIRE_SPARK_POOL_MAX = 32;
 
 function buildFireSpark(physics) {
   const entity = new Entity('fireSpark');
-  const material = makeFireParticleMaterial(FIRE_PALETTE[1].sparks[0], FIRE_SPARK_EMISSIVE_INTENSITY, 1);
-  addParticleSphere(physics, entity, material);
+  addParticleSphere(physics, entity, getFireParticleMaterial(physics));
   return entity;
 }
 
@@ -331,12 +327,9 @@ function fireSparkPool(physics) {
 // look, so every field the fade touches is set again here.
 function acquireFireSpark(physics, color, scale, x, y, z) {
   const spark = fireSparkPool(physics).acquire();
-  const mat = spark.render.material;
-  mat.diffuse = color;
-  mat.emissive = color;
-  mat.emissiveIntensity = FIRE_SPARK_EMISSIVE_INTENSITY;
-  mat.opacity = 1;
-  mat.update();
+  const meshInstance = spark.render.meshInstances[0];
+  setParticleColors(meshInstance, color, color);
+  setParticleFade(meshInstance, 1, FIRE_SPARK_EMISSIVE_INTENSITY);
   spark.setLocalScale(scale, scale, scale);
   spark.setPosition(x, y, z);
   spark.enabled = true;
@@ -344,18 +337,20 @@ function acquireFireSpark(physics, color, scale, x, y, z) {
 }
 
 
-// Unlit additive glow shared by the trail, the sparks and the impact burst.
-function makeFireParticleMaterial(color, emissiveIntensity, opacity) {
-  const mat = new StandardMaterial();
-  mat.diffuse = color;
-  mat.emissive = color;
-  mat.emissiveIntensity = emissiveIntensity;
-  mat.opacity = opacity;
-  mat.blendType = BLEND_ADDITIVE;
-  mat.alphaWrite = false;
-  mat.useLighting = false;
-  mat.update();
-  return mat;
+// Unlit additive glow: the one material of every trail puff, ember and impact
+// spark, built on first use and kept for the whole session like the crescent
+// material. It is never touched again; each particle overrides the colours,
+// the opacity and the glow strength on its own mesh instance.
+function getFireParticleMaterial(physics) {
+  if (!physics._fireParticleMaterial) {
+    const mat = new StandardMaterial();
+    mat.blendType = BLEND_ADDITIVE;
+    mat.alphaWrite = false;
+    mat.useLighting = false;
+    mat.update();
+    physics._fireParticleMaterial = mat;
+  }
+  return physics._fireParticleMaterial;
 }
 
 // An unknown owner falls back to player 1's fire, like the fireball core does.
@@ -370,12 +365,9 @@ export function spawnFireTrailSegment(physics, ownerId, x, y, z) {
   // A reused puff still carries its faded look, so every field the fade
   // touches is set again here.
   const seg = fireTrailPool(physics).acquire();
-  const mat = seg.render.material;
-  mat.diffuse = color;
-  mat.emissive = color;
-  mat.emissiveIntensity = FIRE_TRAIL_EMISSIVE_INTENSITY;
-  mat.opacity = FIRE_TRAIL_OPACITY;
-  mat.update();
+  const meshInstance = seg.render.meshInstances[0];
+  setParticleColors(meshInstance, color, color);
+  setParticleFade(meshInstance, FIRE_TRAIL_OPACITY, FIRE_TRAIL_EMISSIVE_INTENSITY);
   seg.enabled = true;
   const scale = randomRange(FIRE_TRAIL_SCALE_MIN, FIRE_TRAIL_SCALE_RANGE);
   seg.setLocalScale(scale, scale, scale);
@@ -383,6 +375,7 @@ export function spawnFireTrailSegment(physics, ownerId, x, y, z) {
 
   physics._fireTrails.push({
     entity: seg,
+    meshInstance,
     elapsed: 0,
     duration: randomRange(FIRE_TRAIL_DURATION_MIN_MS, FIRE_TRAIL_DURATION_RANGE_MS),
     initialScale: scale,
@@ -397,10 +390,7 @@ function finishFireTrail(t, physics) {
 }
 
 function stepFireTrail(t, alpha, { step }) {
-  const mat = t.entity.render.material;
-  mat.opacity = alpha * FIRE_TRAIL_OPACITY;
-  mat.emissiveIntensity = alpha * FIRE_TRAIL_EMISSIVE_INTENSITY;
-  mat.update();
+  setParticleFade(t.meshInstance, alpha * FIRE_TRAIL_OPACITY, alpha * FIRE_TRAIL_EMISSIVE_INTENSITY);
 
   t.entity.translate(t.driftX * alpha * step, t.driftY * alpha * step, t.driftZ * alpha * step);
   const s = t.initialScale * shrinkTo(FIRE_TRAIL_MIN_SCALE_FRACTION, alpha);
@@ -423,6 +413,7 @@ export function spawnFireSpark(physics, ownerId, x, y, z) {
 
   physics._fireSparks.push({
     entity: spark,
+    meshInstance: spark.render.meshInstances[0],
     initialScale: scale,
     vx: dir.x * speed,
     vy: Math.abs(dir.y * speed) + FIRE_SPARK_LIFT,
@@ -442,10 +433,7 @@ function moveAndFadeSpark(p, decay, step) {
   p.entity.translate(p.vx * step, p.vy * step, p.vz * step);
   const s = p.initialScale * decay;
   p.entity.setLocalScale(s, s, s);
-  const mat = p.entity.render.material;
-  mat.opacity = decay;
-  mat.emissiveIntensity = decay * FIRE_SPARK_EMISSIVE_INTENSITY;
-  mat.update();
+  setParticleFade(p.meshInstance, decay, decay * FIRE_SPARK_EMISSIVE_INTENSITY);
 }
 
 function stepFireSpark(p, decay, { frames, step }, drag) {
@@ -475,6 +463,7 @@ export function spawnFireImpactBurst(physics, ownerId, x, y, z, dirX = 0, dirZ =
     const dir = randomDirection();
     particles.push({
       entity: e,
+      meshInstance: e.render.meshInstances[0],
       initialScale: scale,
       vx: dir.x * speed + carryX,
       vy: dir.y * speed,
@@ -534,7 +523,8 @@ const DASH_GHOST_DRIFT_UP_RANGE = 0.3;
 
 // A ghost is spawned every snapshot of a dash, so its colours (the player's
 // body and glow colours from the shared palette) are built once per palette
-// entry instead of per ghost. Materials only read them, they are never mutated.
+// entry instead of per ghost, as uniform values (see particle-params.js).
+// They are shared and must never be mutated.
 const dashGhostColors = new Map();
 
 function dashGhostColorsFor(playerId) {
@@ -542,8 +532,8 @@ function dashGhostColorsFor(playerId) {
   let colors = dashGhostColors.get(pal);
   if (!colors) {
     colors = {
-      diffuse: toColor(pal.body),
-      emissive: toColor(pal.glow),
+      diffuse: colorUniform(pal.body),
+      emissive: colorUniform(pal.glow),
     };
     dashGhostColors.set(pal, colors);
   }
@@ -551,19 +541,30 @@ function dashGhostColorsFor(playerId) {
 }
 
 // A dash drops a ghost every snapshot (about 20 over the third of a second it
-// lasts) and each lives 600ms, so finished ghosts (entity + material) are
+// lasts) and each lives 600ms, so finished ghosts are
 // parked and reused instead of being rebuilt. Sized for both players dashing
 // at once.
 const DASH_GHOST_POOL_MAX = 40;
 
-function buildDashGhost() {
+// The one material of every dash ghost, built on first use and kept for the
+// whole session. Each ghost overrides the colours, the opacity and the glow
+// strength on its own mesh instance.
+function getDashGhostMaterial(physics) {
+  if (!physics._dashGhostMaterial) {
+    const mat = new StandardMaterial();
+    mat.blendType = BLEND_NORMAL;
+    mat.alphaWrite = false;
+    mat.update();
+    physics._dashGhostMaterial = mat;
+  }
+  return physics._dashGhostMaterial;
+}
+
+function buildDashGhost(physics) {
   const entity = new Entity('dashGhost');
-  const mat = new StandardMaterial();
-  mat.blendType = BLEND_NORMAL;
-  mat.alphaWrite = false;
   // The material goes in with the component, so the box is built with it
   // instead of with the default material that is then swapped out.
-  entity.addComponent('render', { type: 'box', material: mat, ...NO_SHADOW });
+  entity.addComponent('render', { type: 'box', material: getDashGhostMaterial(physics), ...NO_SHADOW });
   return entity;
 }
 
@@ -577,18 +578,16 @@ export function createDashGhost(physics, playerId, x, y, z, angle) {
   // A reused ghost still carries its faded look and may have been the other
   // player's, so every field the fade or the owner decides is set again here.
   const ghost = dashGhostPool(physics).acquire();
-  const mat = ghost.render.material;
-  mat.diffuse = col.diffuse;
-  mat.emissive = col.emissive;
-  mat.emissiveIntensity = DASH_GHOST_EMISSIVE_INTENSITY;
-  mat.opacity = DASH_GHOST_OPACITY;
-  mat.update();
+  const meshInstance = ghost.render.meshInstances[0];
+  setParticleColors(meshInstance, col.diffuse, col.emissive);
+  setParticleFade(meshInstance, DASH_GHOST_OPACITY, DASH_GHOST_EMISSIVE_INTENSITY);
   ghost.setLocalScale(DASH_GHOST_SCALE, DASH_GHOST_SCALE, DASH_GHOST_SCALE);
   ghost.setPosition(x, y, z);
   ghost.setEulerAngles(0, facingYawDeg(angle), 0);
   ghost.enabled = true;
   physics._dashTrails.push({
     entity: ghost,
+    meshInstance,
     elapsed: 0,
     duration: DASH_GHOST_DURATION_MS,
     driftX: randomSpread(DASH_GHOST_DRIFT_SIDE),

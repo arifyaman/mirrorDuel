@@ -30,6 +30,8 @@ export class Physics {
     this._crescentMesh = null; // shared slash mesh, built on first slash, see effects.js
     this._particleSphereMesh = null; // shared low-polygon particle sphere, built on first particle, see effects.js
     this._crescentMaterial = null; // shared slash material, built on first slash, see effects.js
+    this._fireParticleMaterial = null; // shared by every trail puff and spark, built on first use, see effects.js
+    this._dashGhostMaterial = null; // shared by every dash ghost, built on first use, see effects.js
     this.app = app;
     // Preset from quality.js; game.js replaces it with the ?quality= choice.
     this.quality = QUALITY_PRESETS[DEFAULT_QUALITY];
