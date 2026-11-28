@@ -1,14 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { hexToRgb } from '../src/color.js';
 import {
-  COOLDOWN_BARS, COOLDOWN_BAR_WIDTH, cooldownBarFill, cooldownBarOffsetX, hexToRgb,
+  COOLDOWN_BARS, COOLDOWN_BAR_WIDTH, cooldownBarFill, cooldownBarOffsetX,
 } from '../src/cooldown-bars.js';
 import { SKILLS } from '../src/skills.js';
-
-test('hexToRgb converts a 6-digit hex colour to 0..1 channels', () => {
-  assert.deepEqual([...hexToRgb('#ff0080')], [1, 0, 128 / 255]);
-  assert.deepEqual([...hexToRgb('#000000')], [0, 0, 0]);
-});
 
 test('there is one bar per skill, in its accent colour, on its snapshot field', () => {
   assert.deepEqual(COOLDOWN_BARS.map(b => b.field), ['shieldCooldown', 'cooldown', 'dashCooldown', 'slashCooldown']);

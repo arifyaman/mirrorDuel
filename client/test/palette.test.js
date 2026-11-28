@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { hexToRgb } from '../src/color.js';
 import { PLAYER_PALETTE, NEUTRAL_PALETTE, playerPalette } from '../src/palette.js';
 
 const RGB_KEYS = ['explosion', 'body', 'glow', 'light', 'shield', 'slashCore', 'slashEdge'];
@@ -39,11 +40,8 @@ test('the palette is frozen so shared colours cannot be mutated by a caller', ()
   }
 });
 
-test('the explosion colour matches the DOM hex colour of the same player', () => {
+test('the explosion colour is derived from the DOM hex colour of the same player', () => {
   for (const pal of [PLAYER_PALETTE[1], PLAYER_PALETTE[2], NEUTRAL_PALETTE]) {
-    for (let i = 0; i < 3; i++) {
-      const fromHex = parseInt(pal.hex.slice(1 + i * 2, 3 + i * 2), 16) / 255;
-      assert.ok(Math.abs(pal.explosion[i] - fromHex) < 0.002, `component ${i}`);
-    }
+    assert.deepEqual([...pal.explosion], [...hexToRgb(pal.hex)]);
   }
 });

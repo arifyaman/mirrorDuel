@@ -2,6 +2,7 @@
 // bar per skill that fills from the left while the skill recharges and hides when
 // it is ready. Kept free of engine imports so the layout can be unit tested.
 import { SKILLS } from './skills.js';
+import { hexToRgb } from './color.js';
 import { FIRE_COOLDOWN, DASH_COOLDOWN, SHIELD_COOLDOWN, SLASH_COOLDOWN } from './game-constants.js';
 
 export const COOLDOWN_BAR_WIDTH = 1.6;
@@ -9,12 +10,6 @@ export const COOLDOWN_BAR_THICKNESS = 0.04;
 export const COOLDOWN_BAR_OPACITY = 0.8;
 
 const bar = (name, skill, field, max, height) => Object.freeze({ name, color: hexToRgb(skill.color), field, max, height });
-
-// '#rrggbb' -> [r, g, b] in 0..1.
-export function hexToRgb(hex) {
-  const n = parseInt(hex.slice(1), 16);
-  return Object.freeze([(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255]);
-}
 
 // `field` is the snapshot player field holding the remaining cooldown in seconds,
 // `height` the bar's offset above the player position. Stacked bottom to top:
