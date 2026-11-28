@@ -176,18 +176,21 @@ function createFireballCore(physics, id, ownerId) {
   aura.setLocalScale(AURA_SCALE, AURA_SCALE, AURA_SCALE);
   entity.addChild(aura);
 
-  // Intense point light for projectile glow, tinted per-player
-  const lightEntity = new Entity('projLight' + id);
-  lightEntity.addComponent('light', {
-    type: 'omni',
-    color: pal.light,
-    intensity: LIGHT_INTENSITY,
-    range: LIGHT_RANGE
-  });
-  // Child of the scaled core, so the local offset is divided by the scale to
-  // land LIGHT_HEIGHT world units up; it then follows the core by itself.
-  lightEntity.setLocalPosition(0, LIGHT_HEIGHT / CORE_SCALE, 0);
-  entity.addChild(lightEntity);
+  // Intense point light for projectile glow, tinted per-player. Skipped by
+  // the quality presets that turn projectile lights off.
+  if (physics.quality.projectileLights) {
+    const lightEntity = new Entity('projLight' + id);
+    lightEntity.addComponent('light', {
+      type: 'omni',
+      color: pal.light,
+      intensity: LIGHT_INTENSITY,
+      range: LIGHT_RANGE
+    });
+    // Child of the scaled core, so the local offset is divided by the scale to
+    // land LIGHT_HEIGHT world units up; it then follows the core by itself.
+    lightEntity.setLocalPosition(0, LIGHT_HEIGHT / CORE_SCALE, 0);
+    entity.addChild(lightEntity);
+  }
 
   physics.app.root.addChild(entity);
   return { entity, core };

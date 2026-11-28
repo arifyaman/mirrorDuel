@@ -52,7 +52,8 @@ Full-screen cost:
 - Pixel ratio is already capped at 1, not uncapped (corrected in iteration 2).
   The engine's `GraphicsDevice` starts with `maxPixelRatio = min(1, devicePixelRatio)` and only `app.configure()` with `useDevicePixelRatio` raises it, which this client never calls.
   `RESOLUTION_AUTO` just sizes the canvas to its CSS size times `min(maxPixelRatio, devicePixelRatio)`.
-  So a 2x display already renders at CSS resolution (1x), and `input.js` relies on that: it passes `canvas.width/height` with CSS-pixel mouse coordinates to `screenToWorld`.
+  So a 2x display already renders at CSS resolution (1x).
+  Until iteration 3 `input.js` relied on that by passing `canvas.width/height` with CSS-pixel mouse coordinates to `screenToWorld`; it now passes the CSS size.
 - `CameraFrame` with TAA (jitter 1) and bloom (intensity 0.1, default `blurLevel` 16): HDR scene pass, TAA resolve with a history buffer, a bloom down/up-sample chain and the compose pass, all at full resolution.
 - Canvas antialiasing is off (`antialias: false`), `CameraFrame` samples is 1.
 
@@ -61,11 +62,12 @@ Full-screen cost:
 ### Deliverables
 
 - [x] (1) `?perf=1` overlay: avg FPS, frame ms p50/p95, draw calls, triangles, lights, resolution (`client/src/perf-stats.js`, `client/src/perf-overlay.js`, iteration 1).
-- [ ] (2) `client/src/quality.js` with `?quality=low|medium|high` presets: max pixel ratio, TAA, bloom, shadow resolution and distance, shadow filtering type, per-projectile omni lights.
+- [x] (2) `client/src/quality.js` with `?quality=low|medium|high` presets: max pixel ratio, TAA, bloom, shadow resolution and distance, shadow filtering type, per-projectile omni lights.
   - [x] Presets and URL parsing with tests (`client/src/quality.js`, `client/test/quality.test.js`, iteration 2).
   - [x] Wired into `scene.js`: shadow resolution, distance and filter type, TAA, bloom (iteration 2).
-  - [ ] Wire `maxPixelRatio` (only `low` differs from 1). Needs `input.js` to stop assuming canvas pixels equal CSS pixels first, or aiming breaks.
-  - [ ] Wire `projectileLights` into `physics/projectiles.js`.
+  - [x] Wire `maxPixelRatio` (only `low` differs from 1): set on the graphics device in `game.js` before the canvas is sized (iteration 3).
+    Aiming (`input.js`) and the name labels (`ui.js`) now project against the CSS size of the canvas (`client/src/css-size.js`) instead of its render size, so they are independent of the pixel ratio.
+  - [x] Wire `projectileLights` into `physics/projectiles.js`: the omni light entity is not created at all when the preset turns it off (iteration 3).
 
 ### Optimisations, in priority order
 
@@ -96,6 +98,7 @@ Full-screen cost:
 |-----------|------|---------------|
 | 1 | Perf overlay | No render change. Overlay chunk 0.92 kB (0.61 kB gzip), loaded only with `?perf=1`. Tests 370 -> 384. |
 | 2 | Quality presets + scene wiring | Default (`high`) is unchanged: 2048 shadow map, distance 30, PCF3, TAA on, bloom 0.10. `medium`: 1024 shadow map (1/4 of the texels), bloom pass off. `low`: 512 shadow map (1/16 of the texels), PCF1 filtering (a single shadow lookup instead of the 3x3 PCF kernel), TAA and bloom off. Pixel ratio and projectile light fields exist but are not applied yet. Tests 384 -> 395. Not seen in a browser. |
+| 3 | Pixel ratio cap + projectile light switch | Default (`high`) and `medium` are unchanged: ratio 1, one omni light per fireball. `low`: ratio 0.75, so 0.5625x the pixels in every full-screen pass and every fragment shader (1920x1080 -> 1440x810), and 0 omni lights per fireball (lights with both players firing: 5 -> 3). Side effect on the default path: at a browser zoom below 100% (devicePixelRatio < 1) the canvas render size was already smaller than its CSS size, and aiming and name labels were projected with the render size; they now use the CSS size. Tests 395 -> 401. Not seen in a browser. |
 
 ## Ideas rejected
 

@@ -1,4 +1,5 @@
 import { Color, Entity, StandardMaterial, Vec3, BLEND_NORMAL } from 'playcanvas';
+import { cssWidth, cssHeight } from './css-size.js';
 import { playerPalette } from './palette.js';
 import { toColor } from './physics/to-color.js';
 import { NO_SHADOW } from './no-shadow.js';
@@ -123,6 +124,9 @@ export class UI {
     if (!this.cameraComponent || !this.cameraComponent.camera) return;
     const camera = this.cameraComponent.camera;
     const canvas = this.app.graphicsDevice.canvas;
+    // Labels are DOM elements, so they are placed in CSS pixels.
+    const screenW = cssWidth(canvas);
+    const screenH = cssHeight(canvas);
     const worldPos = this._labelWorldPos;
     const screenPos = this._labelScreenPos;
 
@@ -159,7 +163,7 @@ export class UI {
       if (!visible) continue;
 
       worldPos.set(p.x, p.y + NAME_LABEL_HEIGHT, p.z);
-      camera.worldToScreen(worldPos, canvas.width, canvas.height, screenPos);
+      camera.worldToScreen(worldPos, screenW, screenH, screenPos);
       const transform = nameLabelTransform(screenPos.x, screenPos.y);
       if (transform !== label.transform) {
         label.transform = transform;

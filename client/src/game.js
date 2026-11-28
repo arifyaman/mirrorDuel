@@ -52,18 +52,21 @@ export class Game {
     this.app = new Application(this.canvas, {
       graphicsDeviceOptions: { antialias: false }
     });
+    this.quality = qualitySettings(window.location.search);
+    // Before the canvas is sized: the cap only takes effect on the next resize.
+    this.app.graphicsDevice.maxPixelRatio = this.quality.maxPixelRatio;
     this.app.setCanvasFillMode(FILLMODE_FILL_WINDOW);
     this.app.setCanvasResolution(RESOLUTION_AUTO);
     window.addEventListener('resize', () => this.app.resizeCanvas());
     this.app.automaticallyManageScenes = false;
 
     this.audio = new AudioEngine(this.app);
-    this.quality = qualitySettings(window.location.search);
     this.scene = new Scene(this.app, this.quality);
     const serverUrl = import.meta.env.VITE_SERVER_URL || 'localhost:4433';
     this.networkClient = new NetworkClient(serverUrl);
     this.network = new Network(this.networkClient, this);
     this.physics = new Physics(this.app);
+    this.physics.quality = this.quality;
     this.input = new Input(this.canvas, this.network);
     this.input.setCamera(this.scene.cameraComponent);
     this.input.init();

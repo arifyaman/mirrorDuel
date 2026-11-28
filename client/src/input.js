@@ -1,4 +1,5 @@
 import { Vec3 } from 'playcanvas';
+import { cssWidth, cssHeight } from './css-size.js';
 
 // Height of the floor surface the cursor is projected onto (see AGENTS.md).
 const GROUND_PLANE_Y = -0.5;
@@ -81,11 +82,9 @@ export class Input {
 
   onMouseMove(e) {
     const rect = this._canvas.getBoundingClientRect();
-    // canvas.width/height always track CSS pixel size in this app (PlayCanvas
-    // clamps its internal pixel ratio to 1 since maxPixelRatio is never set),
-    // so screen coordinates must stay in plain CSS pixels too - no
-    // devicePixelRatio scaling here, or aiming breaks on HiDPI displays
-    // (e.g. Mac Retina) and at non-100% browser zoom.
+    // Screen coordinates stay in plain CSS pixels and refreshAim() projects
+    // them against the CSS size of the canvas, so aiming is independent of
+    // the render pixel ratio (HiDPI displays, browser zoom, ?quality=low).
     this._screenX = e.clientX - rect.left;
     this._screenY = e.clientY - rect.top;
     this._hasPointer = true;
@@ -101,8 +100,8 @@ export class Input {
     const cam = this._cam;
     if (!cam || !this._hasPointer) return;
 
-    const canvasW = this._canvas.width;
-    const canvasH = this._canvas.height;
+    const canvasW = cssWidth(this._canvas);
+    const canvasH = cssHeight(this._canvas);
     const from = this._rayOrigin;
     const to = this._rayDir;
     cam.screenToWorld(this._screenX, this._screenY, cam.nearClip, canvasW, canvasH, from);

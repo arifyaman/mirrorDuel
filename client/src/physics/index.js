@@ -5,6 +5,7 @@ import { createHurtBounce, restartHurtBounce } from '../hurt-bounce.js';
 import { createExplosion, spawnCrescentSlash, clearAllEffects, updateEffects } from './effects.js';
 
 import { SimClock } from '../sim-clock.js';
+import { QUALITY_PRESETS, DEFAULT_QUALITY } from '../quality.js';
 
 export class Physics {
   constructor(app) {
@@ -29,6 +30,8 @@ export class Physics {
     this._crescentMesh = null; // shared slash mesh, built on first slash, see effects.js
     this._crescentMaterial = null; // shared slash material, built on first slash, see effects.js
     this.app = app;
+    // Preset from quality.js; game.js replaces it with the ?quality= choice.
+    this.quality = QUALITY_PRESETS[DEFAULT_QUALITY];
   }
 
   applySnapshot(players, projectiles) {
