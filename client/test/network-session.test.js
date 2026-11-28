@@ -1,6 +1,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Network } from '../src/network.js';
+import { NetworkClient } from '../src/network/webtransport.js';
+
+// PONG payload as the server sends it: [timestamp: f64][opponentPingMs: f32].
+function pong(sentAt, opponentPing) {
+  const bytes = new Uint8Array(12);
+  const dv = new DataView(bytes.buffer);
+  dv.setFloat64(0, sentAt, true);
+  dv.setFloat32(8, opponentPing, true);
+  return bytes;
+}
 
 function fakeGame() {
   const calls = [];
@@ -43,18 +53,33 @@ test('a lost connection forgets the opponent name and clears the arena', () => {
 });
 
 test('forgetting the opponent drops their last reported ping but keeps our own', () => {
-  const client = { ping: 20, opponentPing: 85 };
+  const client = new NetworkClient('localhost:4433');
   const net = new Network(client, fakeGame());
   net.onJoin(1, 'Rival');
+  client.handlePong(pong(performance.now() - 20, 85));
   assert.equal(client.opponentPing, 85);
+  const ownPing = client.ping;
   net.forgetOpponent();
   assert.equal(client.opponentPing, null);
-  assert.equal(client.ping, 20);
+  assert.equal(client.ping, ownPing);
 });
 
 test('a lost connection drops the opponent ping as well', () => {
-  const client = { ping: 20, opponentPing: 85 };
+  const client = new NetworkClient('localhost:4433');
+  client.handlePong(pong(performance.now(), 85));
   const net = new Network(client, fakeGame());
   net.onDisconnect();
   assert.equal(client.opponentPing, null);
+});
+
+test('after the opponent is forgotten a PONG with no opponent keeps the ping unknown', () => {
+  const client = new NetworkClient('localhost:4433');
+  client.handlePong(pong(performance.now(), 85));
+  client.forgetOpponentPing();
+  // The server answers -1 while the room has no opponent, or one that has not
+  // reported a ping yet.
+  client.handlePong(pong(performance.now(), -1));
+  assert.equal(client.opponentPing, null);
+  client.handlePong(pong(performance.now(), 42));
+  assert.equal(client.opponentPing, 42);
 });

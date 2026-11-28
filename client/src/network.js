@@ -23,7 +23,7 @@ export class Network {
   // until the server's next PONG instead of showing the previous player's number.
   forgetOpponent() {
     this.opponentName = null;
-    if (this.client) this.client.opponentPing = null;
+    if (this.client) this.client.forgetOpponentPing();
   }
 
   onDisconnect() {

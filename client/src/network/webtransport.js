@@ -252,6 +252,13 @@ export class NetworkClient {
     }
   }
 
+  // The opponent left the room: their last reported ping is no longer about
+  // anyone. Our own ping is untouched. The server's next PONG fills it in again
+  // (-1, so still unknown, until a replacement has reported a ping of its own).
+  forgetOpponentPing() {
+    this.opponentPing = null;
+  }
+
   handleSnapshot(payload) {
     const snapshot = decodeStateSnapshot(payload);
     if (!snapshot) {
