@@ -11,6 +11,13 @@ import (
 // obstacle collision (player render box is 0.5 scale).
 const playerCollisionRadius = 0.3
 
+// tickDt is the simulated length of one server tick in seconds. It is the
+// one step size for everything the session derives from a tick count or
+// advances per tick (player input, turn rate, projectile travel, the
+// perfect block window), so those can not drift apart. The value is the
+// rounded 1/60 the simulation has always used; changing it changes timings.
+const tickDt = 0.01667
+
 // decayCooldown reduces *cd by dt, clamping to 0.
 func decayCooldown(cd *float32, dt float32) {
 	if *cd > 0 {
@@ -327,7 +334,7 @@ func (p *Player) processAngleAndAim(last *network.PlayerInput) {
 	if dist > 0.01 {
 		desiredAngle := math.Atan2(float64(mdx), float64(mdz))
 		angleDiff := math.Atan2(math.Sin(desiredAngle-float64(p.Angle)), math.Cos(desiredAngle-float64(p.Angle)))
-		maxDelta := float64(p.Config.TurnSpeed) * 0.01667
+		maxDelta := float64(p.Config.TurnSpeed) * tickDt
 		if angleDiff > maxDelta {
 			angleDiff = maxDelta
 		} else if angleDiff < -maxDelta {

@@ -19,8 +19,6 @@ const (
 	flagDash   = 0x02
 	flagShield = 0x04
 	flagSlash  = 0x08
-
-	tickDt = 0.01667
 )
 
 func approx(a, b, eps float32) bool {

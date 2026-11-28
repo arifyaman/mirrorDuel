@@ -72,7 +72,7 @@ func (s *GameSession) TickStep() {
 	activatedIDs := make(map[int]skillType)
 	firedPlayers := make(map[int]*Player)
 	for _, player := range s.Players {
-		player.ProcessInputs(0.01667)
+		player.ProcessInputs(tickDt)
 		if player.JustFired {
 			activatedIDs[player.ID] = skillFire
 			firedPlayers[player.ID] = player
@@ -125,7 +125,7 @@ func (s *GameSession) TickStep() {
 	hitRadius := float32(0.5)
 	alive := make([]Projectile, 0, len(s.Projectiles))
 	for _, p := range s.Projectiles {
-		traveled := float32(s.tick-p.SpawnTick) * 0.01667 * p.Speed
+		traveled := float32(s.tick-p.SpawnTick) * tickDt * p.Speed
 		if traveled >= maxReach {
 			continue
 		}
@@ -167,7 +167,7 @@ func (s *GameSession) TickStep() {
 						})
 						// Perfect block: fire free projectile if within timing window
 						cfg := s.Config.Shield
-						elapsed := float32(s.tick-player.ShieldActivatedTick) * 0.01667
+						elapsed := float32(s.tick-player.ShieldActivatedTick) * tickDt
 						if !player.PerfectBlockUsed && elapsed <= cfg.PerfectBlockWindow {
 							player.PerfectBlockUsed = true
 							pDirX, pDirZ := angleToDir(player.Angle)
