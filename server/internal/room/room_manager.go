@@ -17,6 +17,7 @@ const maxNicknameLength = 12
 type SessionIface interface {
 	ID() string
 	PlayerID() int
+	SetPlayerID(id int)
 	SendSnapshot(data []byte)
 	SendRoomCreated(data []byte)
 	SendPong(data []byte)
@@ -223,7 +224,7 @@ func (m *RoomManager) join(session SessionIface, playerName string) *JoinResult 
 		return nil
 	}
 	_ = room.AddPlayer(playerID, playerName, session)
-	session.(*network.Session).SetPlayerID(playerID)
+	session.SetPlayerID(playerID)
 
 	// Find opponent
 	var opponentName string
@@ -294,34 +295,36 @@ func (m *RoomManager) broadcast() {
 }
 
 // HandleDisconnect is called when a session closes.
+//
+// The player is looked up by session identity, not by player ID: IDs are
+// only unique within a room (every room has a player 1), so matching on the
+// ID alone would remove a player from the wrong room once more than one
+// room exists.
 func (m *RoomManager) HandleDisconnect(session SessionIface) {
-	playerID := session.PlayerID()
-	if playerID == 0 {
-		return
-	}
-
-	for i := len(m.Rooms) - 1; i >= 0; i-- {
-		room := m.Rooms[i]
+	for i, room := range m.Rooms {
 		room.mu.Lock()
-		if _, hasPlayer := room.Players[playerID]; !hasPlayer {
+		playerID := 0
+		for id, player := range room.Players {
+			if player.Session == session {
+				playerID = id
+				break
+			}
+		}
+		if playerID == 0 {
 			room.mu.Unlock()
 			continue
 		}
 
 		delete(room.Players, playerID)
-
-		if len(room.Players) == 0 {
-			log.Printf("[Room] Empty room %d removed", room.RoomID)
-			m.Rooms = append(m.Rooms[:i], m.Rooms[i+1:]...)
-			room.mu.Unlock()
-
-			log.Printf("[Room] Player %d disconnected", playerID)
-			return
-		}
-
+		remaining := len(room.Players)
 		room.mu.Unlock()
 
-		log.Printf("[Room] Player %d disconnected, room %d now has %d player(s) waiting", playerID, room.RoomID, len(room.Players))
+		if remaining == 0 {
+			m.Rooms = append(m.Rooms[:i], m.Rooms[i+1:]...)
+			log.Printf("[Room] Player %d disconnected, empty room %d removed", playerID, room.RoomID)
+		} else {
+			log.Printf("[Room] Player %d disconnected, room %d now has %d player(s) waiting", playerID, room.RoomID, remaining)
+		}
 		return
 	}
 }
