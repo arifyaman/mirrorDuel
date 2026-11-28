@@ -43,8 +43,13 @@ One item is implemented per iteration, and new ideas are appended as they come u
 - [x] The HUD ring loops in `ui.js` use `HUD_SKILLS.length` instead of a literal `3`, and the `HUD_SKILLS` comment no longer mentions the removed "Skill 1..3" placeholder.
 - [ ] Verify in a browser that the end-of-round banner pops in (slightly oversized, settling in 0.3s), shows again on the next round after a reset, and that only one banner is ever in the page.
 - [ ] End-of-round banner: add a "waiting for rematch" sub-line under it, after checking how a new round actually starts (room reset on second player join).
-- [ ] End-of-round banner: fade it out over about 0.2s on clear instead of removing it in one frame.
-- [ ] End-of-round banner: the letter spacing (4px) and glow radii (20px/40px) are fixed; scale them with the font size (`em` units) so the banner keeps its look on small screens.
+- [x] End-of-round banner: fade it out over about 0.2s on clear instead of removing it in one frame.
+- [x] End-of-round banner: the letter spacing (4px) and glow radii (20px/40px) are fixed; scale them with the font size (`em` units) so the banner keeps its look on small screens.
+- [ ] Verify in a browser that the end-of-round banner fades out over 0.2s when the next round starts, and that its glow and letter spacing look the same as before at desktop size.
+- [ ] End-of-round banner: the hidden banner element stays in the page after a clear; check that screen readers do not announce it (add `aria-hidden` while hidden, `role="status"` while shown).
+- [ ] End-of-round banner: honour `prefers-reduced-motion` by skipping the scale pop and using opacity only.
+- [ ] Hit flash overlay (`showHitIndicator`): its colour and 0.25s fade are inline literals; name them next to the banner constants.
+- [ ] Banner show/clear state logic is untestable because it lives in the DOM-bound UI class; extract the "which result wins on a double knockout" decision into a pure function with a unit test.
 - [ ] `game.js` hit loop: a double knockout plays `playDeath()` and `createExplosion` twice in one frame; check whether the doubled death sound clips and cap it to one per snapshot if so.
 - [ ] `ui.js` `destroy()`: check the other DOM nodes created by the UI (name labels, flash overlay, vignette, key labels) for any that are appended to `document.body` but never removed.
 - [ ] `createExplosion` takes a hex string and parses it per death; pass the palette RGB triple instead and drop the hex parsing.

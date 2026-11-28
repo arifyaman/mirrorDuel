@@ -36,6 +36,13 @@ const BANNER_FONT_SIZE = 'clamp(32px, 10vw, 72px)';
 // The banner pops in slightly oversized and settles while it fades in.
 const BANNER_START_SCALE = 1.15;
 const BANNER_TRANSITION = 'opacity 0.3s ease-in, transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1)';
+// On a new round the banner fades out instead of vanishing in one frame.
+const BANNER_CLEAR_TRANSITION = 'opacity 0.2s ease-out';
+// Letter spacing and glow radii in em, so they shrink with the font on small
+// screens (equal to 4px, 20px and 40px at the 72px desktop size).
+const BANNER_LETTER_SPACING = '0.056em';
+const BANNER_GLOW_INNER = '0.28em';
+const BANNER_GLOW_OUTER = '0.56em';
 const ICON_DIM_TRANSITION = 'opacity 0.12s ease-out';
 // Low-health vignette: red edge glow on the local player's screen once their health
 // drops into the red health-bar band. It deepens as health falls and breathes slowly.
@@ -615,17 +622,18 @@ export class UI {
       label.style.cssText = `
         position:fixed;top:50%;left:50%;
         font-family:'Impact','Arial Black',sans-serif;font-size:${BANNER_FONT_SIZE};font-weight:900;white-space:nowrap;
-        letter-spacing:4px;text-transform:uppercase;pointer-events:none;z-index:200;
+        letter-spacing:${BANNER_LETTER_SPACING};text-transform:uppercase;pointer-events:none;z-index:200;
       `;
-    } else if (this._bannerIsMe && !isMe && label.parentNode) {
+    } else if (this._bannerIsMe && !isMe && this._bannerShown) {
       // Both players died in the same snapshot: keep my own result on screen.
       return;
     }
     this._bannerIsMe = isMe;
+    this._bannerShown = true;
     const color = isMe ? BANNER_LOSE_COLOR : BANNER_WIN_COLOR;
     label.textContent = isMe ? 'GOT SHIT ON!' : 'WINNER!';
     label.style.color = color;
-    label.style.textShadow = `0 0 20px ${color}, 0 0 40px ${color}`;
+    label.style.textShadow = `0 0 ${BANNER_GLOW_INNER} ${color}, 0 0 ${BANNER_GLOW_OUTER} ${color}`;
     // Start state without a transition, then ease to the resting state.
     label.style.transition = 'none';
     label.style.opacity = '0';
@@ -637,14 +645,21 @@ export class UI {
     label.style.transform = 'translate(-50%,-50%) scale(1)';
   }
 
+  // Fades the banner out; the element stays in the page (transparent, no
+  // pointer events) until the next round end or destroy().
   clearDeathLabels() {
+    if (!this._bannerShown) return;
+    this._bannerShown = false;
     const label = this._banner;
-    if (label && label.parentNode) label.parentNode.removeChild(label);
+    label.style.transition = BANNER_CLEAR_TRANSITION;
+    label.style.opacity = '0';
   }
 
   destroy() {
-    this.clearDeathLabels();
+    const banner = this._banner;
+    if (banner && banner.parentNode) banner.parentNode.removeChild(banner);
     this._banner = null;
+    this._bannerShown = false;
     for (const [, bar] of this.healthBarEntities) {
       this._destroyHealthBar(bar);
     }
