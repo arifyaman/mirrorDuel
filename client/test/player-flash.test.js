@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  flashState, hasPlayer,
+  flashState, flashEmissive, flashIntensity, hasPlayer,
+  BODY_EMISSIVE_INTENSITY, HIT_FLASH_INTENSITY, PERFECT_FLASH_INTENSITY, PERFECT_FLASH_EMISSIVE,
   FLASH_IDLE, FLASH_HIT, FLASH_PERFECT, HIT_FLASH_MS, PERFECT_FLASH_MS,
 } from '../src/physics/player-flash.js';
 
@@ -36,4 +37,21 @@ test('hasPlayer finds ids in a snapshot player list', () => {
   assert.equal(hasPlayer(players, 2), true);
   assert.equal(hasPlayer(players, 3), false);
   assert.equal(hasPlayer([], 1), false);
+});
+
+test('a hit flash uses the body colour, also right after a perfect block flash', () => {
+  const body = [1, 0.1, 0.1];
+  assert.equal(flashEmissive(FLASH_PERFECT, body), PERFECT_FLASH_EMISSIVE);
+  // The material still holds the teal from the perfect block here; the hit
+  // state must name the body colour so the teal does not carry over.
+  assert.equal(flashEmissive(FLASH_HIT, body), body);
+  assert.equal(flashEmissive(FLASH_IDLE, body), body);
+});
+
+test('each flash state has its own emissive intensity', () => {
+  assert.equal(flashIntensity(FLASH_IDLE), BODY_EMISSIVE_INTENSITY);
+  assert.equal(flashIntensity(FLASH_HIT), HIT_FLASH_INTENSITY);
+  assert.equal(flashIntensity(FLASH_PERFECT), PERFECT_FLASH_INTENSITY);
+  assert.ok(BODY_EMISSIVE_INTENSITY < HIT_FLASH_INTENSITY);
+  assert.ok(HIT_FLASH_INTENSITY < PERFECT_FLASH_INTENSITY);
 });

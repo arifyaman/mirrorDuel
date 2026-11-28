@@ -4,12 +4,10 @@ import { createDashGhost } from './effects.js';
 import { cleanupProjectiles } from './projectiles.js';
 import { playerPalette } from '../palette.js';
 import { isShieldActive } from '../game-constants.js';
-import { flashState, hasPlayer, FLASH_IDLE, FLASH_HIT, FLASH_PERFECT } from './player-flash.js';
-
-const BODY_EMISSIVE_INTENSITY = 1.5;
-const HIT_FLASH_INTENSITY = 5.0;
-const PERFECT_FLASH_INTENSITY = 8.0;
-const PERFECT_FLASH_EMISSIVE = [0.2, 1.0, 0.8];
+import {
+  flashState, flashEmissive, flashIntensity, hasPlayer,
+  FLASH_IDLE, BODY_EMISSIVE_INTENSITY,
+} from './player-flash.js';
 
 // The player box is a uniformly scaled entity, so a child's local offset is
 // multiplied by this scale in world space.
@@ -43,16 +41,9 @@ export function applyPlayersLogic(physics, players) {
     if (appliedFlash.get(entity) !== state) {
       appliedFlash.set(entity, state);
       const mat = entity.render.material;
-      if (state === FLASH_PERFECT) {
-        mat.emissive.set(PERFECT_FLASH_EMISSIVE[0], PERFECT_FLASH_EMISSIVE[1], PERFECT_FLASH_EMISSIVE[2]);
-        mat.emissiveIntensity = PERFECT_FLASH_INTENSITY;
-      } else if (state === FLASH_HIT) {
-        mat.emissiveIntensity = HIT_FLASH_INTENSITY;
-      } else {
-        const col = playerPalette(p.id).body;
-        mat.emissive.set(col[0], col[1], col[2]);
-        mat.emissiveIntensity = BODY_EMISSIVE_INTENSITY;
-      }
+      const col = flashEmissive(state, playerPalette(p.id).body);
+      mat.emissive.set(col[0], col[1], col[2]);
+      mat.emissiveIntensity = flashIntensity(state);
       mat.update();
     }
 

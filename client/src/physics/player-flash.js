@@ -17,6 +17,24 @@ export function flashState(now, hitStart, perfectStart) {
   return FLASH_IDLE;
 }
 
+export const BODY_EMISSIVE_INTENSITY = 1.5;
+export const HIT_FLASH_INTENSITY = 5.0;
+export const PERFECT_FLASH_INTENSITY = 8.0;
+export const PERFECT_FLASH_EMISSIVE = [0.2, 1.0, 0.8];
+
+// The emissive colour for a flash state. Every state names its colour, so a
+// hit flash that follows a perfect block flash goes back to the player's own
+// colour instead of inheriting the teal left on the material.
+export function flashEmissive(state, bodyColor) {
+  return state === FLASH_PERFECT ? PERFECT_FLASH_EMISSIVE : bodyColor;
+}
+
+export function flashIntensity(state) {
+  if (state === FLASH_PERFECT) return PERFECT_FLASH_INTENSITY;
+  if (state === FLASH_HIT) return HIT_FLASH_INTENSITY;
+  return BODY_EMISSIVE_INTENSITY;
+}
+
 // True when `id` is one of the players in the snapshot. Snapshots hold at most
 // two players, so a linear scan beats building a Set per snapshot.
 export function hasPlayer(players, id) {
