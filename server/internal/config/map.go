@@ -64,7 +64,7 @@ func isBlockingPixel(c color.Color) bool {
 	return lum < 0.5
 }
 
-// EmptyObstacleGrid returns a grid with no blocking tiles — used as a
+// EmptyObstacleGrid returns a grid with no blocking tiles - used as a
 // safety-net fallback when the configured map file is missing or invalid,
 // so the server still starts with a playable (empty) arena instead of
 // crashing.

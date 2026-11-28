@@ -219,7 +219,7 @@ func (s *GameSession) TickStep() {
 	}
 	s.Projectiles = alive
 
-	// Process slash activations — instant hit detection
+	// Process slash activations - instant hit detection
 	cfg := s.Config.Slash
 	slashActivated := make(map[int]*Player)
 	for id, act := range activatedIDs {
@@ -373,7 +373,7 @@ func (s *GameSession) AddPlayer(id int, name string, session SessionIface) *Play
 	return player
 }
 
-// Reset resets the game state — both players to initial positions,
+// Reset resets the game state - both players to initial positions,
 // full health, no cooldowns, projectiles cleared.
 func (s *GameSession) Reset() {
 	for _, p := range s.Players {

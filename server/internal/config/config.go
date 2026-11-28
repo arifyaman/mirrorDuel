@@ -64,7 +64,7 @@ type SlashConfig struct {
 }
 
 // Default returns the default game configuration. The obstacle map starts
-// out empty here — main.go loads the real layout from a PNG map file at
+// out empty here - main.go loads the real layout from a PNG map file at
 // startup (see LoadObstacleMap) and overwrites Obstacles/ObstacleBitmask
 // before the room manager is created. Keeping Default() itself free of
 // file I/O means Config is always valid even if that load is skipped.

@@ -12,14 +12,14 @@ import (
 const (
 	// sendQueueSize bounds how many outbound messages can be buffered per
 	// session before newer ones are dropped. At 60Hz, ~64 covers roughly a
-	// second of snapshots — plenty for jitter/high latency, small enough
+	// second of snapshots - plenty for jitter/high latency, small enough
 	// that a truly stalled connection can't grow memory unboundedly.
 	sendQueueSize = 64
 
 	// writeTimeout bounds how long a single stream write may block. Without
 	// this, a stalled/lossy connection's Write() call can block forever
-	// (QUIC flow-control has no built-in timeout), which — since sends are
-	// dispatched from a per-session goroutine — would otherwise leak that
+	// (QUIC flow-control has no built-in timeout), which - since sends are
+	// dispatched from a per-session goroutine - would otherwise leak that
 	// goroutine forever instead of detecting the dead connection.
 	writeTimeout = 3 * time.Second
 
@@ -82,7 +82,7 @@ func (s *Session) SetMessageHandler(fn func(msg *SessionMessage)) {
 
 // Close stops this session's write loop, marks it disconnected, and
 // terminates the underlying WebTransport session. Safe to call multiple
-// times (e.g. on read/write error and again during external cleanup) —
+// times (e.g. on read/write error and again during external cleanup) -
 // the actual teardown only runs once.
 //
 // Actively closing the session (not just the local stream) matters: a
@@ -121,7 +121,7 @@ func encodeFrame(msgType uint8, data []byte) []byte {
 
 // SendMsg prepends a message type byte and enqueues it for the session's
 // write loop. This never blocks the caller (e.g. the shared 60Hz tick-loop
-// goroutine broadcasting to every room) — if the per-session send queue is
+// goroutine broadcasting to every room) - if the per-session send queue is
 // full (connection stalled/falling behind), the message is dropped instead
 // of piling up or blocking.
 func (s *Session) SendMsg(msgType uint8, data []byte) {

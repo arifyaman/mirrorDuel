@@ -5,7 +5,7 @@ import (
 	"math"
 )
 
-// Message type constants — must match the TypeScript client and server.
+// Message type constants - must match the TypeScript client and server.
 const (
 	MSGJoinRoom      = 1
 	MSGPlayerInput   = 2
@@ -211,7 +211,7 @@ type PingData struct {
 	Timestamp float64
 	// LastPing is the client's own last-measured RTT in ms (self-reported,
 	// via its own PING/PONG round trip), or -1 if unknown/not yet measured.
-	// Only present on newer clients — payloads shorter than 12 bytes yield
+	// Only present on newer clients - payloads shorter than 12 bytes yield
 	// LastPing = -1.
 	LastPing float32
 }

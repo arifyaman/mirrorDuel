@@ -59,13 +59,13 @@ func (m *RoomManager) HandleMessage(session SessionIface, msg *network.SessionMe
 // handlePing stores the sender's self-reported RTT (if provided) and replies
 // with a PONG that echoes the original timestamp (for the client's own RTT
 // measurement, unchanged) plus the sender's opponent's last known RTT
-// (-1 if unknown), piggybacked on the same round trip — deliberately not a
+// (-1 if unknown), piggybacked on the same round trip - deliberately not a
 // separate push message or embedded in STATE_SNAPSHOT, since ping only
 // updates ~once/sec (the PING cadence) while snapshots go out at 60Hz.
 func (m *RoomManager) handlePing(session SessionIface, payload []byte) {
 	pingData := network.DecodePing(payload)
 	if pingData == nil {
-		// Malformed/too-short payload — nothing meaningful to embed, but
+		// Malformed/too-short payload - nothing meaningful to embed, but
 		// keep the lenient prior behavior of echoing it back unchanged.
 		session.SendPong(payload)
 		return
