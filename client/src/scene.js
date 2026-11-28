@@ -7,6 +7,7 @@ import { prefersReducedMotion } from './reduced-motion.js';
 import { NO_SHADOW } from './no-shadow.js';
 import { sameObstacleMap } from './obstacle-grid.js';
 import { buildObstacleGeometry } from './obstacle-mesh.js';
+import { buildBoxGeometry, majorGridBoxes, minorGridBoxes } from './grid-mesh.js';
 import { QUALITY_PRESETS, DEFAULT_QUALITY } from './quality.js';
 
 // Engine shadow filter for each quality.js shadowType name.
@@ -74,51 +75,45 @@ export class Scene {
     floor.addComponent('render', { type: 'box', material: floorMaterial });
     this.app.root.addChild(floor);
 
-    // Grid lines using a large thin box as a grid plane. The lines lie flat on
-    // the floor and glow, so they stay out of the sun's shadow pass (NO_SHADOW).
-    const grid = new Entity('grid');
-    grid.setLocalScale(20, 0.01, 0.015);
-    grid.setPosition(0, -0.47, 0);
+    // Grid lines: thin boxes lying on the floor, the two centre lines brighter
+    // than the rest. Each set is one merged mesh (grid-mesh.js), so the grid
+    // is 2 draw calls per pass instead of 34. The lines glow, so they stay
+    // out of the sun's shadow pass (NO_SHADOW).
     const gridMaterial = new StandardMaterial();
     gridMaterial.diffuse = new Color(0.0, 0.8, 0.3);
     gridMaterial.emissive = new Color(0.0, 0.5, 0.2);
     gridMaterial.emissiveIntensity = 0.5;
     gridMaterial.roughness = 0.5;
     gridMaterial.update();
-    grid.addComponent('render', { type: 'box', material: gridMaterial, ...NO_SHADOW });
-    this.app.root.addChild(grid);
 
-    // Perpendicular grid lines
-    const grid2 = new Entity('grid2');
-    grid2.addComponent('render', { type: 'box', material: gridMaterial, ...NO_SHADOW });
-    grid2.setLocalScale(0.015, 0.01, 20);
-    grid2.setPosition(0, -0.47, 0);
-    this.app.root.addChild(grid2);
-
-    // One shared material for all minor grid lines (they are identical),
-    // instead of a clone per line.
+    // Created after gridMaterial on purpose: opaque draws are ordered by
+    // material id, highest first, so the minor lines are drawn before the
+    // centre lines and the centre lines win where the two cross, as before.
     const minorGridMaterial = gridMaterial.clone();
     minorGridMaterial.diffuse = new Color(0.0, 0.35, 0.15);
     minorGridMaterial.emissive = new Color(0.0, 0.2, 0.1);
     minorGridMaterial.emissiveIntensity = 0.3;
     minorGridMaterial.update();
 
-    // Add multiple grid lines for a full grid pattern
-    for (let i = -8; i <= 8; i++) {
-      if (i === 0) continue;
+    this._addGridLines('grid', majorGridBoxes(), gridMaterial);
+    this._addGridLines('gridMinor', minorGridBoxes(), minorGridMaterial);
+  }
 
-      const gx = new Entity('gx' + i);
-      gx.addComponent('render', { type: 'box', material: minorGridMaterial, ...NO_SHADOW });
-      gx.setLocalScale(20, 0.01, 0.008);
-      gx.setPosition(0, -0.47, i);
-      this.app.root.addChild(gx);
+  // One entity at the origin drawing all `boxes` (world space) as one mesh.
+  _addGridLines(name, boxes, material) {
+    const geometry = buildBoxGeometry(boxes, { skipBottom: true });
+    const mesh = new Mesh(this.app.graphicsDevice);
+    mesh.setPositions(geometry.positions);
+    mesh.setNormals(geometry.normals);
+    mesh.setIndices(geometry.indices);
+    mesh.update();
 
-      const gz = new Entity('gz' + i);
-      gz.addComponent('render', { type: 'box', material: minorGridMaterial, ...NO_SHADOW });
-      gz.setLocalScale(0.008, 0.01, 20);
-      gz.setPosition(i, -0.47, 0);
-      this.app.root.addChild(gz);
-    }
+    const entity = new Entity(name);
+    entity.addComponent('render', {
+      meshInstances: [new MeshInstance(mesh, material, entity)],
+      ...NO_SHADOW
+    });
+    this.app.root.addChild(entity);
   }
 
   createCamera() {

@@ -26,13 +26,13 @@ Scene content of an idle 1v1 on the shipped map (`server/assets/map.png` has 12 
 | What | Entities | Forward draws | Shadow draws | Triangles (forward) |
 |------|----------|---------------|--------------|---------------------|
 | Floor | 1 | 1 | 1 | 12 |
-| Grid lines (2 major + 34 minor) | 36 | 36 | 0 | 432 |
+| Grid lines (2 major + 32 minor; 2 entities, 2 draws and 340 triangles since iteration 6) | 34 | 34 | 0 | 408 |
 | Boundary walls | 4 | 4 | 0 | 48 |
 | Obstacle cubes (1 entity, 1 + 1 draws and 120 triangles since iteration 5) | 12 | 12 | 12 | 144 |
 | Players (body, glow, edges, indicator) x2 | 8 | 8 | 2 | 96 |
 | Health bars (bg + fill) x2 | 4 | 4 | 0 | 48 |
 | Cooldown bars (local player, while cooling) | 0-4 | 0-4 | 0 | 0-48 |
-| Total idle | 65-69 | 65-69 | 15 | about 800 |
+| Total idle (as it was before iteration 5) | 63-67 | 63-67 | 15 | about 780 |
 
 Transient content:
 
@@ -76,7 +76,7 @@ Full-screen cost:
 - [x] (c) TAA and bloom cost: analysed in iteration 5, no code change, see "Post-processing cost" below. Bloom levels cannot be reduced without changing the overall brightness, and TAA is the only anti-aliasing the client has.
 - [ ] (d) Omni lights: confirm no shadow casting, tighten the player light range (6) if the falloff allows, consider `quality` switch for the projectile light.
 - [x] (e) Obstacle cubes: one merged mesh on one entity (`client/src/obstacle-mesh.js`, iteration 5), so the map is 1 draw call per pass instead of 1 per cube. Faces between neighbouring cubes are left out.
-- [ ] (e2) Grid lines: 36 forward draws for static, identical-material boxes; merge into one mesh per material (2 draws) or a floor shader/texture.
+- [x] (e2) Grid lines: one merged mesh per material (`client/src/grid-mesh.js`, iteration 6), so the grid is 2 draw calls per pass instead of 34. The never-visible bottom faces are left out.
 - [ ] (e3) Boundary walls: 4 draws with one material; merge into one mesh (check blended sort order still looks the same).
 - [ ] (f) Per-frame allocation audit of `game.js`, `physics/*.js`, `ui.js` and the VFX code. Already found: `_updateHealthBars` builds a `Set` per snapshot, `_updateNameLabels` builds a closure per label per snapshot, `scene.createCamera` is fine (one-off).
 - [ ] (f2) Particle materials: every trail puff, ember and dash ghost owns a material and calls `material.update()` every frame while it fades (about 20-40 updates per frame during a fireball or dash). Move the fade to per-mesh-instance parameters on a shared material, which also lets the engine keep one shader/material bind.
@@ -163,6 +163,7 @@ Its cost is the pre-pass (which is why merging static geometry pays off twice, p
 | 4 | (b) Shadow map 2048 -> 1024 | Default (`high`) shadow map: 4.19M -> 1.05M texels rendered and cleared per frame (1/4), 15 shadow draws unchanged. Texel size at 16:9 doubles from 0.029 to 0.058 world units, filtered by the same 3x3 PCF, so shadow edges are about 0.06 units softer. `high` and `medium` now differ only by bloom. `shadowDistance` unchanged at 30 (see "Shadow reach"). Tests 401 -> 407. Not seen in a browser. |
 | 5 | (c) TAA and bloom review | No code change. Counted from the engine source at 1080p: bloom is 18 passes shading 0.42x of a full-screen pass in pixels; TAA adds a depth pre-pass that redraws every depth-writing mesh plus 1 full-screen resolve. See "Post-processing cost". |
 | 5 | (e) Obstacles as one mesh | Shipped map (12 blocking tiles): obstacle draw calls 12 -> 1 in each of the forward, shadow and depth pre-pass, so 36 -> 3 per frame on the default preset. Entities 12 -> 1. Obstacle triangles 144 -> 120 per pass (12 of 72 faces sit between neighbouring cubes and are left out), vertices 288 -> 240. A full 20x20 map would be 400 -> 1 draws per pass and 880 faces (3520 vertices, 16-bit indices). Checked against the engine's null device in a test: one indexed triangle list, bounding box equal to the union of the cubes, buffers freed when the entity's mesh instance is destroyed. Tests 407 -> 418. Not seen in a browser. |
+| 6 | (e2) Grid lines as two meshes | Grid draw calls 34 -> 2 in each of the forward pass and the TAA depth pre-pass (the lines cast no shadow), so 68 -> 4 per frame on the default preset. Entities 34 -> 2. Grid triangles 408 -> 340 per pass (the 34 bottom faces lie on the floor's top surface facing down, so they were always back-face culled). Idle forward draws by the table above: 63 -> 20 after iterations 5 and 6. Correction: the baseline said 34 minor lines and 36 grid draws, the code had 32 and 34. Draw order kept: opaque draws sort by material id, highest first, and the same two materials are created in the same order, so the centre lines still win where they cross minor lines. The whole grid is now culled as two arena-sized boxes instead of per line, which only matters when the arena is off screen. Tests 418 -> 426. Not seen in a browser. |
 
 ## Ideas rejected
 
