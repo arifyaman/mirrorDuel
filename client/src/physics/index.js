@@ -23,6 +23,7 @@ export class Physics {
     this._fireTrails = [];
     this._fireSparks = [];
     this._fireImpacts = [];
+    this._fireTrailPool = null; // built on first trail puff, see effects.js
     this.app = app;
   }
 

@@ -1,5 +1,6 @@
 import { Entity, ShaderMaterial, StandardMaterial, BLEND_ADDITIVE, BLEND_NORMAL, CULLFACE_BACK, SEMANTIC_POSITION, SEMANTIC_TEXCOORD0, createMesh } from 'playcanvas';
 import { swapRemove } from '../swap-remove.js';
+import { createPool } from '../pool.js';
 import { PLAYER_PALETTE, playerPalette } from '../palette.js';
 import { toColor } from './to-color.js';
 import { gradientRgb } from '../color.js';
@@ -181,6 +182,30 @@ const FIRE_TRAIL_OPACITY = 0.55;
 const FIRE_TRAIL_EMISSIVE_INTENSITY = 2.5;
 const FIRE_SPARK_EMISSIVE_INTENSITY = 3.0; // sparks and impact burst, both start fully opaque
 
+// A fireball drops a trail puff every 28ms of flight and each lives under half a
+// second, so finished puffs (entity + material) are parked and reused instead of
+// being rebuilt about 36 times a second. Sized for three fireballs in the air.
+const FIRE_TRAIL_POOL_MAX = 48;
+
+function fireTrailPool(physics) {
+  if (!physics._fireTrailPool) {
+    physics._fireTrailPool = createPool(() => {
+      const entity = new Entity('fireTrail');
+      entity.addComponent('render', { type: 'sphere' });
+      entity.render.material = makeFireParticleMaterial(FIRE_PALETTE[1].trail[0], FIRE_TRAIL_EMISSIVE_INTENSITY, FIRE_TRAIL_OPACITY);
+      physics.app.root.addChild(entity);
+      return entity;
+    }, FIRE_TRAIL_POOL_MAX);
+  }
+  return physics._fireTrailPool;
+}
+
+// Parks a finished puff for reuse, or frees it when the pool is full.
+function retireFireTrail(physics, entity) {
+  entity.enabled = false;
+  if (!fireTrailPool(physics).release(entity)) destroyParticle(entity);
+}
+
 // Unlit additive glow shared by the trail, the sparks and the impact burst.
 function makeFireParticleMaterial(color, emissiveIntensity, opacity) {
   const mat = new StandardMaterial();
@@ -204,14 +229,19 @@ export function spawnFireTrailSegment(physics, ownerId, x, y, z) {
   const tones = firePalette(ownerId).trail;
   const color = tones[(Math.random() * tones.length) | 0];
 
-  const seg = new Entity('fireTrail');
-  seg.addComponent('render', { type: 'sphere' });
-  const mat = makeFireParticleMaterial(color, FIRE_TRAIL_EMISSIVE_INTENSITY, FIRE_TRAIL_OPACITY);
-  seg.render.material = mat;
+  // A reused puff still carries its faded look, so every field the fade
+  // touches is set again here.
+  const seg = fireTrailPool(physics).acquire();
+  const mat = seg.render.material;
+  mat.diffuse = color;
+  mat.emissive = color;
+  mat.emissiveIntensity = FIRE_TRAIL_EMISSIVE_INTENSITY;
+  mat.opacity = FIRE_TRAIL_OPACITY;
+  mat.update();
+  seg.enabled = true;
   const scale = 0.09 + Math.random() * 0.05;
   seg.setLocalScale(scale, scale, scale);
   seg.setPosition(x + (Math.random() - 0.5) * 0.05, y + (Math.random() - 0.5) * 0.05, z + (Math.random() - 0.5) * 0.05);
-  physics.app.root.addChild(seg);
 
   physics._fireTrails.push({
     entity: seg,
@@ -233,7 +263,7 @@ export function updateFireTrail(physics, dt) {
     t.elapsed += ageStep;
     const elapsed = t.elapsed;
     if (elapsed >= t.duration) {
-      destroyParticle(t.entity);
+      retireFireTrail(physics, t.entity);
       swapRemove(physics._fireTrails, i);
       continue;
     }
@@ -373,6 +403,9 @@ export function clearFireParticles(physics) {
     destroyParticle(t.entity);
   }
   physics._fireTrails.length = 0;
+  // Idle puffs go too: this runs when the room is left, so nothing is kept
+  // alive for a match that may never come.
+  if (physics._fireTrailPool) physics._fireTrailPool.drain(destroyParticle);
 
   for (const p of physics._fireSparks) {
     destroyParticle(p.entity);
