@@ -1,5 +1,5 @@
 import { Vec3 } from 'playcanvas';
-import { cssWidth, cssHeight } from './css-size.js';
+import { cssWidth, cssHeight, cssLeft, cssTop } from './css-size.js';
 
 // Height of the floor surface the cursor is projected onto (see AGENTS.md).
 const GROUND_PLANE_Y = -0.5;
@@ -81,12 +81,13 @@ export class Input {
   }
 
   onMouseMove(e) {
-    const rect = this._canvas.getBoundingClientRect();
     // Screen coordinates stay in plain CSS pixels and refreshAim() projects
     // them against the CSS size of the canvas, so aiming is independent of
     // the render pixel ratio (HiDPI displays, browser zoom, ?quality=low).
-    this._screenX = e.clientX - rect.left;
-    this._screenY = e.clientY - rect.top;
+    // The canvas position comes from css-size.js, which does not ask the
+    // layout for it on every mouse event.
+    this._screenX = e.clientX - cssLeft(this._canvas);
+    this._screenY = e.clientY - cssTop(this._canvas);
     this._hasPointer = true;
     this.refreshAim();
   }

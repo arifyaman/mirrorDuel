@@ -34,6 +34,7 @@ import { OPPONENT_UNKNOWN, hasOpponent, nextOpponentState, opponentJustLeft, opp
 import { perfEnabled } from './perf-stats.js';
 import { qualitySettings } from './quality.js';
 import { GRAPHICS_DEVICE_OPTIONS } from './device-options.js';
+import { trackCssSize } from './css-size.js';
 
 const COOLDOWN_CIRCUMFERENCE = 2 * Math.PI * 32;
 const PITCH_BY_PLAYER = { 1: 1.0, 2: 0.92 };
@@ -43,6 +44,9 @@ export class Game {
     this.canvas = document.createElement('canvas');
     this.canvas.addEventListener('webglcontextlost', e => e.preventDefault());
     document.body.appendChild(this.canvas);
+    // Aiming and the name labels need the canvas's CSS size and position on
+    // every frame; measure them on resize only, not with a layout read each time.
+    trackCssSize(this.canvas, window);
 
     // Load cool font
     const link = document.createElement('link');
