@@ -5,6 +5,15 @@ import {
   Vec3
 } from 'playcanvas';
 import { NetworkClient } from './network/webtransport.js';
+import {
+  EVENT_SLASH,
+  EVENT_PERFECT_BLOCK,
+  EVENT_SHIELD_BLOCK,
+  INPUT_FLAG_FIRE,
+  INPUT_FLAG_DASH,
+  INPUT_FLAG_SHIELD,
+  INPUT_FLAG_SLASH
+} from './network/protocol.js';
 import { Scene } from './scene.js';
 import { Network } from './network.js';
 import { Physics } from './physics/index.js';
@@ -199,11 +208,11 @@ export class Game {
     // Process game events from snapshot
     if (events) {
       for (const evt of events) {
-        if (evt.type === 1) { // EVENT_SLASH
+        if (evt.type === EVENT_SLASH) {
           this.onSlashEvent(evt.playerId, evt.x, evt.z, evt.angle);
-        } else if (evt.type === 2) { // EVENT_PERFECT_BLOCK
+        } else if (evt.type === EVENT_PERFECT_BLOCK) {
           this.onPerfectBlockEvent(evt.playerId, evt.x, evt.z);
-        } else if (evt.type === 3) { // EVENT_SHIELD_BLOCK
+        } else if (evt.type === EVENT_SHIELD_BLOCK) {
           this.onShieldBlockEvent(evt.playerId);
         }
       }
@@ -281,10 +290,10 @@ export class Game {
     const moveZ = dead || paused ? 0 : (this.input.keys['w'] ? 1 : 0) - (this.input.keys['s'] ? 1 : 0);
     let flags = 0;
     if (!dead && !paused) {
-      if (this.input.fire) flags |= 0x01;
-      if (this.input.dash) flags |= 0x02;
-      if (this.input.shield) flags |= 0x04;
-      if (this.input.inputSlash) flags |= 0x08;
+      if (this.input.fire) flags |= INPUT_FLAG_FIRE;
+      if (this.input.dash) flags |= INPUT_FLAG_DASH;
+      if (this.input.shield) flags |= INPUT_FLAG_SHIELD;
+      if (this.input.inputSlash) flags |= INPUT_FLAG_SLASH;
     }
     this.networkClient.update(dt, moveX, moveZ, this.input.mouseX, this.input.mouseY, flags);
     this.updatePingDisplay();

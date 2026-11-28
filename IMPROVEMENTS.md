@@ -84,7 +84,8 @@ One item is implemented per iteration, and new ideas are appended as they come u
 
 ## Code Quality
 
-- [ ] Replace magic event type numbers (1, 2, 3) and input flags (0x01..0x08) in `game.js` with named constants from `protocol.js`.
+- [x] Replace magic event type numbers (1, 2, 3) and input flags (0x01..0x08) in `game.js` with named constants from `protocol.js`.
+- [ ] `input.js` / `help-modal.js`: check for other places that restate key bindings or flag meanings and point them at one table.
 - [ ] `game.js` passes hard-coded `[3, 7, 7]` cooldown maxima and an unused-looking `COOLDOWN_MAX`; consolidate into one constants table.
 - [ ] Add a client-side unit test (vitest) that unpacks an obstacle bitmask the same way `scene.js` does, to pin the client/server bit order.
 - [ ] Extract the snapshot diffing in `game.js` `onSnap()` (skill-activation and hit detection) into a small pure module so it can be unit tested without PlayCanvas.

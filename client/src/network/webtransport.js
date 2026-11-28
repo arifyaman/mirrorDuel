@@ -1,4 +1,4 @@
-import { encodeJoinRoom, encodePlayerInput, encodePing, decodePong, MSG_JOIN_ROOM, MSG_PLAYER_INPUT, MSG_PING, MSG_STATE_SNAPSHOT, MSG_ROOM_CREATED, MSG_PONG, MSG_DISCONNECT, decodeStateSnapshot, decodeRoomCreated, EVENT_SLASH } from './protocol.js';
+import { encodeJoinRoom, encodePlayerInput, encodePing, decodePong, MSG_JOIN_ROOM, MSG_PLAYER_INPUT, MSG_PING, MSG_STATE_SNAPSHOT, MSG_ROOM_CREATED, MSG_PONG, MSG_DISCONNECT, decodeStateSnapshot, decodeRoomCreated } from './protocol.js';
 
 export class NetworkClient {
   constructor(serverUrl = 'localhost:4433') {

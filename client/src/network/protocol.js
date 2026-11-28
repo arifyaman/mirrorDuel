@@ -12,6 +12,12 @@ export const EVENT_SLASH = 1;
 export const EVENT_PERFECT_BLOCK = 2;
 export const EVENT_SHIELD_BLOCK = 3;
 
+// PLAYER_INPUT flag bits (must match server)
+export const INPUT_FLAG_FIRE = 0x01;
+export const INPUT_FLAG_DASH = 0x02;
+export const INPUT_FLAG_SHIELD = 0x04;
+export const INPUT_FLAG_SLASH = 0x08;
+
 export const INPUT_SIZE = 13;
 
 export function encodeJoinRoom(name) {
