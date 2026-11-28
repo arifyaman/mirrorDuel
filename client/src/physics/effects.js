@@ -43,12 +43,11 @@ function destroyExplosion(exp) {
   exp.material.destroy();
 }
 
-export function updateExplosions(physics, dt) {
-  const { frames, ageStep: elapsedStep, step } = effectTick(dt);
+function updateExplosions(physics, { frames, ageStep, step }) {
   const drag = dragFactor(EXPLOSION_DRAG, frames);
   for (let i = physics._explosions.length - 1; i >= 0; i--) {
     const exp = physics._explosions[i];
-    exp.elapsed += elapsedStep;
+    exp.elapsed += ageStep;
     const elapsed = exp.elapsed;
     if (effectDone(elapsed, exp.duration)) {
       destroyExplosion(exp);
@@ -78,8 +77,7 @@ export function updateExplosions(physics, dt) {
   }
 }
 
-export function updateDashTrails(physics, dt) {
-  const { frames, ageStep, step } = effectTick(dt);
+function updateDashTrails(physics, { ageStep, step }) {
   for (let i = physics._dashTrails.length - 1; i >= 0; i--) {
     const t = physics._dashTrails[i];
     t.elapsed += ageStep;
@@ -101,7 +99,7 @@ export function updateDashTrails(physics, dt) {
   }
 }
 
-export function updateSlashes(physics, dt) {
+function updateSlashes(physics, dt) {
   // Clamped like the other effects: a hitch pauses the sweep instead of
   // jumping past it or dropping the crescent unseen.
   const step = clampEffectDt(dt);
@@ -123,7 +121,7 @@ export function updateSlashes(physics, dt) {
   }
 }
 
-export function updateHurtBounces(physics, dt) {
+function updateHurtBounces(physics, dt) {
   for (const [id, b] of physics._hurtBounces) {
     if (stepHurtBounce(b, dt)) physics._hurtBounces.delete(id);
   }
@@ -338,8 +336,7 @@ export function spawnFireTrailSegment(physics, ownerId, x, y, z) {
   });
 }
 
-export function updateFireTrail(physics, dt) {
-  const { frames, ageStep, step } = effectTick(dt);
+function updateFireTrail(physics, { ageStep, step }) {
   for (let i = physics._fireTrails.length - 1; i >= 0; i--) {
     const t = physics._fireTrails[i];
     t.elapsed += ageStep;
@@ -382,8 +379,7 @@ export function spawnFireSpark(physics, ownerId, x, y, z) {
   });
 }
 
-export function updateFireSparks(physics, dt) {
-  const { frames, ageStep, step } = effectTick(dt);
+function updateFireSparks(physics, { frames, ageStep, step }) {
   const drag = dragFactor(FIRE_SPARK_DRAG, frames);
   for (let i = physics._fireSparks.length - 1; i >= 0; i--) {
     const p = physics._fireSparks[i];
@@ -433,8 +429,7 @@ export function spawnFireImpactBurst(physics, ownerId, x, y, z, dirX = 0, dirZ =
   physics._fireImpacts.push({ particles, elapsed: 0, duration: FIRE_IMPACT_DURATION_MS });
 }
 
-export function updateFireImpacts(physics, dt) {
-  const { frames, ageStep, step } = effectTick(dt);
+function updateFireImpacts(physics, { frames, ageStep, step }) {
   // Depends only on the frame, so it is worked out once for every burst.
   const drag = dragFactor(FIRE_IMPACT_DRAG, frames);
   for (let i = physics._fireImpacts.length - 1; i >= 0; i--) {
@@ -671,4 +666,19 @@ function createCrescentMaterial() {
   mat.cull = CULLFACE_BACK;
   mat.update();
   return mat;
+}
+
+// The one per-frame entry point for every timed effect, so their order lives
+// in one place. The five particle effects share a single `effectTick` for the
+// frame (ages in milliseconds); the slash crescent and the hurt bounce keep
+// their own clocks in seconds and take the raw frame time.
+export function updateEffects(physics, dt) {
+  const tick = effectTick(dt);
+  updateExplosions(physics, tick);
+  updateDashTrails(physics, tick);
+  updateSlashes(physics, dt);
+  updateHurtBounces(physics, dt);
+  updateFireTrail(physics, tick);
+  updateFireSparks(physics, tick);
+  updateFireImpacts(physics, tick);
 }

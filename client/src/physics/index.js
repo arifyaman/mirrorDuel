@@ -2,7 +2,7 @@ import { applyPlayersLogic, cleanupPlayerEntities } from './players.js';
 import { applyProjectilesLogic, updateProjectiles } from './projectiles.js';
 import { updateAllShields, destroyShield } from './shields.js';
 import { createHurtBounce } from '../hurt-bounce.js';
-import { createExplosion, spawnCrescentSlash, clearAllEffects, updateExplosions, updateDashTrails, updateSlashes, updateHurtBounces, updateFireTrail, updateFireSparks, updateFireImpacts } from './effects.js';
+import { createExplosion, spawnCrescentSlash, clearAllEffects, updateEffects } from './effects.js';
 
 import { SimClock } from '../sim-clock.js';
 
@@ -44,32 +44,8 @@ export class Physics {
     updateProjectiles(this);
   }
 
-  updateFireTrail(dt) {
-    updateFireTrail(this, dt);
-  }
-
-  updateFireSparks(dt) {
-    updateFireSparks(this, dt);
-  }
-
-  updateFireImpacts(dt) {
-    updateFireImpacts(this, dt);
-  }
-
-  updateExplosions(dt) {
-    updateExplosions(this, dt);
-  }
-
-  updateDashTrails(dt) {
-    updateDashTrails(this, dt);
-  }
-
-  updateSlashes(dt) {
-    updateSlashes(this, dt);
-  }
-
-  updateHurtBounces(dt) {
-    updateHurtBounces(this, dt);
+  updateEffects(dt) {
+    updateEffects(this, dt);
   }
 
   updateAllShields(dt) {

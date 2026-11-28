@@ -271,13 +271,7 @@ export class Game {
 
   update(dt) {
     this.physics.clock.advance(dt);
-    this.physics.updateExplosions(dt);
-    this.physics.updateDashTrails(dt);
-    this.physics.updateSlashes(dt);
-    this.physics.updateHurtBounces(dt);
-    this.physics.updateFireTrail(dt);
-    this.physics.updateFireSparks(dt);
-    this.physics.updateFireImpacts(dt);
+    this.physics.updateEffects(dt);
     if (this.gameTitle) this.gameTitle.update();
     // Before the camera moves or shakes this frame: the camera is at the rest
     // pose the player is looking at, so the aim matches the cursor on screen.
