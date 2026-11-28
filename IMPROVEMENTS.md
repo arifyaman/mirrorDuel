@@ -9,6 +9,7 @@ One item is implemented per iteration, and new ideas are appended as they come u
 - [x] Scene: share one material across the 34 minor grid lines, the 4 boundary walls and all obstacle cubes instead of cloning one per entity (fewer materials and shader variants, and no more leaked obstacle materials on every reconnect).
 - [x] Server: first test suite, covering `config/map.go` (PNG luminance/alpha thresholding, load errors, shipped default map keeps spawns clear, tile-center formula, LSB-first bitmask packing, `Default()` empty arena).
 - [x] `ui.js` health bars: fill colour is only written (and `material.update()` only called) when the green/yellow/red band changes instead of every snapshot, band thresholds and colours are named constants, and the per-bar materials are now destroyed with the bar instead of leaking.
+- [x] `game.js` hot path: no more per-frame camera-position objects, per-snapshot `players.map(...)` position array or per-player `_prevCooldowns` records (now mutated in place); removed the `[CLIENT HIT]` / `[DEATH]` console logging from the snapshot path and fixed the mis-indented constructor line.
 
 ## Shaders / VFX
 
@@ -21,9 +22,10 @@ One item is implemented per iteration, and new ideas are appended as they come u
 
 ## Performance / Smoothness
 
-- [ ] `game.js` `update()`: stop allocating two `{x,y,z}` camera-position objects per frame.
-- [ ] `game.js` `onSnap()`: stop allocating the `players.map(...)` positions array and the `names` object per snapshot.
-- [ ] `game.js` `onSnap()`: reuse the `_prevCooldowns` objects instead of allocating one per player per snapshot.
+- [ ] `game.js` `onSnap()`: stop allocating the `names` object and the two cooldown arrays passed to `ui.update()` per snapshot.
+- [ ] `shields.js` / `projectiles.js`: `setParameter('uCameraPos', [x, y, z])` allocates a new array per shield/projectile per frame; reuse one scratch array (or a Float32Array) per module.
+- [ ] `game.js` `onSnap()`: `players.find(...)` closure per snapshot; fold the local-player lookup into the existing player loop.
+- [ ] `_prevHealth` / `_prevCooldowns` are never cleared on disconnect or room change, so a stale value can trigger a false hit flash or skill sound on rejoin; reset them in the join/disconnect path.
 - [ ] `game.js` `updatePingDisplay()`: cache the DOM elements and only write text/colour when the value changes.
 - [ ] Audit `effects.js` for per-spawn material/mesh creation that is never destroyed (explosions, dash trails, slashes, sparks).
 - [ ] Cap the number of simultaneously active dynamic point lights (players + projectiles).
@@ -45,10 +47,8 @@ One item is implemented per iteration, and new ideas are appended as they come u
 
 ## Code Quality
 
-- [ ] Remove the `[CLIENT HIT]` / `[DEATH]` `console.log` calls from the snapshot hot path (or gate behind a debug flag).
 - [ ] Replace magic event type numbers (1, 2, 3) and input flags (0x01..0x08) in `game.js` with named constants from `protocol.js`.
 - [ ] `game.js` passes hard-coded `[3, 7, 7]` cooldown maxima and an unused-looking `COOLDOWN_MAX`; consolidate into one constants table.
-- [ ] Fix the mis-indented `this.network = ...` line in the `Game` constructor.
 - [ ] Add server tests for `network/protocol.go` encode/decode round trips.
 - [ ] Add server tests for room logic (mirror cooldown, knockback clamp, obstacle resolution).
 - [ ] Add a client-side unit test (vitest) that unpacks an obstacle bitmask the same way `scene.js` does, to pin the client/server bit order.

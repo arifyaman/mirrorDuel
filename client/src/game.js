@@ -45,7 +45,7 @@ export class Game {
     this.scene = new Scene(this.app);
     const serverUrl = import.meta.env.VITE_SERVER_URL || 'localhost:4433';
     this.networkClient = new NetworkClient(serverUrl);
-this.network = new Network(this.networkClient, this);
+    this.network = new Network(this.networkClient, this);
     this.physics = new Physics(this.app);
     this.input = new Input(this.canvas, this.network);
     this.input.setCamera(this.scene.cameraComponent);
@@ -114,7 +114,8 @@ this.network = new Network(this.networkClient, this);
 
     // Detect skill activations: cooldown jumps from 0 to >0, for every player
     for (const p of players) {
-      const prev = this._prevCooldowns[p.id] || { fire: 0, dash: 0, shield: 0 };
+      // One record per player id, mutated in place (no per-snapshot allocation)
+      const prev = this._prevCooldowns[p.id] || (this._prevCooldowns[p.id] = { fire: 0, dash: 0, shield: 0 });
       const pitchMult = PITCH_BY_PLAYER[p.id] || 1;
       if (prev.fire <= 0 && p.cooldown > 0) {
         this.audio.playFire(pitchMult);
@@ -126,17 +127,16 @@ this.network = new Network(this.networkClient, this);
       if (prev.shield <= 0 && p.shieldCooldown > 0) {
         this.audio.playShieldActivate(pitchMult);
       }
-      this._prevCooldowns[p.id] = { fire: p.cooldown, dash: p.dashCooldown, shield: p.shieldCooldown };
+      prev.fire = p.cooldown;
+      prev.dash = p.dashCooldown;
+      prev.shield = p.shieldCooldown;
     }
 
     // Detect hits: health drop on any player
     for (const p of players) {
       const prev = this._prevHealth[p.id];
       if (prev !== undefined && p.health < prev) {
-        const dmg = prev - p.health;
         const isMe = p.id === this.network.myPlayerId;
-        const who = isMe ? 'ME' : `P${p.id}`;
-        console.log(`[CLIENT HIT] ${who} took ${dmg} damage (${p.health} HP remaining)`);
         this.physics.flashPlayer(p.id);
         this.physics.bouncePlayer(p.id);
         this.audio.playHit(isMe);
@@ -146,7 +146,6 @@ this.network = new Network(this.networkClient, this);
           this.physics.createExplosion(p.x, p.y, p.z, explosionColor);
           this.ui.showDeathLabel(isMe);
           this.audio.playDeath();
-          console.log(`[DEATH] ${who} died!`);
         }
       }
       // Clear death labels if a dead player is alive again (room reset)
@@ -170,8 +169,9 @@ this.network = new Network(this.networkClient, this);
       this._cameraTarget.z = this._myPlayerPos.z;
     }
 
-    // Pass player positions to scene for zoom calculation
-    this.scene.setPlayerPositions(players.map(p => ({ x: p.x, z: p.z })));
+    // Pass player positions to scene for zoom calculation. The scene only reads
+    // x/z, and the snapshot array is freshly decoded, so it can be handed over as is.
+    this.scene.setPlayerPositions(players);
 
     this.physics.applySnapshot(players, projectiles);
     const names = {};
@@ -238,8 +238,9 @@ this.network = new Network(this.networkClient, this);
       this.scene.cameraTargetMid.z = this._cameraTarget.z;
       this.scene.updateCamera(dt);
       const camPos = this.scene.cameraComponent.entity.getPosition();
-      this.physics.updateAllShields(dt, { x: camPos.x, y: camPos.y, z: camPos.z });
-      this.physics.updateProjectiles({ x: camPos.x, y: camPos.y, z: camPos.z });
+      // Consumers only read x/y/z within this call, so the Vec3 is passed directly
+      this.physics.updateAllShields(dt, camPos);
+      this.physics.updateProjectiles(camPos);
     } else {
       this.physics.updateProjectiles();
     }
