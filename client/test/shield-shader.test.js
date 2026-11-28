@@ -4,29 +4,16 @@ import { readFileSync } from 'node:fs';
 import {
   SHIELD_VS, SHIELD_FS, SHIELD_UNIFORMS, SHIELD_ANIMATED_UNIFORMS, SHIELD_COLOR_UNIFORMS,
 } from '../src/shield-shader.js';
-
-// Names declared with the given qualifier ("uniform", "varying", "attribute").
-function declared(src, qualifier) {
-  const re = new RegExp(`^\\s*${qualifier}\\s+\\w+\\s+(\\w+)\\s*;`, 'gm');
-  return [...src.matchAll(re)].map((m) => m[1]);
-}
-
-// How often a name is used as a whole word, declaration included.
-function uses(src, name) {
-  return [...src.matchAll(new RegExp(`\\b${name}\\b`, 'g'))].length;
-}
+import {
+  uses, stripComments, assertUniformList, assertOnlyWrites, assertSameVaryings, assertNothingUnused,
+} from '../test-helpers/glsl.js';
 
 const shields = readFileSync(new URL('../src/physics/shields.js', import.meta.url), 'utf8');
 const updateBody = shields.slice(shields.indexOf('export function updateAllShields'));
 
 test('the custom uniforms of both stages are exactly the listed shield uniforms', () => {
-  const custom = new Set(
-    [...declared(SHIELD_VS, 'uniform'), ...declared(SHIELD_FS, 'uniform')]
-      .filter((name) => name.startsWith('u'))
-  );
-  assert.deepEqual([...custom].sort(), [...SHIELD_UNIFORMS].sort());
+  assertUniformList(SHIELD_VS, SHIELD_FS, SHIELD_UNIFORMS);
   assert.equal(SHIELD_UNIFORMS.length, SHIELD_ANIMATED_UNIFORMS.length + SHIELD_COLOR_UNIFORMS.length);
-  assert.equal(new Set(SHIELD_UNIFORMS).size, SHIELD_UNIFORMS.length);
 });
 
 test('shields.js gives every shield uniform a value at creation', () => {
@@ -34,6 +21,9 @@ test('shields.js gives every shield uniform a value at creation', () => {
   for (const name of SHIELD_UNIFORMS) {
     assert.ok(createBody.includes(`mat.setParameter('${name}'`), `${name} has no initial value`);
   }
+  // The shield is the only shader material in shields.js, so no parameter may be
+  // written there under a name the shader does not declare.
+  assertOnlyWrites(shields, SHIELD_UNIFORMS);
 });
 
 test('shields.js rewrites every animated uniform in the per-frame update', () => {
@@ -46,30 +36,22 @@ test('shields.js rewrites every animated uniform in the per-frame update', () =>
 });
 
 test('both stages declare the same varyings', () => {
-  const vs = declared(SHIELD_VS, 'varying');
-  assert.ok(vs.length > 0);
-  assert.deepEqual(vs, declared(SHIELD_FS, 'varying'));
+  assertSameVaryings(SHIELD_VS, SHIELD_FS);
 });
 
 test('nothing is declared and then left unused', () => {
-  for (const src of [SHIELD_VS, SHIELD_FS]) {
-    for (const qualifier of ['uniform', 'varying', 'attribute']) {
-      for (const name of declared(src, qualifier)) {
-        assert.ok(uses(src, name) >= 2, `${qualifier} ${name} is declared but never used`);
-      }
-    }
-  }
+  assertNothingUnused(SHIELD_VS, SHIELD_FS);
 });
 
 test('the fragment stage discards nearly transparent pixels before writing colour', () => {
-  const code = SHIELD_FS.replace(/\/\/.*$/gm, '');
+  const code = stripComments(SHIELD_FS);
   assert.ok(code.indexOf('discard') > 0);
   assert.ok(code.indexOf('discard') < code.indexOf('gl_FragColor'));
 });
 
 test('the time-only terms are computed per vertex, not per pixel', () => {
-  const vs = SHIELD_VS.replace(/\/\/.*$/gm, '');
-  const fs = SHIELD_FS.replace(/\/\/.*$/gm, '');
+  const vs = stripComments(SHIELD_VS);
+  const fs = stripComments(SHIELD_FS);
   assert.equal(uses(fs, 'uTime'), 0);
   assert.ok(uses(vs, 'uTime') >= 2);
   // The only sin left in the fragment stage is the per-cell hash.

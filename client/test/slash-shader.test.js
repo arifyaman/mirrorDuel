@@ -4,26 +4,13 @@ import { readFileSync } from 'node:fs';
 import {
   CRESCENT_VS, CRESCENT_FS, SLASH_UNIFORMS, SLASH_ANIMATED_UNIFORMS, SLASH_COLOR_UNIFORMS,
 } from '../src/slash-shader.js';
-
-// Names declared with the given qualifier ("uniform", "varying", "attribute").
-function declared(src, qualifier) {
-  const re = new RegExp(`^\\s*${qualifier}\\s+\\w+\\s+(\\w+)\\s*;`, 'gm');
-  return [...src.matchAll(re)].map((m) => m[1]);
-}
-
-// How often a name is used as a whole word, declaration included.
-function uses(src, name) {
-  return [...src.matchAll(new RegExp(`\\b${name}\\b`, 'g'))].length;
-}
+import {
+  uses, stripComments, assertUniformList, assertOnlyWrites, assertSameVaryings, assertNothingUnused,
+} from '../test-helpers/glsl.js';
 
 test('the custom uniforms of both stages are exactly the listed slash uniforms', () => {
-  const custom = new Set(
-    [...declared(CRESCENT_VS, 'uniform'), ...declared(CRESCENT_FS, 'uniform')]
-      .filter((name) => name.startsWith('u'))
-  );
-  assert.deepEqual([...custom].sort(), [...SLASH_UNIFORMS].sort());
+  assertUniformList(CRESCENT_VS, CRESCENT_FS, SLASH_UNIFORMS);
   assert.equal(SLASH_UNIFORMS.length, SLASH_ANIMATED_UNIFORMS.length + SLASH_COLOR_UNIFORMS.length);
-  assert.equal(new Set(SLASH_UNIFORMS).size, SLASH_UNIFORMS.length);
 });
 
 test('effects.js writes every slash uniform on the mesh instance', () => {
@@ -31,26 +18,21 @@ test('effects.js writes every slash uniform on the mesh instance', () => {
   for (const name of SLASH_UNIFORMS) {
     assert.ok(effects.includes(`meshInstance.setParameter('${name}'`), `${name} is never set`);
   }
+  // The crescent is the only shader material in effects.js and its material is
+  // shared by every slash, so no other parameter name may be written there.
+  assertOnlyWrites(effects, SLASH_UNIFORMS);
 });
 
 test('both stages declare the same varyings', () => {
-  const vs = declared(CRESCENT_VS, 'varying');
-  assert.ok(vs.length > 0);
-  assert.deepEqual(vs, declared(CRESCENT_FS, 'varying'));
+  assertSameVaryings(CRESCENT_VS, CRESCENT_FS);
 });
 
 test('nothing is declared and then left unused', () => {
-  for (const src of [CRESCENT_VS, CRESCENT_FS]) {
-    for (const qualifier of ['uniform', 'varying', 'attribute']) {
-      for (const name of declared(src, qualifier)) {
-        assert.ok(uses(src, name) >= 2, `${qualifier} ${name} is declared but never used`);
-      }
-    }
-  }
+  assertNothingUnused(CRESCENT_VS, CRESCENT_FS);
 });
 
 test('the fragment stage has one pow and one sin, the rest are plain multiplies', () => {
-  const code = CRESCENT_FS.replace(/\/\/.*$/gm, ''); // comments mention pow() too
+  const code = stripComments(CRESCENT_FS); // comments mention pow() too
   assert.equal(uses(code, 'pow'), 1);
   assert.equal(uses(code, 'sin'), 1);
   assert.equal(uses(code, 'normalize'), 0);
