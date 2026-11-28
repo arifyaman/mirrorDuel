@@ -1,7 +1,11 @@
 import { Color, Entity, StandardMaterial, Vec3, BLEND_NORMAL } from 'playcanvas';
 import { playerPalette } from './palette.js';
 import { HUD_SKILLS } from './skills.js';
-import { MAX_HEALTH, FIRE_COOLDOWN, DASH_COOLDOWN, SHIELD_COOLDOWN, SLASH_COOLDOWN, shieldActiveRemaining } from './game-constants.js';
+import { MAX_HEALTH, shieldActiveRemaining } from './game-constants.js';
+import {
+  COOLDOWN_BARS, COOLDOWN_BAR_WIDTH, COOLDOWN_BAR_THICKNESS, COOLDOWN_BAR_OPACITY,
+  cooldownBarFill, cooldownBarOffsetX,
+} from './cooldown-bars.js';
 import { prefersReducedMotion } from './reduced-motion.js';
 import { nameLabelTransform } from './name-label.js';
 import { keepsShownResult } from './round-result.js';
@@ -72,10 +76,8 @@ export class UI {
     // Scratch vectors for projecting a label to the screen, reused every frame.
     this._labelWorldPos = new Vec3();
     this._labelScreenPos = new Vec3();
-    this.slashBarEntities = new Map();
-    this.fireBar = null;
-    this.shieldBar = null;
-    this.dashBar = null;
+    // World-space cooldown bars, indexed like COOLDOWN_BARS; null until first used.
+    this.cooldownBars = COOLDOWN_BARS.map(() => null);
     this.rings = [];
     this.texts = [];
     this.skillWrappers = [];
@@ -100,8 +102,7 @@ export class UI {
   update(players, cooldowns, maxPerSkill, myPlayerId, names) {
     this._updateHealthBars(players);
     this._updateNameLabels(players, names);
-    this._updateSkillCooldownBars(players, myPlayerId);
-    this._updateSlashCooldownBars(players, myPlayerId);
+    this._updateCooldownBars(players, myPlayerId);
     this._updateCooldowns(cooldowns, maxPerSkill);
     this._updateLowHealthVignette(players, myPlayerId);
   }
@@ -244,115 +245,42 @@ export class UI {
     }
   }
 
-  _createSlashCooldownBar(id) {
-    const bar = new Entity('slashCd' + id);
+  _createCooldownBar(def) {
+    const bar = new Entity(def.name);
     bar.addComponent('render', { type: 'box' });
     const mat = new StandardMaterial();
     mat.diffuse = new Color(0, 0, 0);
-    mat.emissive = new Color(0.6, 0.6, 0.6);
-    mat.opacity = 0.8;
+    mat.emissive = new Color(def.color[0], def.color[1], def.color[2]);
+    mat.opacity = COOLDOWN_BAR_OPACITY;
     mat.blendType = BLEND_NORMAL;
     mat.alphaWrite = false;
     mat.update();
     bar.render.material = mat;
-    bar.setLocalScale(1.6, 0.04, 0.04);
+    bar.setLocalScale(COOLDOWN_BAR_WIDTH, COOLDOWN_BAR_THICKNESS, COOLDOWN_BAR_THICKNESS);
     bar.enabled = false;
     this.app.root.addChild(bar);
     return bar;
   }
 
-  _updateSlashCooldownBars(players, myPlayerId) {
-    for (const p of players) {
-      if (p.id !== myPlayerId) continue;
-      let bar = this.slashBarEntities.get(p.id);
-      if (!bar) {
-        bar = this._createSlashCooldownBar(p.id);
-        this.slashBarEntities.set(p.id, bar);
-      }
-      const dead = p.health <= 0;
-      const ready = p.slashCooldown <= 0;
-      if (dead || ready) {
-        bar.enabled = false;
+  // One bar per skill above the local player, created the first time it is needed.
+  _updateCooldownBars(players, myPlayerId) {
+    let me = null;
+    for (let i = 0; i < players.length; i++) {
+      if (players[i].id === myPlayerId) { me = players[i]; break; }
+    }
+    const alive = me !== null && me.health > 0;
+    for (let i = 0; i < COOLDOWN_BARS.length; i++) {
+      const def = COOLDOWN_BARS[i];
+      let bar = this.cooldownBars[i];
+      const fill = alive ? cooldownBarFill(me[def.field], def.max) : -1;
+      if (fill < 0) {
+        if (bar) bar.enabled = false;
         continue;
       }
-      const ratio = Math.max(0, Math.min(1, 1 - p.slashCooldown / SLASH_COOLDOWN));
-      const fullWidth = 1.6;
+      if (!bar) bar = this.cooldownBars[i] = this._createCooldownBar(def);
       bar.enabled = true;
-      bar.setLocalScale(fullWidth * ratio, 0.04, 0.04);
-      bar.setPosition(p.x + (ratio - 1) * fullWidth * 0.5, p.y + 1.3, p.z);
-    }
-    for (const [id, bar] of this.slashBarEntities) {
-      const found = players.some(p => p.id === id && p.id === myPlayerId);
-      if (!found) {
-        if (bar.parent) bar.parent.removeChild(bar);
-        bar.destroy();
-        this.slashBarEntities.delete(id);
-      }
-    }
-  }
-
-  _createSkillCooldownBar(name, color) {
-    const bar = new Entity(name);
-    bar.addComponent('render', { type: 'box' });
-    const mat = new StandardMaterial();
-    mat.diffuse = new Color(0, 0, 0);
-    mat.emissive = new Color(color[0], color[1], color[2]);
-    mat.opacity = 0.8;
-    mat.blendType = BLEND_NORMAL;
-    mat.alphaWrite = false;
-    mat.update();
-    bar.render.material = mat;
-    bar.setLocalScale(1.6, 0.04, 0.04);
-    bar.enabled = false;
-    this.app.root.addChild(bar);
-    return bar;
-  }
-
-  _updateSkillCooldownBars(players, myPlayerId) {
-    const myPlayer = players.find(p => p.id === myPlayerId);
-    if (!myPlayer || myPlayer.health <= 0) {
-      if (this.fireBar) this.fireBar.enabled = false;
-      if (this.shieldBar) this.shieldBar.enabled = false;
-      if (this.dashBar) this.dashBar.enabled = false;
-      return;
-    }
-
-    const fullWidth = 1.6;
-
-    // Fire bar (red) — y+1.2
-    const fireCd = myPlayer.cooldown || 0;
-    if (fireCd > 0) {
-      if (!this.fireBar) this.fireBar = this._createSkillCooldownBar('fireCd', [1.0, 0.27, 0.27]);
-      const ratio = Math.max(0, Math.min(1, 1 - fireCd / FIRE_COOLDOWN));
-      this.fireBar.enabled = true;
-      this.fireBar.setLocalScale(fullWidth * ratio, 0.04, 0.04);
-      this.fireBar.setPosition(myPlayer.x + (ratio - 1) * fullWidth * 0.5, myPlayer.y + 1.2, myPlayer.z);
-    } else if (this.fireBar) {
-      this.fireBar.enabled = false;
-    }
-
-    // Shield bar (blue) — y+1.15
-    const shieldCd = myPlayer.shieldCooldown || 0;
-    if (shieldCd > 0) {
-      if (!this.shieldBar) this.shieldBar = this._createSkillCooldownBar('shieldCd', [0.27, 0.53, 1.0]);
-      const ratio = Math.max(0, Math.min(1, 1 - shieldCd / SHIELD_COOLDOWN));
-      this.shieldBar.enabled = true;
-      this.shieldBar.setLocalScale(fullWidth * ratio, 0.04, 0.04);
-      this.shieldBar.setPosition(myPlayer.x + (ratio - 1) * fullWidth * 0.5, myPlayer.y + 1.15, myPlayer.z);
-    } else if (this.shieldBar) {
-      this.shieldBar.enabled = false;
-    }
-
-    // Dash bar (yellow) — y+1.25
-    const dashCd = myPlayer.dashCooldown || 0;
-    if (dashCd > 0) {
-      if (!this.dashBar) this.dashBar = this._createSkillCooldownBar('dashCd', [1.0, 0.67, 0.0]);
-      const ratio = Math.max(0, Math.min(1, 1 - dashCd / DASH_COOLDOWN));
-      this.dashBar.enabled = true;
-      this.dashBar.setLocalScale(fullWidth * ratio, 0.04, 0.04);
-      this.dashBar.setPosition(myPlayer.x + (ratio - 1) * fullWidth * 0.5, myPlayer.y + 1.25, myPlayer.z);
-    } else if (this.dashBar) {
-      this.dashBar.enabled = false;
+      bar.setLocalScale(COOLDOWN_BAR_WIDTH * fill, COOLDOWN_BAR_THICKNESS, COOLDOWN_BAR_THICKNESS);
+      bar.setPosition(me.x + cooldownBarOffsetX(fill), me.y + def.height, me.z);
     }
   }
 
@@ -699,20 +627,15 @@ export class UI {
       label.el.remove();
     }
     this.nameLabels.clear();
-    for (const [, bar] of this.slashBarEntities) {
-      if (bar.parent) bar.parent.removeChild(bar);
+    for (let i = 0; i < this.cooldownBars.length; i++) {
+      const bar = this.cooldownBars[i];
+      if (!bar) continue;
+      // Entity.destroy() does not free the per-bar material, so do it here.
+      const mat = bar.render.material;
       bar.destroy();
+      mat.destroy();
+      this.cooldownBars[i] = null;
     }
-    this.slashBarEntities.clear();
-    for (const bar of [this.fireBar, this.shieldBar, this.dashBar]) {
-      if (bar) {
-        if (bar.parent) bar.parent.removeChild(bar);
-        bar.destroy();
-      }
-    }
-    this.fireBar = null;
-    this.shieldBar = null;
-    this.dashBar = null;
     if (this.container && this.container.parentNode) {
       this.container.parentNode.removeChild(this.container);
     }
