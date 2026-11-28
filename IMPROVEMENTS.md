@@ -83,7 +83,12 @@ One item is implemented per iteration, and new ideas are appended as they come u
 - [ ] `updateEffects` is not unit-tested because `effects.js` imports PlayCanvas; if the effect lists move behind a small plain-data interface, add a test that one call ages every list by the same step.
 - [ ] `updateAllShields` and `updateProjectiles` run later in the frame, after the camera update; write down next to `Game.update` why they must come after it (or move them into one ordered block if they need not).
 - [ ] `Physics` still has one-line wrapper methods for most functions in `physics/*.js`; list which ones `game.js` really calls and drop the rest.
-- [ ] `clearAllEffects` and `updateEffects` both walk every effect list by name; keep one table of the lists so a new effect cannot be updated but never cleared.
+- [x] `updateEffects` and `clearAllEffects` now both walk one `EFFECTS` table in `client/src/physics/effects.js` (name, update, clear per effect), built through the unit-tested `defineEffects` in `client/src/effect-table.js`, which throws at load if an entry lacks an update or a clear, so a new effect cannot be updated but never cleared.
+- [ ] Verify in a browser that leaving a room mid-fight (close the other tab during a fireball hit, a dash and a slash) leaves no particle, ghost or crescent behind, after the move to the `EFFECTS` table.
+- [ ] Shields, player flashes and projectiles are still updated and cleared outside the `EFFECTS` table (`shields.js`, `players.js`, `projectiles.js`); check whether they fit the same `{ name, update, clear }` shape or need their place in the frame order.
+- [ ] `clearHurtBounces` in the table and `cleanupPlayerEntities` in `players.js` both clear `_hurtBounces`; keep one owner once it is clear which module the hurt bounce belongs to.
+- [ ] The `EFFECTS` entries for the slash and the hurt bounce wrap their update in an arrow to pick `dt`; if all effects move to one time unit (see the seconds/milliseconds item), the wrappers can go.
+- [ ] In dev builds, log the live count per `EFFECTS` entry behind a debug key, to spot an effect list that grows without bound during a long session.
 - [ ] Verify in a browser that explosions, dash ghosts, slashes, the hurt bounce, the fire trail, embers and impact bursts all still animate after the move to `updateEffects`.
 - [ ] `updateSlashes` and the hurt bounce age in seconds while the particle effects age in milliseconds; note the unit next to each `elapsed` field, or move all of them to seconds.
 - [ ] Slash entities are created and destroyed up to four times a second in a slash exchange; pool two or three per player and re-arm them instead (same pattern would suit dash ghosts).

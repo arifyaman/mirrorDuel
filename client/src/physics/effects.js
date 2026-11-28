@@ -12,6 +12,7 @@ import { facingYawDeg } from '../facing.js';
 import { randomDirection, randomPick, randomRange, randomSpread } from '../random-dir.js';
 import { impactCarry } from '../impact-carry.js';
 import { NO_SHADOW } from '../no-shadow.js';
+import { defineEffects, updateEffectTable, clearEffectTable } from '../effect-table.js';
 
 
 // Each particle owns its material, and entity.destroy() does not free
@@ -461,7 +462,7 @@ function updateFireImpacts(physics, { frames, ageStep, step }) {
   }
 }
 
-export function clearFireParticles(physics) {
+function clearFireTrail(physics) {
   for (const t of physics._fireTrails) {
     destroyParticle(t.entity);
   }
@@ -469,39 +470,59 @@ export function clearFireParticles(physics) {
   // Idle puffs go too: this runs when the room is left, so nothing is kept
   // alive for a match that may never come.
   if (physics._fireTrailPool) physics._fireTrailPool.drain(destroyParticle);
+}
 
+// Embers and impact bursts share one pool; draining it twice is harmless.
+function drainFireSparkPool(physics) {
+  if (physics._fireSparkPool) physics._fireSparkPool.drain(destroyParticle);
+}
+
+function clearFireSparks(physics) {
   for (const p of physics._fireSparks) {
     destroyParticle(p.entity);
   }
   physics._fireSparks.length = 0;
+  drainFireSparkPool(physics);
+}
 
+function clearFireImpacts(physics) {
   for (const imp of physics._fireImpacts) {
     for (const p of imp.particles) {
       destroyParticle(p.entity);
     }
   }
   physics._fireImpacts.length = 0;
-  if (physics._fireSparkPool) physics._fireSparkPool.drain(destroyParticle);
+  drainFireSparkPool(physics);
 }
 
-// Disconnect cleanup: drop every effect still in flight, so nothing from the
-// previous room lingers over an empty arena.
-export function clearAllEffects(physics) {
-  clearFireParticles(physics);
+export function clearFireParticles(physics) {
+  clearFireTrail(physics);
+  clearFireSparks(physics);
+  clearFireImpacts(physics);
+}
 
+function clearExplosions(physics) {
   for (const exp of physics._explosions) destroyExplosion(exp);
   physics._explosions.length = 0;
+}
 
+function clearDashTrails(physics) {
   for (const t of physics._dashTrails) {
     destroyParticle(t.entity);
   }
   physics._dashTrails.length = 0;
+}
 
-  // The crescent mesh and material are shared and cached, so only the entities go.
+// The crescent mesh and material are shared and cached, so only the entities go.
+function clearSlashes(physics) {
   for (const s of physics._slashes) {
     s.entity.destroy();
   }
   physics._slashes.length = 0;
+}
+
+function clearHurtBounces(physics) {
+  physics._hurtBounces.clear();
 }
 
 // Dash ghost look. The fade and drift are applied in updateDashTrails().
@@ -670,17 +691,29 @@ function createCrescentMaterial() {
   return mat;
 }
 
-// The one per-frame entry point for every timed effect, so their order lives
-// in one place. The five particle effects share a single `effectTick` for the
-// frame (ages in milliseconds); the slash crescent and the hurt bounce keep
-// their own clocks in seconds and take the raw frame time.
+// Every timed effect, with the function that advances it and the one that
+// drops it. The order is the per-frame update order. The five particle effects
+// read the shared `effectTick` of the frame (ages in milliseconds); the slash
+// crescent and the hurt bounce keep their own clocks in seconds and take the
+// raw frame time. Function declarations are hoisted, so the table can name
+// updates and clears defined anywhere in this file.
+const EFFECTS = defineEffects([
+  { name: 'explosions', update: updateExplosions, clear: clearExplosions },
+  { name: 'dashTrails', update: updateDashTrails, clear: clearDashTrails },
+  { name: 'slashes', update: (physics, _tick, dt) => updateSlashes(physics, dt), clear: clearSlashes },
+  { name: 'hurtBounces', update: (physics, _tick, dt) => updateHurtBounces(physics, dt), clear: clearHurtBounces },
+  { name: 'fireTrail', update: updateFireTrail, clear: clearFireTrail },
+  { name: 'fireSparks', update: updateFireSparks, clear: clearFireSparks },
+  { name: 'fireImpacts', update: updateFireImpacts, clear: clearFireImpacts },
+]);
+
+// The one per-frame entry point for every timed effect.
 export function updateEffects(physics, dt) {
-  const tick = effectTick(dt);
-  updateExplosions(physics, tick);
-  updateDashTrails(physics, tick);
-  updateSlashes(physics, dt);
-  updateHurtBounces(physics, dt);
-  updateFireTrail(physics, tick);
-  updateFireSparks(physics, tick);
-  updateFireImpacts(physics, tick);
+  updateEffectTable(EFFECTS, physics, effectTick(dt), dt);
+}
+
+// Disconnect cleanup: drop every effect still in flight, so nothing from the
+// previous room lingers over an empty arena.
+export function clearAllEffects(physics) {
+  clearEffectTable(EFFECTS, physics);
 }
