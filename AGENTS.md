@@ -325,6 +325,7 @@ cd client && npm test && npm run build
 ```
 - `npm test` runs `node --test` over `client/test/` (pure logic plus the real scene on the engine's null device, no browser needed).
 - `npm run bench` prints draw calls and JavaScript time per frame for every quality preset on the null device.
+- `npm run bench:alloc` prints the memory a frame allocates on the null device and how much of it is the game's own code.
 
 ### Test 1v1
 1. Start server
@@ -409,6 +410,7 @@ Rules that keep the frame cheap (each one is pinned by a test under `client/test
   A change that adds a draw to every frame fails that test on purpose: update the numbers only when the extra draw is intended.
 - **Effects are pooled**: trail puffs, embers, impact sparks and dash ghosts come from `pool.js` pools, fireball rigs and slash crescents are parked disabled and reused.
   Never build an entity, mesh or material per spawn for a frequent effect.
+- **Particles move by local position**: effect particles are direct children of `app.root` and are moved with `setLocalPosition` (`moveParticle()` in `physics/effects.js`), never `translate()`, which rebuilds the world matrix twice per frame.
 - **Particles share materials**: one material per particle kind, with colour, opacity and glow set as mesh instance parameters (`particle-params.js`).
   Do not call `material.update()` per particle per frame.
 - **No effect casts a shadow**: spread `NO_SHADOW` (`no-shadow.js`) into the render component of anything that is not the floor, an obstacle or a player body.

@@ -6,7 +6,8 @@
     "dev": "vite",
     "build": "vite build",
     "test": "node --test",
-    "bench": "node scripts/frame-bench.js"
+    "bench": "node scripts/frame-bench.js",
+    "bench:alloc": "node scripts/alloc-bench.js"
   },
   "dependencies": {
     "playcanvas": "^2.20.3"

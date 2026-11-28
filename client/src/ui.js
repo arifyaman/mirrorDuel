@@ -163,7 +163,7 @@ export class UI {
         el.style.color = playerPalette(p.id).hex;
         document.body.appendChild(el);
         // Last values written to the element, so each style is only touched on change.
-        label = { el, visible: false, transform: '', text: '' };
+        label = { el, visible: false, pixelX: NaN, pixelY: NaN, transform: '', text: '' };
         this.nameLabels.set(p.id, label);
       }
 
@@ -176,10 +176,18 @@ export class UI {
 
       worldPos.set(p.x, p.y + NAME_LABEL_HEIGHT, p.z);
       camera.worldToScreen(worldPos, screenW, screenH, screenPos);
-      const transform = nameLabelTransform(screenPos.x, screenPos.y);
-      if (transform !== label.transform) {
-        label.transform = transform;
-        label.el.style.transform = transform;
+      // The transform string is only built when the label moved a whole pixel:
+      // a standing player under a resting camera costs no string per snapshot.
+      const pixelX = Math.round(screenPos.x);
+      const pixelY = Math.round(screenPos.y);
+      if (pixelX !== label.pixelX || pixelY !== label.pixelY) {
+        label.pixelX = pixelX;
+        label.pixelY = pixelY;
+        const transform = nameLabelTransform(pixelX, pixelY);
+        if (transform !== label.transform) {
+          label.transform = transform;
+          label.el.style.transform = transform;
+        }
       }
       const text = (names && names[p.id]) || ('P' + p.id);
       if (text !== label.text) {

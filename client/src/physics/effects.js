@@ -63,6 +63,18 @@ function particlePool(physics, key, build, max) {
   return physics[key];
 }
 
+// Moves a particle by (dx, dy, dz) world units. Every particle is a direct
+// child of app.root, which is never moved, turned or scaled, so its local
+// position is its world position. Entity.translate() would read the world
+// position first, which makes the engine rebuild the particle's world matrix
+// on the spot (the scale written last frame left it dirty), and then invert
+// the parent's matrix to get back to local space: a second matrix rebuild and
+// an inversion per particle per frame for the same result.
+function moveParticle(entity, dx, dy, dz) {
+  const pos = entity.getLocalPosition();
+  entity.setLocalPosition(pos.x + dx, pos.y + dy, pos.z + dz);
+}
+
 // Parks a finished particle for reuse, or frees it when the pool is full.
 function retireParticle(pool, entity) {
   entity.enabled = false;
@@ -123,7 +135,7 @@ function stepExplosion(exp, decay, { step }, drag) {
     p.vx *= drag;
     p.vy *= drag;
     p.vz *= drag;
-    p.entity.translate(p.vx * step, p.vy * step, p.vz * step);
+    moveParticle(p.entity, p.vx * step, p.vy * step, p.vz * step);
     const s = p.initialScale * decay;
     p.entity.setLocalScale(s, s, s);
   }
@@ -143,7 +155,7 @@ function finishDashGhost(t, physics) {
 function stepDashGhost(t, alpha, { step }) {
   setParticleFade(t.meshInstance, alpha * DASH_GHOST_OPACITY, alpha * DASH_GHOST_EMISSIVE_INTENSITY);
 
-  t.entity.translate(t.driftX * alpha * step, t.driftY * alpha * step, t.driftZ * alpha * step);
+  moveParticle(t.entity, t.driftX * alpha * step, t.driftY * alpha * step, t.driftZ * alpha * step);
   const s = DASH_GHOST_SCALE * shrinkTo(DASH_GHOST_MIN_SCALE_FRACTION, alpha);
   t.entity.setLocalScale(s, s, s);
 }
@@ -397,7 +409,7 @@ function finishFireTrail(t, physics) {
 function stepFireTrail(t, alpha, { step }) {
   setParticleFade(t.meshInstance, alpha * FIRE_TRAIL_OPACITY, alpha * FIRE_TRAIL_EMISSIVE_INTENSITY);
 
-  t.entity.translate(t.driftX * alpha * step, t.driftY * alpha * step, t.driftZ * alpha * step);
+  moveParticle(t.entity, t.driftX * alpha * step, t.driftY * alpha * step, t.driftZ * alpha * step);
   const s = t.initialScale * shrinkTo(FIRE_TRAIL_MIN_SCALE_FRACTION, alpha);
   t.entity.setLocalScale(s, s, s);
 }
@@ -435,7 +447,7 @@ function finishFireSpark(p, physics) {
 // Moves one spark by its velocity and fades its size, opacity and glow with
 // `decay`. Shared by the embers and the impact burst particles.
 function moveAndFadeSpark(p, decay, step) {
-  p.entity.translate(p.vx * step, p.vy * step, p.vz * step);
+  moveParticle(p.entity, p.vx * step, p.vy * step, p.vz * step);
   const s = p.initialScale * decay;
   p.entity.setLocalScale(s, s, s);
   setParticleFade(p.meshInstance, decay, decay * FIRE_SPARK_EMISSIVE_INTENSITY);

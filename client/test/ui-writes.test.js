@@ -218,3 +218,30 @@ test('without Web Animations the hit flash falls back to the transition it was',
   assert.equal(ui.flashOverlay.style.transition, 'opacity 0.25s ease-out');
   assert.equal(ui.flashOverlay.style.opacity, '0');
 });
+
+// The label's transform string is only built after a move of a whole pixel
+// (the test camera maps one world unit to 20 pixels).
+test('a name label follows its player pixel by pixel and is not written in between', async () => {
+  const { ui, writes } = await headlessUi();
+  const frame = (x) => ui.update([player(1, x), player(2, 2)], [0, 0, 0], HUD_MAX, 1, {});
+  const label = () => ui.nameLabels.get(1).el.style.transform;
+  const { nameLabelTransform } = await import('../src/name-label.js');
+  const screenY = 300 - (-0.2 + 1.0) * 20;
+  frame(-2);
+  const y = label().match(/, (-?\d+)px, 0\)/)[1];
+  assert.ok(Math.abs(Number(y) - screenY) < 40, 'the label is above the player');
+  assert.equal(label(), nameLabelTransform(360, Number(y)));
+
+  writes.dom = 0;
+  frame(-2.01); // 0.2 of a pixel
+  assert.equal(writes.dom, 0);
+  assert.equal(label(), nameLabelTransform(360, Number(y)));
+
+  frame(-1.5);
+  assert.equal(writes.dom, 1);
+  assert.equal(label(), nameLabelTransform(370, Number(y)));
+
+  frame(-2); // back to a place it has been before
+  assert.equal(writes.dom, 2);
+  assert.equal(label(), nameLabelTransform(360, Number(y)));
+});
