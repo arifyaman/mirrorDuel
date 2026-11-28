@@ -50,7 +50,7 @@ One item is implemented per iteration, and new ideas are appended as they come u
 - [x] End-of-round banner: honour `prefers-reduced-motion` by skipping the scale pop and using opacity only.
 - [ ] Verify with a screen reader (or the accessibility tree in devtools) that the end-of-round banner is announced once when shown and is absent from the tree after it fades out.
 - [ ] Verify in a browser with `prefers-reduced-motion: reduce` emulated that the end-of-round banner fades in without the scale pop.
-- [ ] Hit flash overlay and low-health vignette: both are decorative full-screen layers; mark them `aria-hidden="true"` at creation.
+- [x] Hit flash overlay and low-health vignette are decorative full-screen layers, marked `aria-hidden="true"` at creation.
 - [x] Camera shake: checked, it already honours `prefers-reduced-motion` (`addCameraShake` returns early).
 - [x] Reduced motion: the HUD ready pulse was already covered; the duplicated media query in `ui.js` and `scene.js` is now one `prefersReducedMotion()` helper in `reduced-motion.js` (unit tested), and the help button glyph stops its endless wiggle under the preference.
 - [ ] Verify in a browser with `prefers-reduced-motion: reduce` emulated that the help button glyph is still, and that camera shake, ready pulse scale and vignette breathing are all off.
@@ -59,10 +59,16 @@ One item is implemented per iteration, and new ideas are appended as they come u
 - [ ] Hurt bounce and death explosion are world-space motion; decide whether reduced motion should shorten them (probably keep, they carry gameplay information) and note the decision here.
 - [x] Help and nickname modals: under `prefers-reduced-motion` the panel no longer zooms in, it only fades with the backdrop.
 - [ ] Add an in-game "reduce effects" toggle (stored like the volume) that ORs with the OS preference in `prefersReducedMotion()`, for players who want no shake without changing OS settings.
-- [ ] Hit flash overlay (`showHitIndicator`): its colour and 0.25s fade are inline literals; name them next to the banner constants.
+- [x] Hit flash overlay: colour and fade are named (`HIT_FLASH_COLOR`, `HIT_FLASH_FADE`); the tint is set once at creation with opacity 0, so `showHitIndicator` only toggles transition and opacity, and the unused 0.15s creation transition is gone.
 - [ ] Banner show/clear state logic is untestable because it lives in the DOM-bound UI class; extract the "which result wins on a double knockout" decision into a pure function with a unit test.
 - [ ] `game.js` hit loop: a double knockout plays `playDeath()` and `createExplosion` twice in one frame; check whether the doubled death sound clips and cap it to one per snapshot if so.
-- [ ] `ui.js` `destroy()`: check the other DOM nodes created by the UI (name labels, flash overlay, vignette, key labels) for any that are appended to `document.body` but never removed.
+- [x] `ui.js` `destroy()`: checked every `document.body.appendChild` in the file (name labels, HUD container with its key labels, flash overlay, vignette, banner); all are removed, nothing leaks.
+- [ ] Verify in a browser that the red hit flash still appears at full strength on a hit and fades over 0.25s, and that nothing is tinted before the first hit.
+- [ ] Name labels (`_updateNameLabels`): `new Set()` and two `Vec3` are allocated every frame; reuse them as instance fields.
+- [ ] Name labels: the `left`/`top` styles are written every frame; switch to a `transform: translate3d()` write, rounded to whole pixels and skipped when unchanged, to avoid layout.
+- [ ] Name labels follow the players every frame and are not marked for assistive tech; decide whether to mark them `aria-hidden` or announce the opponent name once on join.
+- [ ] Hit flash: scale the tint strength with the damage taken (slash 4.2 lighter than fireball 20) so a slash flurry does not strobe the screen at full strength.
+- [ ] Hit flash under `prefers-reduced-motion`: consider a weaker tint (it is a flash, not motion, but rapid slashes can flash twice a second).
 - [x] `createExplosion` takes the palette `explosion` RGB triple (same colour as the DOM hex, pinned by a unit test) instead of parsing a hex string, and the 24 particles of one explosion share one material: one `material.update()` per frame instead of 24, and one material to free. Particle count, duration and emissive are named constants.
 - [ ] Verify in a browser that the death explosion looks the same as before (same colour per player, same fade and shrink over 1.2s) now that its particles share one material.
 - [ ] Death explosion: the 24 sphere entities are created and destroyed per death; keep a small pool of hidden sphere entities and reuse them, as deaths are rare but the allocation lands on the most dramatic frame.

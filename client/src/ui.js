@@ -44,6 +44,9 @@ const BANNER_CLEAR_TRANSITION = 'opacity 0.2s ease-out';
 const BANNER_LETTER_SPACING = '0.056em';
 const BANNER_GLOW_INNER = '0.28em';
 const BANNER_GLOW_OUTER = '0.56em';
+// Hit flash: a red full-screen tint that appears at once and fades out.
+const HIT_FLASH_COLOR = 'rgba(255,0,0,0.35)';
+const HIT_FLASH_FADE = 'opacity 0.25s ease-out';
 const ICON_DIM_TRANSITION = 'opacity 0.12s ease-out';
 // Low-health vignette: red edge glow on the local player's screen once their health
 // drops into the red health-bar band. It deepens as health falls and breathes slowly.
@@ -550,7 +553,9 @@ export class UI {
 
   _createFlashOverlay() {
     this.flashOverlay = document.createElement('div');
-    this.flashOverlay.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:150;background:rgba(255,0,0,0);transition:opacity 0.15s ease-out;';
+    // Decorative only, so it is kept out of the accessibility tree.
+    this.flashOverlay.setAttribute('aria-hidden', 'true');
+    this.flashOverlay.style.cssText = `position:fixed;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:150;background:${HIT_FLASH_COLOR};opacity:0;`;
     document.body.appendChild(this.flashOverlay);
   }
 
@@ -560,6 +565,7 @@ export class UI {
   // readable.
   _createLowHealthVignette() {
     this.lowHealthVignette = document.createElement('div');
+    this.lowHealthVignette.setAttribute('aria-hidden', 'true');
     this.lowHealthVignette.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:140;opacity:0;transition:opacity 0.4s ease-out;';
     const glow = document.createElement('div');
     glow.style.cssText = 'width:100%;height:100%;background:radial-gradient(ellipse at center, rgba(255,0,0,0) 55%, rgba(255,20,30,0.28) 80%, rgba(200,0,20,0.6) 100%);';
@@ -604,10 +610,9 @@ export class UI {
 
   showHitIndicator() {
     this.flashOverlay.style.transition = 'none';
-    this.flashOverlay.style.background = 'rgba(255,0,0,0.35)';
     this.flashOverlay.style.opacity = '1';
     void this.flashOverlay.offsetHeight;
-    this.flashOverlay.style.transition = 'opacity 0.25s ease-out';
+    this.flashOverlay.style.transition = HIT_FLASH_FADE;
     this.flashOverlay.style.opacity = '0';
   }
 
