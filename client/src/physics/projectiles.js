@@ -8,6 +8,8 @@ import { spawnFireTrailSegment, spawnFireSpark, spawnFireImpactBurst, clearFireP
 
 const CORE_SCALE = 0.18; // world diameter of the fireball core
 const LIGHT_HEIGHT = 0.15; // world units the glow light sits above the core
+const LIGHT_INTENSITY = 7; // brightness of the point light a fireball carries
+const LIGHT_RANGE = 1.2; // world radius that light reaches on the floor and players
 const TRAIL_INTERVAL = 0.028; // seconds of flight time between trail segment spawns
 const SPARK_INTERVAL = 0.07; // seconds of flight time between spark spawns
 const TRAIL_BACK_OFFSET = 0.12; // world units behind the core a trail segment spawns
@@ -63,7 +65,7 @@ function getAuraMaterial(pal) {
 // Builds the entity and the flight data for a fireball seen for the first time.
 function spawnProjectile(physics, proj) {
   const ownerId = proj.ownerId || 1;
-  const { entity, mat } = createFireballCore(physics, proj.id, ownerId);
+  const { entity, core } = createFireballCore(physics, proj.id, ownerId);
   // Placed once, on creation. updateProjectiles() owns the position from
   // here on: resetting it on every snapshot would leave a fireball that
   // has reached the end of its path at its start for a frame, and put its
@@ -71,7 +73,7 @@ function spawnProjectile(physics, proj) {
   entity.setPosition(proj.startX, proj.y, proj.startZ);
   return {
     entity,
-    mat,
+    core, // mesh instance of the shader core; carries this fireball's uniforms
     ownerId,
     spawnTime: physics.clock.timeOfTick(proj.spawnTick),
     startX: proj.startX,
@@ -112,9 +114,7 @@ export function updateProjectiles(physics) {
     if (traveled <= 0 || traveled >= data.maxReach) continue;
 
     // Flicker / pulse on the shader core
-    if (data.mat) {
-      data.mat.setParameter('uTime', elapsed);
-    }
+    data.core.setParameter('uTime', elapsed);
 
     // Spawn trail segments behind the fireball at fixed flight-time intervals
     if (elapsed - data.lastTrailElapsed >= TRAIL_INTERVAL) {
@@ -137,7 +137,6 @@ export function destroyProjectile(physics, id) {
   if (data) {
     if (data.entity.parent) data.entity.parent.removeChild(data.entity);
     data.entity.destroy();
-    if (data.mat) data.mat.destroy();
     physics.projectileEntities.delete(id);
   }
 }
@@ -154,12 +153,20 @@ function createFireballCore(physics, id, ownerId) {
   const seed = Math.random() * 100;
 
   const entity = new Entity('proj' + id);
-  const mat = createFireballShaderMaterial(pal.core, pal.edge, seed);
   // The material goes in with the component: the render system applies
   // `material` before `type`, so the sphere is built with it straight away
   // instead of with the default material that is then swapped out.
-  entity.addComponent('render', { type: 'sphere', material: mat, ...NO_SHADOW });
+  entity.addComponent('render', { type: 'sphere', material: getCoreMaterial(), ...NO_SHADOW });
   entity.setLocalScale(CORE_SCALE, CORE_SCALE, CORE_SCALE);
+
+  // The material is shared by every fireball, so what differs per shot
+  // (colours, flicker phase, flight time) is set on the mesh instance. All
+  // four uniforms are written here: a shared material has no sane default.
+  const core = entity.render.meshInstances[0];
+  core.setParameter('uTime', 0);
+  core.setParameter('uSeed', seed);
+  core.setParameter('uColorCore', pal.core);
+  core.setParameter('uColorEdge', pal.edge);
 
   // Soft additive aura layer behind the shader core for bloom spread
   const aura = new Entity('projAura' + id);
@@ -172,8 +179,8 @@ function createFireballCore(physics, id, ownerId) {
   lightEntity.addComponent('light', {
     type: 'omni',
     color: pal.light,
-    intensity: 7,
-    range: 1.2
+    intensity: LIGHT_INTENSITY,
+    range: LIGHT_RANGE
   });
   // Child of the scaled core, so the local offset is divided by the scale to
   // land LIGHT_HEIGHT world units up; it then follows the core by itself.
@@ -181,10 +188,19 @@ function createFireballCore(physics, id, ownerId) {
   entity.addChild(lightEntity);
 
   physics.app.root.addChild(entity);
-  return { entity, mat };
+  return { entity, core };
 }
 
-function createFireballShaderMaterial(coreColor, edgeColor, seed) {
+// One shader material for every fireball of both players, built on the first
+// shot and kept for the rest of the session; nothing destroys it per fireball.
+let coreMaterial = null;
+
+function getCoreMaterial() {
+  if (!coreMaterial) coreMaterial = createFireballShaderMaterial();
+  return coreMaterial;
+}
+
+function createFireballShaderMaterial() {
   const vshader = `
     attribute vec3 aPosition;
     attribute vec3 aNormal;
@@ -246,11 +262,6 @@ function createFireballShaderMaterial(coreColor, edgeColor, seed) {
   mat.depthWrite = true;
   mat.cull = CULLFACE_BACK;
   mat.update();
-
-  mat.setParameter('uTime', 0);
-  mat.setParameter('uSeed', seed);
-  mat.setParameter('uColorCore', coreColor);
-  mat.setParameter('uColorEdge', edgeColor);
 
   return mat;
 }
