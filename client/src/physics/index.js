@@ -4,6 +4,7 @@ import { updateAllShields } from './shields.js';
 import { createHurtBounce, restartHurtBounce } from '../hurt-bounce.js';
 import { createExplosion, spawnCrescentSlash, clearAllEffects, updateEffects } from './effects.js';
 
+import { warmUpEffectShaders } from './warm-up.js';
 import { SimClock } from '../sim-clock.js';
 import { QUALITY_PRESETS, DEFAULT_QUALITY } from '../quality.js';
 
@@ -79,6 +80,11 @@ export class Physics {
 
   createExplosion(x, y, z, rgb) {
     createExplosion(this, x, y, z, rgb);
+  }
+
+  // See warm-up.js. Returns the function to call after the next rendered frame.
+  warmUpShaders() {
+    return warmUpEffectShaders(this);
   }
 
   spawnCrescentSlash(playerId, x, z, angle) {

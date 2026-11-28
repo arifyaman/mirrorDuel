@@ -67,16 +67,12 @@ function getAuraMaterial(pal) {
 // Builds the entity and the flight data for a fireball seen for the first time.
 function spawnProjectile(physics, proj) {
   const ownerId = proj.ownerId || 1;
-  const rig = fireballPool(physics).acquire();
-  dressFireball(rig, ownerId);
-  const entity = rig.entity;
   // Placed once, on creation. updateProjectiles() owns the position from
   // here on: resetting it on every snapshot would leave a fireball that
   // has reached the end of its path at its start for a frame, and put its
-  // impact burst there. Placed before it is switched on, so a reused rig is
-  // never drawn where its last flight ended.
-  entity.setPosition(proj.startX, proj.y, proj.startZ);
-  entity.enabled = true;
+  // impact burst there.
+  const rig = showFireball(physics, ownerId, proj.startX, proj.y, proj.startZ);
+  const entity = rig.entity;
   return {
     rig, // the pooled entities; handed back to the pool when the fireball ends
     entity,
@@ -172,9 +168,20 @@ function fireballPool(physics) {
   return physics._fireballPool;
 }
 
+// Takes a rig from the pool, gives it `ownerId`'s colours and switches it on
+// at (x, y, z). It is placed before it is switched on, so a reused rig is
+// never drawn where its last flight ended. Also used by warm-up.js.
+export function showFireball(physics, ownerId, x, y, z) {
+  const rig = fireballPool(physics).acquire();
+  dressFireball(rig, ownerId);
+  rig.entity.setPosition(x, y, z);
+  rig.entity.enabled = true;
+  return rig;
+}
+
 // A parked rig is disabled, which takes its two meshes out of the draw lists
 // and its light out of the scene's light list, exactly as destroying it did.
-function retireFireball(physics, rig) {
+export function retireFireball(physics, rig) {
   rig.entity.enabled = false;
   if (!fireballPool(physics).release(rig)) destroyFireball(rig);
 }

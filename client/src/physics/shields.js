@@ -85,9 +85,14 @@ export function updateAllShields(physics, dt) {
 export function destroyShield(physics, id) {
   const shield = physics._playerShields.get(id);
   if (shield) {
-    if (shield.entity.parent) shield.entity.parent.removeChild(shield.entity);
-    shield.entity.destroy();
-    shield.mat.destroy();
+    disposeShield(shield);
     physics._playerShields.delete(id);
   }
+}
+
+// Frees what createShieldEntity() built. The wedge mesh is shared and stays.
+export function disposeShield(shield) {
+  if (shield.entity.parent) shield.entity.parent.removeChild(shield.entity);
+  shield.entity.destroy();
+  shield.mat.destroy();
 }

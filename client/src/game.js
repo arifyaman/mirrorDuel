@@ -118,6 +118,9 @@ export class Game {
 
   _onAppStarted() {
     this.scene.applyPostProcessing();
+    // After the post-processing is set up, so the effect shaders are built
+    // for the real render passes; the first rendered frame compiles them.
+    this.app.once('frameend', this.physics.warmUpShaders());
     // ?perf=1 only: the overlay code is a separate chunk that a normal session
     // never downloads or runs.
     if (perfEnabled(window.location.search)) {

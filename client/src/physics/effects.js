@@ -7,7 +7,7 @@ import { gradientRgb } from '../color.js';
 import { clampEffectDt, effectTick, shrinkTo, dragFactor } from '../effect-clock.js';
 import { stepEffects, clearEffects } from '../effect-step.js';
 import { stepHurtBounce, hurtBounceY } from '../hurt-bounce.js';
-import { slashExpired, slashSweep, slashAlpha } from '../slash-timing.js';
+import { SLASH_DURATION, slashExpired, slashSweep, slashAlpha } from '../slash-timing.js';
 import { SLASH_HEIGHT, SLASH_SCALE_X, SLASH_SCALE_Z, slashSpawnX, slashSpawnZ, buildCrescentGeometry } from '../slash-placement.js';
 import { CRESCENT_VS, CRESCENT_FS } from '../slash-shader.js';
 import { facingYawDeg } from '../facing.js';
@@ -228,7 +228,9 @@ export function createExplosion(physics, x, y, z, rgb) {
       nextDirChange: randomRange(EXPLOSION_KICK_INTERVAL_MIN_MS, EXPLOSION_FIRST_KICK_RANGE_MS),
     });
   }
-  physics._explosions.push({ particles, material, elapsed: 0, duration: EXPLOSION_DURATION_MS });
+  const explosion = { particles, material, elapsed: 0, duration: EXPLOSION_DURATION_MS };
+  physics._explosions.push(explosion);
+  return explosion;
 }
 
 // ---- Fireball trail / sparks / impact ----
@@ -373,7 +375,7 @@ export function spawnFireTrailSegment(physics, ownerId, x, y, z) {
   seg.setLocalScale(scale, scale, scale);
   seg.setPosition(x + randomSpread(FIRE_TRAIL_SPAWN_JITTER), y + randomSpread(FIRE_TRAIL_SPAWN_JITTER), z + randomSpread(FIRE_TRAIL_SPAWN_JITTER));
 
-  physics._fireTrails.push({
+  const puff = {
     entity: seg,
     meshInstance,
     elapsed: 0,
@@ -382,7 +384,9 @@ export function spawnFireTrailSegment(physics, ownerId, x, y, z) {
     driftX: randomSpread(FIRE_TRAIL_DRIFT_SIDE),
     driftY: randomRange(FIRE_TRAIL_DRIFT_UP_MIN, FIRE_TRAIL_DRIFT_UP_RANGE),
     driftZ: randomSpread(FIRE_TRAIL_DRIFT_SIDE)
-  });
+  };
+  physics._fireTrails.push(puff);
+  return puff;
 }
 
 function finishFireTrail(t, physics) {
@@ -585,7 +589,7 @@ export function createDashGhost(physics, playerId, x, y, z, angle) {
   ghost.setPosition(x, y, z);
   ghost.setEulerAngles(0, facingYawDeg(angle), 0);
   ghost.enabled = true;
-  physics._dashTrails.push({
+  const record = {
     entity: ghost,
     meshInstance,
     elapsed: 0,
@@ -593,11 +597,14 @@ export function createDashGhost(physics, playerId, x, y, z, angle) {
     driftX: randomSpread(DASH_GHOST_DRIFT_SIDE),
     driftY: randomRange(DASH_GHOST_DRIFT_UP_MIN, DASH_GHOST_DRIFT_UP_RANGE),
     driftZ: randomSpread(DASH_GHOST_DRIFT_SIDE),
-  });
+  };
+  physics._dashTrails.push(record);
+  return record;
 }
 
 // Spawns the crescent in front of a player who slashed at (x, z) facing `angle`,
 // in that player's slash colours.
+// Returns the slash record ({ entity, elapsed, ... }).
 export function spawnCrescentSlash(physics, playerId, x, z, angle) {
   const palette = playerPalette(playerId);
 
@@ -616,7 +623,9 @@ export function spawnCrescentSlash(physics, playerId, x, z, angle) {
   entity.setLocalScale(SLASH_SCALE_X, 1, SLASH_SCALE_Z);
   physics.app.root.addChild(entity);
 
-  physics._slashes.push({ entity, meshInstance, elapsed: 0 });
+  const slash = { entity, meshInstance, elapsed: 0 };
+  physics._slashes.push(slash);
+  return slash;
 }
 
 // Every slash has the same shape, so one crescent mesh is built on first use
@@ -672,6 +681,18 @@ const EFFECTS = defineEffects([
   { name: 'fireSparks', update: updateFireSparks, clear: (physics) => clearEffects(physics._fireSparks, destroyParticleItem) },
   { name: 'fireImpacts', update: updateFireImpacts, clear: (physics) => clearEffects(physics._fireImpacts, destroyFireImpact) },
 ]);
+
+// Ends a timed effect returned by createExplosion(), spawnFireTrailSegment()
+// or createDashGhost() early: the next updateEffects() retires it the normal
+// way, before anything is drawn again. Used by warm-up.js.
+export function expireEffect(item) {
+  item.elapsed = item.duration;
+}
+
+// The same for a slash returned by spawnCrescentSlash().
+export function expireSlash(slash) {
+  slash.elapsed = SLASH_DURATION;
+}
 
 // The one per-frame entry point for every timed effect.
 export function updateEffects(physics, dt) {
