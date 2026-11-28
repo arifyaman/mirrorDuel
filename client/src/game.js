@@ -29,6 +29,7 @@ import { HUD_COOLDOWN_MAX } from './game-constants.js';
 import { hitShakeStrength } from './camera-shake.js';
 import { hitFlashStrength } from './hit-flash.js';
 import { shouldPlayDeathSound } from './round-result.js';
+import { forgetAbsentPlayers, deadPlayerLeft } from './snapshot-memory.js';
 
 const COOLDOWN_CIRCUMFERENCE = 2 * Math.PI * 32;
 const PITCH_BY_PLAYER = { 1: 1.0, 2: 0.92 };
@@ -130,6 +131,16 @@ export class Game {
       this._myPlayerPos.x = myPlayer.x;
       this._myPlayerPos.z = myPlayer.z;
     }
+
+    // A player who left the room is forgotten, so a replacement with the same id is
+    // seeded fresh below. If the one who left was the dead loser of the round, the
+    // result banner goes with them (their revival can no longer clear it), unless
+    // the local player is dead too and the banner is showing their own result.
+    if (deadPlayerLeft(this._prevHealth, players) && !(this._prevHealth[myId] <= 0)) {
+      this.ui.clearDeathLabels();
+    }
+    forgetAbsentPlayers(this._prevCooldowns, players);
+    forgetAbsentPlayers(this._prevHealth, players);
 
     // Detect skill activations: cooldown jumps from 0 to >0, for every player
     for (const p of players) {
