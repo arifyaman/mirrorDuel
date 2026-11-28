@@ -87,15 +87,22 @@ export class NicknameModal {
     this.isOpen = false;
     this._onSubmit = null;
     this._releaseBackground = () => {};
-    this._createModal();
+    const { backdrop, input, hint, submitBtn } = this._createModal();
+    this.backdrop = backdrop;
+    this.input = input;
+    this.hint = hint;
+    this.submitBtn = submitBtn;
+    this._hintIsError = false;
+    this._setHint(false);
     // Tab and Shift+Tab wrap between the name field and the button instead of reaching the page behind.
     this._releaseFocusTrap = trapFocus([this.input, this.submitBtn], () => this.isOpen);
   }
 
+  /** Builds the dialog and returns the elements the modal keeps; the panel is only needed here. */
   _createModal() {
-    this.backdrop = document.createElement('div');
-    this.backdrop.id = 'nickname-backdrop';
-    this.backdrop.style.cssText = `
+    const backdrop = document.createElement('div');
+    backdrop.id = 'nickname-backdrop';
+    backdrop.style.cssText = `
       position: fixed;
       inset: 0;
       background: rgba(0,0,0,0.75);
@@ -107,12 +114,12 @@ export class NicknameModal {
       pointer-events: auto;
     `;
 
-    this.panel = document.createElement('div');
-    this.panel.id = 'nickname-panel';
-    this.panel.setAttribute('role', 'dialog');
-    this.panel.setAttribute('aria-modal', 'true');
-    this.panel.setAttribute('aria-labelledby', HEADING_ID);
-    this.panel.style.cssText = `
+    const panel = document.createElement('div');
+    panel.id = 'nickname-panel';
+    panel.setAttribute('role', 'dialog');
+    panel.setAttribute('aria-modal', 'true');
+    panel.setAttribute('aria-labelledby', HEADING_ID);
+    panel.style.cssText = `
       position: relative;
       width: 380px;
       max-width: 90vw;
@@ -140,7 +147,7 @@ export class NicknameModal {
     `;
     heading.id = HEADING_ID;
     heading.textContent = 'Mirror Duel';
-    this.panel.appendChild(heading);
+    panel.appendChild(heading);
 
     const intro = document.createElement('div');
     intro.style.cssText = `
@@ -152,17 +159,17 @@ export class NicknameModal {
       opacity: 0.9;
     `;
     intro.textContent = 'Enter your name to join the arena';
-    this.panel.appendChild(intro);
+    panel.appendChild(intro);
 
-    this.input = document.createElement('input');
-    this.input.id = 'nickname-input';
-    this.input.type = 'text';
-    this.input.autocomplete = 'off';
-    this.input.spellcheck = false;
+    const input = document.createElement('input');
+    input.id = 'nickname-input';
+    input.type = 'text';
+    input.autocomplete = 'off';
+    input.spellcheck = false;
     // Announced by a screen reader as the field name, followed by the hint below it.
-    this.input.setAttribute('aria-label', 'Nickname');
-    this.input.setAttribute('aria-describedby', HINT_ID);
-    this.input.style.cssText = `
+    input.setAttribute('aria-label', 'Nickname');
+    input.setAttribute('aria-describedby', HINT_ID);
+    input.style.cssText = `
       display: block;
       width: 100%;
       box-sizing: border-box;
@@ -177,27 +184,26 @@ export class NicknameModal {
       text-align: center;
       letter-spacing: 1px;
     `;
-    this.panel.appendChild(this.input);
+    panel.appendChild(input);
 
-    this.hint = document.createElement('div');
-    this.hint.id = HINT_ID;
+    const hint = document.createElement('div');
+    hint.id = HINT_ID;
     // Polite live region, so the "Please enter a name" error is read out when it appears.
-    this.hint.setAttribute('aria-live', 'polite');
-    this.hint.style.cssText = `
+    hint.setAttribute('aria-live', 'polite');
+    hint.style.cssText = `
       font-family: 'Courier New', monospace;
       font-size: 11px;
       text-align: center;
       margin-bottom: 18px;
       min-height: 14px;
     `;
-    this._setHint(false);
-    this.panel.appendChild(this.hint);
+    panel.appendChild(hint);
 
     // A real button, so it is reachable with Tab and reacts to Enter and Space.
-    this.submitBtn = document.createElement('button');
-    this.submitBtn.id = 'nickname-submit';
-    this.submitBtn.type = 'button';
-    this.submitBtn.style.cssText = `
+    const submitBtn = document.createElement('button');
+    submitBtn.id = 'nickname-submit';
+    submitBtn.type = 'button';
+    submitBtn.style.cssText = `
       display: block;
       width: 100%;
       box-sizing: border-box;
@@ -216,11 +222,11 @@ export class NicknameModal {
       cursor: pointer;
       user-select: none;
     `;
-    this.submitBtn.textContent = 'Join Battle';
-    this.submitBtn.addEventListener('click', () => this._trySubmit());
-    this.panel.appendChild(this.submitBtn);
+    submitBtn.textContent = 'Join Battle';
+    submitBtn.addEventListener('click', () => this._trySubmit());
+    panel.appendChild(submitBtn);
 
-    this.input.addEventListener('keydown', e => {
+    input.addEventListener('keydown', e => {
       if (e.key === 'Enter') this._trySubmit();
     });
     // Cap by whole characters instead of `maxlength` (UTF-16 units), so 12 emoji fit.
@@ -230,14 +236,15 @@ export class NicknameModal {
       // Typing again clears a previous "Please enter a name" error.
       if (this._hintIsError) this._setHint(false);
       if (e.isComposing) return;
-      const limited = limitNicknameInput(this.input.value);
-      if (limited !== this.input.value) this.input.value = limited;
+      const limited = limitNicknameInput(input.value);
+      if (limited !== input.value) input.value = limited;
     };
-    this.input.addEventListener('input', limitInput);
-    this.input.addEventListener('compositionend', limitInput);
+    input.addEventListener('input', limitInput);
+    input.addEventListener('compositionend', limitInput);
 
-    this.backdrop.appendChild(this.panel);
-    document.body.appendChild(this.backdrop);
+    backdrop.appendChild(panel);
+    document.body.appendChild(backdrop);
+    return { backdrop, input, hint, submitBtn };
   }
 
   /** Shows the length hint, or the empty-name error, and marks the input to match. */

@@ -11,6 +11,7 @@ const SRC = new URL('../src/', import.meta.url);
 const FILES = [
   'game.js', 'ui.js', 'scene.js', 'input.js',
   'network/webtransport.js', 'game-title.js', 'audio.js', 'help-modal.js',
+  'nickname-modal.js',
 ];
 // Fields that are written once and never read on purpose: they only keep an
 // object that lives for the page (and wires itself up) reachable from the game.

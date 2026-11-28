@@ -17,7 +17,12 @@ test('the nickname field and its hint are announced to a screen reader', () => {
   assert.equal(modal.input.getAttribute('aria-label'), 'Nickname');
   assert.equal(modal.input.getAttribute('aria-describedby'), modal.hint.id);
   assert.ok(modal.hint.id);
-  assert.equal(modal.panel.getAttribute('role'), 'dialog');
+  // The panel is the backdrop's only child; the modal itself keeps no reference to it.
+  const [panel] = modal.backdrop.children;
+  assert.equal(panel.getAttribute('role'), 'dialog');
+  // The length hint is in place, without an error, before the modal is first shown.
+  assert.match(modal.hint.textContent, /^Max \d+ characters$/);
+  assert.equal(modal.input.getAttribute('aria-invalid'), null);
 });
 
 test('the join control is a real button', () => {
