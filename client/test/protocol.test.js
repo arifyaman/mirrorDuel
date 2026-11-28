@@ -257,3 +257,18 @@ test('decodeRoomCreated handles no opponent, a missing grid and a truncated bitm
   assert.equal(cut.opponentName, '');
   assert.equal(cut.obstacleGrid, null);
 });
+
+test('decodeRoomCreated rejects a frame whose opponent name is cut short', () => {
+  const name = new TextEncoder().encode('Rival');
+  const full = new Uint8Array([7, 0, 2, name.length, ...name]);
+  assert.equal(decodeRoomCreated(full).opponentName, 'Rival');
+
+  // Every shorter prefix that still declares five name bytes is malformed.
+  for (let len = 4; len < full.length; len++) {
+    assert.equal(decodeRoomCreated(full.subarray(0, len)), null, `length ${len}`);
+  }
+
+  // Declared length far beyond the payload, with bytes that would otherwise
+  // be misread as a name.
+  assert.equal(decodeRoomCreated(new Uint8Array([7, 0, 2, 255, 65, 66])), null);
+});

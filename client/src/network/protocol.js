@@ -167,7 +167,10 @@ export function decodeRoomCreated(data) {
   const myPlayerId = dv.getUint8(2);
   const nameLen = dv.getUint8(3);
   let off = 4;
-  const opponentName = new TextDecoder().decode(data.slice(off, off + nameLen));
+  // A name cut short means the frame is malformed: reject it rather than show
+  // a shortened name and silently lose the obstacle grid that follows it.
+  if (off + nameLen > data.length) return null;
+  const opponentName = new TextDecoder().decode(data.subarray(off, off + nameLen));
   off += nameLen;
 
   // Obstacle grid, appended after the name (may be absent on older servers).
