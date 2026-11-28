@@ -116,8 +116,9 @@ export function createShieldEntity(physics, id, color) {
   mat.update();
 
   const entity = new Entity('shield' + id);
-  entity.addComponent('render', { type: 'sphere', ...NO_SHADOW });
-  entity.render.meshInstances[0].material = mat;
+  // Material passed with the component, so the sphere is never built with the
+  // default material first (the render system applies `material` before `type`).
+  entity.addComponent('render', { type: 'sphere', material: mat, ...NO_SHADOW });
   entity.setLocalScale(1.4, 1.4, 1.4);
   entity.enabled = false;
   physics.app.root.addChild(entity);

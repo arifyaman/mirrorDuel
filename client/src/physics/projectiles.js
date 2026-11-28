@@ -130,14 +130,15 @@ function createFireballCore(physics, id, ownerId) {
   const seed = Math.random() * 100;
 
   const entity = new Entity('proj' + id);
-  entity.addComponent('render', { type: 'sphere', ...NO_SHADOW });
   const mat = createFireballShaderMaterial(pal.core, pal.edge, seed);
-  entity.render.meshInstances[0].material = mat;
+  // The material goes in with the component: the render system applies
+  // `material` before `type`, so the sphere is built with it straight away
+  // instead of with the default material that is then swapped out.
+  entity.addComponent('render', { type: 'sphere', material: mat, ...NO_SHADOW });
   entity.setLocalScale(CORE_SCALE, CORE_SCALE, CORE_SCALE);
 
   // Soft additive aura layer behind the shader core for bloom spread
   const aura = new Entity('projAura' + id);
-  aura.addComponent('render', { type: 'sphere', ...NO_SHADOW });
   const auraMat = new StandardMaterial();
   auraMat.diffuse = pal.aura;
   auraMat.emissive = pal.aura;
@@ -147,7 +148,7 @@ function createFireballCore(physics, id, ownerId) {
   auraMat.alphaWrite = false;
   auraMat.useLighting = false;
   auraMat.update();
-  aura.render.material = auraMat;
+  aura.addComponent('render', { type: 'sphere', material: auraMat, ...NO_SHADOW });
   aura.setLocalScale(1.8, 1.8, 1.8);
   entity.addChild(aura);
 
