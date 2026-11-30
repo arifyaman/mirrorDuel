@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-VPS_HOST="51.195.119.32"
+VPS_HOST="xlipdev"
 VPS_PORT="21021"
 VPS_USER="debian"
 VPS_PATH="/home/debian/apps/mirrorDuel/server"
